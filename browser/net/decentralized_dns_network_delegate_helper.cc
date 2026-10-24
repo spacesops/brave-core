@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/logging.h"
 #include "brave/browser/brave_wallet/brave_wallet_service_factory.h"
 #include "brave/browser/net/url_context.h"
 #include "brave/components/brave_wallet/browser/brave_wallet_service.h"
@@ -80,6 +81,7 @@ int OnBeforeURLRequest_DecentralizedDnsPreRedirectWork(
             user_prefs::UserPrefs::Get(ctx->browser_context()))) {
       return net::ERR_NAME_NOT_RESOLVED;
     }
+    VLOG(1) << "Spaces request: " << ctx->request_url();
     SpacesResolver::GetInstance()->Resolve(
         spaces_handle, g_browser_process->shared_url_loader_factory(),
         base::BindOnce(&OnBeforeURLRequest_SpacesResolveWork<T>, next_callback,
@@ -227,6 +229,7 @@ void OnBeforeURLRequest_SpacesResolveWork(
       std::string(ctx->request_url().host()), *address,
       mojo::WrapCallbackWithDefaultInvokeIfNotRun(base::BindOnce(
           [](const brave::ResponseCallback& next_callback) {
+            VLOG(1) << "Spaces host address set";
             next_callback.Run();
           },
           next_callback)));

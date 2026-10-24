@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/logging.h"
 #include "base/rand_util.h"
 #include "base/strings/string_util.h"
 #include "base/task/bind_post_task.h"
@@ -32,6 +33,8 @@ namespace {
 
 constexpr size_t kMaxResponseSize = 4 * 1024 * 1024;
 constexpr base::TimeDelta kCacheTtl = base::Minutes(5);
+// A relay that never answers would otherwise stall the navigation forever.
+constexpr base::TimeDelta kRequestTimeout = base::Seconds(15);
 
 constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
     net::DefineNetworkTrafficAnnotation("spaces_resolver", R"(
@@ -81,9 +84,11 @@ class UrlLoaderFetcher : public spaces::SpacesFetcher {
                                     base::TRIM_ALL));
     }
 
+    VLOG(1) << "Spaces fetch: " << method << " " << request.url.c_str();
     auto loader = network::SimpleURLLoader::Create(std::move(resource_request),
                                                    kTrafficAnnotation);
     loader->SetAllowHttpErrorResults(true);
+    loader->SetTimeoutDuration(kRequestTimeout);
     if (!request.body.empty()) {
       loader->AttachStringForUpload(
           std::string(request.body.begin(), request.body.end()));
@@ -121,6 +126,8 @@ class UrlLoaderFetcher : public spaces::SpacesFetcher {
     spaces::HttpResponse response{};
     const auto* info = loader->ResponseInfo();
     response.ok = body.has_value() && info && info->headers;
+    VLOG(1) << "Spaces fetch done: " << loader->GetFinalURL()
+            << " net_error=" << loader->NetError();
     if (response.ok) {
       response.status = info->headers->response_code();
       size_t iter = 0;
@@ -193,6 +200,7 @@ void SpacesResolver::Resolve(
     const std::string& handle,
     scoped_refptr<network::SharedURLLoaderFactory> loader_factory,
     ResolveCallback callback) {
+  VLOG(1) << "Spaces resolve: " << handle;
   callback = base::BindPostTaskToCurrentDefault(std::move(callback));
 
   auto cached = cache_.find(handle);
@@ -228,6 +236,8 @@ void SpacesResolver::OnResolveMethodChanged() {
 void SpacesResolver::OnResolved(const std::string& handle,
                                 spaces::ResolveStatus status,
                                 const std::string& ipv4) {
+  VLOG(1) << "Spaces resolved: " << handle << " status="
+          << static_cast<int>(status) << " ipv4=" << ipv4;
   std::optional<net::IPAddress> address;
   net::IPAddress parsed;
   if (status == spaces::ResolveStatus::Ok && parsed.AssignFromIPLiteral(ipv4) &&

@@ -180,6 +180,10 @@ TLD for non-DNS names:
       coverage.
 - [ ] Optional: Mojo `Get/SetSpacesResolveMethod` (`brave_wallet.mojom`), plus
       the iOS (`Web3SettingsView.swift`) and Android (`WalletNativeUtils`) UIs.
+- [ ] nsite: support selecting an nsite gateway and requesting nsite-served
+      sites through it.
+- [ ] Gated access: Brave NIP-46 client + NIP-98 `Authorization: Nostr` for
+      sites such as `members@bitvocation` (see `SPACES-AUTH.md`).
 
 ## Open questions
 

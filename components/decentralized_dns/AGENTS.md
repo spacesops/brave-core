@@ -3,7 +3,8 @@
 ## Spaces Protocol implementation log
 
 `SPACES-PROTOCOL.md` is the running log for Spaces Protocol (`.spaces`)
-hostname resolution. Name-format details are in `spaces-names.md`.
+hostname resolution. Name-format details are in `spaces-names.md`. Gated
+access (`members@bitvocation` / bunker / NIP-98) is in `SPACES-AUTH.md`.
 
 - Read `SPACES-PROTOCOL.md` before working on Spaces Protocol.
 - Update it after each meaningful step:
