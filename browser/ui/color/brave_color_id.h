@@ -23,7 +23,6 @@
     E_CPONLY(kColorLocationBarHoveredShadow)         \
     E_CPONLY(kColorDialogDontAskAgainButton)         \
     E_CPONLY(kColorDialogDontAskAgainButtonHovered)  \
-    E_CPONLY(kColorTabGroupBackgroundAlpha)          \
     E_CPONLY(kColorWebDiscoveryInfoBarBackground)    \
     E_CPONLY(kColorWebDiscoveryInfoBarMessage)       \
     E_CPONLY(kColorWebDiscoveryInfoBarLink)          \
@@ -57,7 +56,6 @@
     E_CPONLY(kColorSidebarAddBubbleItemTextBackgroundHovered) \
     E_CPONLY(kColorSidebarAddBubbleItemTextHovered)           \
     E_CPONLY(kColorSidebarAddBubbleItemTextNormal)            \
-    E_CPONLY(kColorSidebarArrowBackgroundHovered)             \
     E_CPONLY(kColorSidebarArrowDisabled)                      \
     E_CPONLY(kColorSidebarArrowNormal)                        \
     E_CPONLY(kColorSidebarButtonBase)                         \
@@ -126,7 +124,6 @@
     E_CPONLY(kColorBraveSplitViewTileBackgroundHorizontal) \
     E_CPONLY(kColorBraveSplitViewTileBackgroundVertical)   \
     E_CPONLY(kColorBraveSplitViewTileBackgroundBorder)     \
-    E_CPONLY(kColorBraveSplitViewTileDivider)              \
     E_CPONLY(kColorBraveSplitViewActiveWebViewBorder)      \
     E_CPONLY(kColorBraveSplitViewInactiveWebViewBorder)    \
     E_CPONLY(kColorBraveSplitViewMenuButtonIcon)           \

@@ -1,13 +1,13 @@
 diff --git a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGridItemTouchHelperCallback.java b/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGridItemTouchHelperCallback.java
-index e947b0eee77d4b137dcb999f339d6f30b2e990a0..1f239c11ffbf4ba69965c0271e1d66e806c28a5f 100644
+index a2e0e5bf7da1e9641a0ec127b72da9570ed547da..9d13a0989b3f1099213098298262dcdc4e54f589 100644
 --- a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGridItemTouchHelperCallback.java
 +++ b/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGridItemTouchHelperCallback.java
-@@ -83,7 +83,7 @@ public class TabGridItemTouchHelperCallback extends TabListItemTouchHelperCallba
+@@ -79,7 +79,7 @@ public class TabGridItemTouchHelperCallback extends TabListItemTouchHelperCallba
      private final @Nullable UngroupBarStatusHandler mUngroupBarStatusHandler;
      private final int mLongPressDpThresholdSquared;
      private final TabGroupCreationDialogManager mTabGroupCreationDialogManager;
 -    private final @TabListLayoutType int mLayoutType;
 +    protected @TabListLayoutType int mLayoutType;
-     private float mSwipeToDismissThreshold;
      private float mMergeThreshold;
      private float mUngroupThreshold;
+     private int mDragFlags;

@@ -3,6 +3,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this file,
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
+#include <algorithm>
+#include <array>
 #include <unordered_set>
 #include <variant>
 
@@ -40,6 +42,7 @@
 #include "components/tabs/public/pinned_tab_collection.h"
 #include "components/tabs/public/split_tab_collection.h"
 #include "components/tabs/public/tab_collection.h"
+#include "components/tabs/public/tab_collection_observer.h"
 #include "components/tabs/public/tab_group_tab_collection.h"
 #include "components/tabs/public/tab_strip_collection.h"
 #include "components/tabs/public/unpinned_tab_collection.h"
@@ -296,7 +299,7 @@ class TreeTabsBrowserTest : public InProcessBrowserTest {
     InProcessBrowserTest::SetUpOnMainThread();
 
     // Prerequisite for enabling tree tabs.
-    profile()->GetPrefs()->SetBoolean(brave_tabs::kVerticalTabsEnabled, true);
+    profile()->GetPrefs()->SetBoolean(prefs::kBraveVerticalTabsEnabled, true);
   }
 
   // Counts DidStartLoading() calls on a WebContents, so tests can tell which
@@ -689,7 +692,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   // Enable both tree tabs and vertical tabs through preference change.
   // Both must be true for OnTreeTabRelatedPrefChanged to call BuildTreeTabs().
   profile()->GetPrefs()->SetBoolean(brave_tabs::kTreeTabsEnabled, true);
-  profile()->GetPrefs()->SetBoolean(brave_tabs::kVerticalTabsEnabled, true);
+  profile()->GetPrefs()->SetBoolean(prefs::kBraveVerticalTabsEnabled, true);
 
   // Verify tree structure is created automatically via
   // OnTreeTabRelatedPrefChanged.
@@ -711,7 +714,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
 
   // Enable tree tabs first to create tree structure.
   profile()->GetPrefs()->SetBoolean(brave_tabs::kTreeTabsEnabled, true);
-  profile()->GetPrefs()->SetBoolean(brave_tabs::kVerticalTabsEnabled, true);
+  profile()->GetPrefs()->SetBoolean(prefs::kBraveVerticalTabsEnabled, true);
 
   // Verify tree structure is created.
   for (int i = 0; i < tab_strip_model().count(); ++i) {
@@ -749,7 +752,7 @@ IN_PROC_BROWSER_TEST_F(
 
   // Enable both preferences to create tree structure.
   profile()->GetPrefs()->SetBoolean(brave_tabs::kTreeTabsEnabled, true);
-  profile()->GetPrefs()->SetBoolean(brave_tabs::kVerticalTabsEnabled, true);
+  profile()->GetPrefs()->SetBoolean(prefs::kBraveVerticalTabsEnabled, true);
 
   // Verify tree structure is created.
   for (int i = 0; i < tab_strip_model().count(); ++i) {
@@ -760,7 +763,7 @@ IN_PROC_BROWSER_TEST_F(
   // Disable vertical tabs while keeping tree tabs enabled.
   // This should trigger OnTreeTabRelatedPrefChanged to call FlattenTreeTabs()
   // because both prefs must be true for tree structure.
-  profile()->GetPrefs()->SetBoolean(brave_tabs::kVerticalTabsEnabled, false);
+  profile()->GetPrefs()->SetBoolean(prefs::kBraveVerticalTabsEnabled, false);
 
   // Should flatten because both prefs must be true for tree structure.
   for (int i = 0; i < tab_strip_model().count(); ++i) {
@@ -780,7 +783,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   // test
   ASSERT_FALSE(profile()->GetPrefs()->GetBoolean(brave_tabs::kTreeTabsEnabled));
   ASSERT_TRUE(
-      profile()->GetPrefs()->GetBoolean(brave_tabs::kVerticalTabsEnabled));
+      profile()->GetPrefs()->GetBoolean(prefs::kBraveVerticalTabsEnabled));
 
   // Verify flat structure.
   for (int i = 0; i < tab_strip_model().count(); ++i) {
@@ -799,7 +802,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   // Initially tree tabs are disabled, but vertical tabs are enabled.
   ASSERT_FALSE(profile()->GetPrefs()->GetBoolean(brave_tabs::kTreeTabsEnabled));
   ASSERT_TRUE(
-      profile()->GetPrefs()->GetBoolean(brave_tabs::kVerticalTabsEnabled));
+      profile()->GetPrefs()->GetBoolean(prefs::kBraveVerticalTabsEnabled));
 
   // Verify initial flat structure.
   for (int i = 0; i < tab_strip_model().count(); ++i) {
@@ -808,7 +811,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   }
 
   // Enable only tree tabs (not vertical tabs).
-  profile()->GetPrefs()->SetBoolean(brave_tabs::kVerticalTabsEnabled, false);
+  profile()->GetPrefs()->SetBoolean(prefs::kBraveVerticalTabsEnabled, false);
   profile()->GetPrefs()->SetBoolean(brave_tabs::kTreeTabsEnabled, true);
 
   // Should remain flat because both prefs must be true for tree structure.
@@ -1007,6 +1010,55 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   ExpectAddTabWithCrossStripOpenerSucceeds(app_browser, tab_strip_model());
 }
 
+// Duplicating an inactive parent tab while its last child tab is active used
+// to crash.
+// https://github.com/brave/brave-browser/issues/60165
+IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
+                       DuplicateInactiveParentTab_DoesNotCrash) {
+  SetTreeTabsEnabled(true);
+
+  // Add two child tabs of the tab at index 0.
+  tabs::TabInterface* const parent = tab_strip_model().GetTabAtIndex(0);
+  for (int i = 0; i < 2; ++i) {
+    auto child = std::make_unique<tabs::TabModel>(CreateWebContents(),
+                                                  &tab_strip_model());
+    child->set_opener(parent);
+    tab_strip_model().AddTab(std::move(child), -1,
+                             ui::PAGE_TRANSITION_AUTO_BOOKMARK, ADD_NONE);
+  }
+  ASSERT_EQ(3, tab_strip_model().count());
+  ASSERT_EQ(3u, parent->GetParentCollection()->ChildCount());
+
+  // Activate the last child and duplicate the parent.
+  tab_strip_model().ActivateTabAt(2);
+  ASSERT_TRUE(chrome::DuplicateTabAt(browser(), 0));
+  EXPECT_EQ(4, tab_strip_model().count());
+
+  // The tab being duplicated, not the active tab, is the opener.
+  EXPECT_EQ(parent,
+            static_cast<tabs::TabModel*>(tab_strip_model().GetTabAtIndex(1))
+                ->opener());
+}
+
+// Outside of tree tab mode, duplicating an inactive tab keeps the upstream
+// behavior: the active tab is the opener of the duplicated tab.
+IN_PROC_BROWSER_TEST_F(
+    TreeTabsBrowserTest,
+    DuplicateInactiveTab_InheritsActiveTabAsOpenerWithoutTreeTabs) {
+  SetTreeTabsEnabled(false);
+  AddTab();
+  AddTab();
+  tab_strip_model().ActivateTabAt(2);
+  tabs::TabInterface* const active_tab = tab_strip_model().GetTabAtIndex(2);
+
+  ASSERT_TRUE(chrome::DuplicateTabAt(browser(), 0));
+  ASSERT_EQ(4, tab_strip_model().count());
+
+  EXPECT_EQ(active_tab,
+            static_cast<tabs::TabModel*>(tab_strip_model().GetTabAtIndex(1))
+                ->opener());
+}
+
 // Mock observer for testing OnTreeTabChanged callback.
 class MockTabStripModelObserver : public TabStripModelObserver {
  public:
@@ -1035,6 +1087,12 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   base::RunLoop run_loop;
   int call_count = 0;
   const int expected_calls = 3;
+
+  // Building the tree notifies kTreeInitialized once.
+  EXPECT_CALL(mock_observer,
+              OnTreeTabChanged(testing::Field(&TreeTabChange::type,
+                                              TreeTabChange::kTreeInitialized)))
+      .Times(1);
 
   // Expect OnTreeTabChanged to be called with kNodeCreated for each tab.
   // We have 3 tabs, so expect 3 calls with kNodeCreated type.
@@ -1091,6 +1149,10 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   tab_strip_model().AddObserver(&temp_observer);
   EXPECT_CALL(temp_observer,
               OnTreeTabChanged(testing::Field(&TreeTabChange::type,
+                                              TreeTabChange::kTreeInitialized)))
+      .Times(1);
+  EXPECT_CALL(temp_observer,
+              OnTreeTabChanged(testing::Field(&TreeTabChange::type,
                                               TreeTabChange::kNodeCreated)))
       .Times(expected_create_calls)
       .WillRepeatedly([&](const TreeTabChange&) {
@@ -1113,6 +1175,12 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   // Create and register mock observer after tree is built.
   MockTabStripModelObserver mock_observer;
   tab_strip_model().AddObserver(&mock_observer);
+
+  // Flattening the tree notifies kTreeDestroyed once, after the nodes.
+  EXPECT_CALL(mock_observer,
+              OnTreeTabChanged(testing::Field(&TreeTabChange::type,
+                                              TreeTabChange::kTreeDestroyed)))
+      .Times(1);
 
   // Expect OnTreeTabChanged to be called with kNodeWillBeDestroyed for each
   // tree node. We have 3 tabs wrapped in tree nodes, so expect 3 calls.
@@ -2946,6 +3014,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
 
   // Pin the split
   tabs::TabInterface* tab0 = tab_strip_model().GetTabAtIndex(0);
+  ASSERT_TRUE(tab0->GetSplit().has_value());
   SetSplitPinned(tab0->GetSplit().value(), true);
   EXPECT_TRUE(tab_strip_model().IsTabPinned(0));
   EXPECT_TRUE(tab_strip_model().IsTabPinned(1));
@@ -2955,6 +3024,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
             tabs::TabCollection::Type::PINNED);
 
   // Unpin the split
+  ASSERT_TRUE(tab0->GetSplit().has_value());
   SetSplitPinned(tab0->GetSplit().value(), false);
   EXPECT_FALSE(tab_strip_model().IsTabPinned(0));
   EXPECT_FALSE(tab_strip_model().IsTabPinned(1));
@@ -3021,6 +3091,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   // Pin two tabs and they are in split collection
   ASSERT_EQ(2, tab_strip_model().count());
   CreateSplitWithTabs(&tab_strip_model(), 0, 1);
+  ASSERT_TRUE(tab_strip_model().GetTabAtIndex(0)->GetSplit().has_value());
   SetSplitPinned(tab_strip_model().GetTabAtIndex(0)->GetSplit().value(), true);
 
   ASSERT_TRUE(tab_strip_model().IsTabPinned(0));
@@ -3064,6 +3135,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   CreateSplitWithTabs(&tab_strip_model(), 4, 5);
   VerifySplitCreated(&tab_strip_model(), &tab_strip_collection());
 
+  ASSERT_TRUE(tab_strip_model().GetTabAtIndex(4)->GetSplit().has_value());
   SetSplitPinned(tab_strip_model().GetTabAtIndex(4)->GetSplit().value(), true);
   ASSERT_EQ(pinned_collection().ChildCount(), 4u);
   ASSERT_TRUE(unpinned_collection().GetChildren().empty());
@@ -3151,6 +3223,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   // [Split(tab0, tab1), Group(tab2, tab3)]
 
   // Try to add the split to the group
+  ASSERT_TRUE(tab_strip_model().GetTabAtIndex(0)->GetSplit().has_value());
   const split_tabs::SplitTabId split_id =
       tab_strip_model().GetTabAtIndex(0)->GetSplit().value();
   ASSERT_TRUE(tab_strip_model().GetTabAtIndex(1)->GetSplit().has_value());
@@ -3179,6 +3252,7 @@ IN_PROC_BROWSER_TEST_F(
   CreateSplitWithTabs(&tab_strip_model(), 0, 1);
   VerifySplitCreated(&tab_strip_model(), &tab_strip_collection());
 
+  ASSERT_TRUE(tab_strip_model().GetTabAtIndex(0)->GetSplit().has_value());
   const split_tabs::SplitTabId split_id =
       tab_strip_model().GetTabAtIndex(0)->GetSplit().value();
   SetSplitPinned(split_id, true);
@@ -3210,6 +3284,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
 
   tabs::TabInterface* split_tab_a = tab_strip_model().GetTabAtIndex(0);
   tabs::TabInterface* split_tab_b = tab_strip_model().GetTabAtIndex(1);
+  ASSERT_TRUE(split_tab_a->GetSplit().has_value());
   const split_tabs::SplitTabId split_id = split_tab_a->GetSplit().value();
 
   // Add the split to the group
@@ -3242,6 +3317,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   CreateSplitWithTabs(&tab_strip_model(), 0, 1);
   VerifySplitCreated(&tab_strip_model(), &tab_strip_collection());
 
+  ASSERT_TRUE(tab_strip_model().GetTabAtIndex(0)->GetSplit().has_value());
   const split_tabs::SplitTabId split_id =
       tab_strip_model().GetTabAtIndex(0)->GetSplit().value();
   std::unique_ptr<DetachedTabCollection> detached =
@@ -3254,8 +3330,8 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
 
   ASSERT_EQ(3, tab_strip_model().count());
   ASSERT_TRUE(tab_strip_model().ContainsSplit(split_id));
-  EXPECT_EQ(tab_strip_model().GetTabAtIndex(0)->GetSplit().value(), split_id);
-  EXPECT_EQ(tab_strip_model().GetTabAtIndex(1)->GetSplit().value(), split_id);
+  EXPECT_EQ(tab_strip_model().GetTabAtIndex(0)->GetSplit(), split_id);
+  EXPECT_EQ(tab_strip_model().GetTabAtIndex(1)->GetSplit(), split_id);
 
   ExpectSplitWrappedInUnpinnedTreeNode(split_id);
 }
@@ -3277,6 +3353,7 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   ASSERT_TRUE(tab_strip_model().group_model()->ContainsTabGroup(group_id));
   EXPECT_EQ(tab_strip_model().GetTabGroupForTab(2), group_id);
 
+  ASSERT_TRUE(tab_strip_model().GetTabAtIndex(0)->GetSplit().has_value());
   const split_tabs::SplitTabId split_id =
       tab_strip_model().GetTabAtIndex(0)->GetSplit().value();
   std::unique_ptr<DetachedTabCollection> detached =
@@ -4008,6 +4085,35 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   EXPECT_FALSE(TabDragController::IsActive());
 }
 
+// Detaching pinned tabs should not cause crash.
+// https://github.com/brave/brave-browser/issues/60340
+IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
+                       DetachPinnedTab_PreservesPinnedState) {
+  SetTreeTabsEnabled(true);
+  AddTab();
+  tab_strip_model().SetTabPinned(0, true);
+  auto* pinned_tab = tab_strip_model().GetTabAtIndex(0);
+  auto* remaining_tab = tab_strip_model().GetTabAtIndex(1);
+  const auto remaining_node_id = GetTreeTabNodeIdForTab(remaining_tab);
+  tab_strip_model().ActivateTabAt(1);
+
+  auto detached = tab_strip_model().DetachTabsAndCollectionsForInsertion({0});
+  ASSERT_EQ(1u, detached.size());
+  auto* tab = std::get_if<std::unique_ptr<DetachedTab>>(&detached[0]);
+  ASSERT_TRUE(tab);
+  ASSERT_TRUE(*tab);
+  ASSERT_EQ(1, tab_strip_model().count());
+  EXPECT_EQ(remaining_tab, tab_strip_model().GetTabAtIndex(0));
+  EXPECT_EQ(remaining_node_id, GetTreeTabNodeIdForTab(remaining_tab));
+
+  tab_strip_model().InsertDetachedTabAt(0, std::move((*tab)->tab), ADD_PINNED);
+
+  EXPECT_EQ(2, tab_strip_model().count());
+  EXPECT_EQ(pinned_tab, tab_strip_model().GetTabAtIndex(0));
+  EXPECT_TRUE(tab_strip_model().IsTabPinned(0));
+  EXPECT_EQ(&pinned_collection(), pinned_tab->GetParentCollection());
+}
+
 // When detaching a parent tab together with its child into a new window, the
 // child must stay nested under the parent in the destination window.
 IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
@@ -4346,4 +4452,251 @@ IN_PROC_BROWSER_TEST_F(TreeTabsBrowserTest,
   EXPECT_EQ(1, reload_observers[1].load_count());
   EXPECT_EQ(1, reload_observers[2].load_count());
   EXPECT_EQ(0, reload_observers[3].load_count());
+}
+
+namespace {
+
+// Records the notifications of the root collection of the tab strip.
+class RecordingCollectionObserver : public tabs::TabCollectionObserver {
+ public:
+  enum class Kind { kAdded, kRemoved, kMoved };
+
+  // Returns the handles reported with |kind|, in the order of notification.
+  const tabs::TabCollectionNodes& handles(Kind kind) const {
+    return handles_[static_cast<size_t>(kind)];
+  }
+
+  bool Has(Kind kind, const tabs::TabCollectionNodeHandle& handle) const {
+    return std::ranges::find(handles(kind), handle) != handles(kind).end();
+  }
+
+  // Returns true if |handle| was reported, either as a child or as a parent.
+  bool Mentions(const tabs::TabCollectionNodeHandle& handle) const {
+    return std::ranges::find(mentioned_, handle) != mentioned_.end();
+  }
+
+  // Returns true if a tree tab node collection was reported.
+  bool reported_tree_node() const { return reported_tree_node_; }
+
+  // tabs::TabCollectionObserver:
+  void OnChildrenAdded(const tabs::TabCollection::Position& position,
+                       const tabs::TabCollectionNodes& handles,
+                       bool insert_from_detached) override {
+    Record(Kind::kAdded, {position.parent_handle}, handles);
+  }
+  void OnChildrenRemoved(const tabs::TabCollection::Position& position,
+                         const tabs::TabCollectionNodes& handles,
+                         bool remove_for_detach) override {
+    Record(Kind::kRemoved, {position.parent_handle}, handles);
+  }
+  void OnChildMoved(const tabs::TabCollection::Position& to_position,
+                    const NodeData& node_data) override {
+    Record(Kind::kMoved,
+           {to_position.parent_handle, node_data.position.parent_handle},
+           {node_data.handle});
+  }
+
+ private:
+  void Record(Kind kind,
+              const std::vector<tabs::TabCollectionHandle>& parents,
+              const tabs::TabCollectionNodes& handles) {
+    auto& recorded = handles_[static_cast<size_t>(kind)];
+    recorded.insert(recorded.end(), handles.begin(), handles.end());
+    for (const auto& parent : parents) {
+      Mention(parent);
+    }
+    for (const auto& handle : handles) {
+      Mention(handle);
+    }
+  }
+
+  void Mention(const tabs::TabCollectionNodeHandle& handle) {
+    mentioned_.push_back(handle);
+    const auto* collection_handle =
+        std::get_if<tabs::TabCollectionHandle>(&handle);
+    if (!collection_handle) {
+      return;
+    }
+    if (const tabs::TabCollection* collection = collection_handle->Get();
+        collection &&
+        collection->type() == tabs::TabCollection::Type::TREE_NODE) {
+      reported_tree_node_ = true;
+    }
+  }
+
+  std::array<tabs::TabCollectionNodes, 3> handles_;
+  tabs::TabCollectionNodes mentioned_;
+  bool reported_tree_node_ = false;
+};
+
+}  // namespace
+
+// Tests for the notifications to the observers of the root collection while
+// BraveTreeTabStripCollectionDelegate manipulates the tree tab node
+// collections. Observers should see the hierarchy with tree tab node
+// collections unwrapped, i.e. tree tab node collections are never reported.
+class TreeTabsCollectionNotificationBrowserTest : public TreeTabsBrowserTest {
+ public:
+  tabs::TabCollectionNodeHandle HandleOf(tabs::TabInterface* tab) {
+    return tab->GetHandle();
+  }
+
+  tabs::TabCollectionNodeHandle NodeHandleOf(tabs::TabInterface* tab) {
+    return tab->GetParentCollection()->GetHandle();
+  }
+
+  // Returns the handle of the tree node that is the parent of the tree node of
+  // |tab|.
+  tabs::TabCollectionNodeHandle ParentNodeHandleOf(tabs::TabInterface* tab) {
+    return tab->GetParentCollection()->GetParentCollection()->GetHandle();
+  }
+
+  // Adds a tab opened from |opener|, i.e. a child of |opener|.
+  tabs::TabInterface* AddChildOf(tabs::TabInterface* opener) {
+    auto tab = std::make_unique<tabs::TabModel>(CreateWebContents(),
+                                                &tab_strip_model());
+    tab->set_opener(opener);
+    tab_strip_model().AddTab(std::move(tab), -1,
+                             ui::PAGE_TRANSITION_AUTO_BOOKMARK, ADD_NONE);
+    return tab_strip_model().GetTabAtIndex(tab_strip_model().count() - 1);
+  }
+
+  // TreeTabsBrowserTest:
+  void SetUpOnMainThread() override {
+    TreeTabsBrowserTest::SetUpOnMainThread();
+    SetTreeTabsEnabled(true);
+    tab_strip_collection().AddObserver(&observer_);
+  }
+
+  void TearDownOnMainThread() override {
+    tab_strip_collection().RemoveObserver(&observer_);
+    TreeTabsBrowserTest::TearDownOnMainThread();
+  }
+
+  RecordingCollectionObserver observer_;
+};
+
+IN_PROC_BROWSER_TEST_F(TreeTabsCollectionNotificationBrowserTest,
+                       NotifiesTabAddedAsTreeNodeWithoutTreeNode) {
+  AddTab();
+  tabs::TabInterface* tab = tab_strip_model().GetTabAtIndex(1);
+  ASSERT_EQ(tabs::TabCollection::Type::TREE_NODE,
+            tab->GetParentCollection()->type());
+  EXPECT_TRUE(
+      observer_.Has(RecordingCollectionObserver::Kind::kAdded, HandleOf(tab)));
+  EXPECT_FALSE(observer_.Mentions(NodeHandleOf(tab)));
+  EXPECT_FALSE(observer_.reported_tree_node());
+}
+
+IN_PROC_BROWSER_TEST_F(TreeTabsCollectionNotificationBrowserTest,
+                       NotifiesChildAddedToTreeNodeWithoutTreeNode) {
+  tabs::TabInterface* parent = tab_strip_model().GetTabAtIndex(0);
+  tabs::TabInterface* child = AddChildOf(parent);
+  ASSERT_EQ(NodeHandleOf(parent), ParentNodeHandleOf(child));
+  EXPECT_TRUE(observer_.Has(RecordingCollectionObserver::Kind::kAdded,
+                            HandleOf(child)));
+  EXPECT_FALSE(observer_.Mentions(NodeHandleOf(parent)));
+  EXPECT_FALSE(observer_.Mentions(NodeHandleOf(child)));
+  EXPECT_FALSE(observer_.reported_tree_node());
+}
+
+IN_PROC_BROWSER_TEST_F(TreeTabsCollectionNotificationBrowserTest,
+                       NotifiesOnlyClosedTabWhenChildrenAreHoisted) {
+  tabs::TabInterface* parent = tab_strip_model().GetTabAtIndex(0);
+  tabs::TabInterface* child_a = AddChildOf(parent);
+  tabs::TabInterface* child_b = AddChildOf(parent);
+  const tabs::TabCollectionNodeHandle parent_handle = HandleOf(parent);
+  const tabs::TabCollectionNodeHandle parent_node = NodeHandleOf(parent);
+  ASSERT_EQ(parent_node, ParentNodeHandleOf(child_a));
+  ASSERT_EQ(parent_node, ParentNodeHandleOf(child_b));
+
+  // Closing the parent moves its children up and removes its tree node. The
+  // children stay where they are without tree tab node collections.
+  tab_strip_model().CloseWebContentsAt(0, TabCloseTypes::CLOSE_NONE);
+
+  EXPECT_TRUE(observer_.Has(RecordingCollectionObserver::Kind::kRemoved,
+                            parent_handle));
+  EXPECT_TRUE(
+      observer_.handles(RecordingCollectionObserver::Kind::kMoved).empty());
+  EXPECT_FALSE(observer_.Mentions(parent_node));
+  EXPECT_FALSE(observer_.reported_tree_node());
+}
+
+IN_PROC_BROWSER_TEST_F(TreeTabsCollectionNotificationBrowserTest,
+                       NotifiesTabGroupedWithoutTreeNode) {
+  AddTab();
+  tabs::TabInterface* tab = tab_strip_model().GetTabAtIndex(0);
+  const tabs::TabCollectionNodeHandle node = NodeHandleOf(tab);
+
+  tab_strip_model().AddToNewGroup({0});
+
+  // The group is added, and the tab is moved into it.
+  ASSERT_EQ(tabs::TabCollection::Type::GROUP,
+            tab->GetParentCollection()->type());
+  EXPECT_TRUE(observer_.Has(RecordingCollectionObserver::Kind::kAdded,
+                            NodeHandleOf(tab)));
+  EXPECT_TRUE(
+      observer_.Has(RecordingCollectionObserver::Kind::kMoved, HandleOf(tab)));
+  EXPECT_FALSE(observer_.Mentions(node));
+  EXPECT_FALSE(observer_.reported_tree_node());
+}
+
+IN_PROC_BROWSER_TEST_F(TreeTabsCollectionNotificationBrowserTest,
+                       NotifiesTabsSplitAndUnsplitWithoutTreeNode) {
+  AddTab();
+  tabs::TabInterface* tab_0 = tab_strip_model().GetTabAtIndex(0);
+  tabs::TabInterface* tab_1 = tab_strip_model().GetTabAtIndex(1);
+  const tabs::TabCollectionNodeHandle node_0 = NodeHandleOf(tab_0);
+  const tabs::TabCollectionNodeHandle node_1 = NodeHandleOf(tab_1);
+
+  tab_strip_model().ActivateTabAt(0);
+  const split_tabs::SplitTabId split_id = tab_strip_model().AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  // The split is added, and the tabs are moved into it.
+  ASSERT_EQ(tabs::TabCollection::Type::SPLIT,
+            tab_0->GetParentCollection()->type());
+  const tabs::TabCollectionNodeHandle split = NodeHandleOf(tab_0);
+  EXPECT_TRUE(observer_.Has(RecordingCollectionObserver::Kind::kAdded, split));
+  EXPECT_TRUE(observer_.Has(RecordingCollectionObserver::Kind::kMoved,
+                            HandleOf(tab_0)));
+  EXPECT_TRUE(observer_.Has(RecordingCollectionObserver::Kind::kMoved,
+                            HandleOf(tab_1)));
+
+  // The tabs are moved out of the split, and the split is removed.
+  tab_strip_model().RemoveSplit(split_id);
+  EXPECT_TRUE(
+      observer_.Has(RecordingCollectionObserver::Kind::kRemoved, split));
+  for (tabs::TabInterface* tab : {tab_0, tab_1}) {
+    ASSERT_EQ(tabs::TabCollection::Type::TREE_NODE,
+              tab->GetParentCollection()->type());
+    EXPECT_FALSE(observer_.Mentions(NodeHandleOf(tab)));
+  }
+
+  EXPECT_FALSE(observer_.Mentions(node_0));
+  EXPECT_FALSE(observer_.Mentions(node_1));
+  EXPECT_FALSE(observer_.reported_tree_node());
+}
+
+IN_PROC_BROWSER_TEST_F(TreeTabsCollectionNotificationBrowserTest,
+                       NotifiesTabPinnedAndUnpinnedWithoutTreeNode) {
+  AddTab();
+  tabs::TabInterface* tab = tab_strip_model().GetTabAtIndex(1);
+  const tabs::TabCollectionNodeHandle node = NodeHandleOf(tab);
+
+  // The tab is moved between the pinned and the unpinned collections.
+  tab_strip_model().SetTabPinned(1, true);
+  EXPECT_TRUE(
+      observer_.Has(RecordingCollectionObserver::Kind::kMoved, HandleOf(tab)));
+
+  tab_strip_model().SetTabPinned(tab_strip_model().GetIndexOfTab(tab), false);
+  ASSERT_EQ(tabs::TabCollection::Type::TREE_NODE,
+            tab->GetParentCollection()->type());
+  EXPECT_EQ(2, std::ranges::count(
+                   observer_.handles(RecordingCollectionObserver::Kind::kMoved),
+                   HandleOf(tab)));
+  EXPECT_FALSE(observer_.Mentions(node));
+  EXPECT_FALSE(observer_.Mentions(NodeHandleOf(tab)));
+  EXPECT_FALSE(observer_.reported_tree_node());
 }

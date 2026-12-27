@@ -8,16 +8,26 @@
 from collections import defaultdict
 
 import os
+import pathlib
 import posixpath
 import re
+import sys
+
+sys.path.append(
+    str(pathlib.Path(__file__).resolve().parents[4] / 'tools/grit/grit/extern')
+)
+
 import FP
 import lxml.etree  # pylint: disable=import-error
 
 from lib.l10n.grd_string_replacements import (
+    GOOGLE_BRANDING_PATTERN,
     branding_replacements,
-    brave_strings_grd_replacements,
     default_replacements,
     fixup_replacements,
+    grd_message_replacements,
+    keep_google_message_names,
+    language_branding_replacements,
     main_text_only_replacements,
 )
 from lib.l10n.validation import validate_tags_in_one_string
@@ -36,9 +46,13 @@ GOOGLE_CHROME_STRINGS_MIGRATION_MAP = {
 INSTALLER_STRINGS = ['IDS_SETUP_PATCH_FAILED']
 
 
-def braveify_grd_text(text, is_main_text, branding_replacements_only):
+def braveify_grd_text(
+    text, is_main_text, branding_replacements_only, keep_google=False
+):
     """Replaces text string to Brave wording"""
     for pattern, to in branding_replacements:
+        if keep_google and pattern == GOOGLE_BRANDING_PATTERN:
+            continue
         text = re.sub(pattern, to, text)
     if not branding_replacements_only:
         for pattern, to in default_replacements:
@@ -51,24 +65,28 @@ def braveify_grd_text(text, is_main_text, branding_replacements_only):
     return text
 
 
-def generate_braveified_node(elem, is_comment, branding_replacements_only):
+def generate_braveified_node(
+    elem, is_comment, branding_replacements_only, keep_google=False
+):
     """Replaces a node and attributes to Brave wording"""
     if elem.text:
         elem.text = braveify_grd_text(
-            elem.text, not is_comment, branding_replacements_only
+            elem.text, not is_comment, branding_replacements_only, keep_google
         )
 
     if elem.tail:
         elem.tail = braveify_grd_text(
-            elem.tail, not is_comment, branding_replacements_only
+            elem.tail, not is_comment, branding_replacements_only, keep_google
         )
 
     if 'desc' in elem.keys():
         elem.attrib['desc'] = braveify_grd_text(
-            elem.attrib['desc'], False, branding_replacements_only
+            elem.attrib['desc'], False, branding_replacements_only, keep_google
         )
     for child in elem:
-        generate_braveified_node(child, is_comment, branding_replacements_only)
+        generate_braveified_node(
+            child, is_comment, branding_replacements_only, keep_google
+        )
 
 
 def escape_element_text(elem):
@@ -119,6 +137,16 @@ def write_xml_file_from_tree(string_path, xml_tree):
         f.write(transformed_content)
 
 
+def braveify_language_forms(node, lang):
+    """Replaces brand forms that only occur in the given locale"""
+    for pattern, to in language_branding_replacements.get(lang, []):
+        for elem in node.iter():
+            if elem.text:
+                elem.text = re.sub(pattern, to, elem.text)
+            if elem.tail:
+                elem.tail = re.sub(pattern, to, elem.tail)
+
+
 def braveify_grd_tree(source_xml_tree, branding_replacements_only):
     """Takes in a grd(p) tree and replaces all messages and comments with Brave
     wording"""
@@ -128,18 +156,17 @@ def braveify_grd_tree(source_xml_tree, branding_replacements_only):
         generate_braveified_node(elem, True, branding_replacements_only)
 
 
-def replace_strings_in_brave_strings_grd(source_xml_tree):
-    """Takes in a brave_strings.grd tree and replaces strings listed in
-    brave_strings_grd_replacements"""
-    for message_id, text in brave_strings_grd_replacements:
+def replace_messages_in_grd(source_xml_tree, grd_file_name):
+    """Replaces strings listed for grd_file_name in grd_message_replacements"""
+    for message_id, text in grd_message_replacements.get(grd_file_name, []):
         elem = next(
             iter(source_xml_tree.xpath('.//message[@name=$id]', id=message_id)),
             None,
         )
         assert elem is not None, (
             f'String with name {message_id} listed in '
-            + 'brave_strings_grd_replacements was not found in '
-            + 'brave_strings.grd. If the string with this name was '
+            + 'grd_message_replacements was not found in '
+            + f'{grd_file_name}. If the string with this name was '
             + 'removed upstream, update the replacements accordingly.'
         )
         elem.text = text
@@ -151,8 +178,9 @@ def braveify_grd_in_place(source_string_path):
     source_xml_tree = lxml.etree.parse(source_string_path)
     print(f'Applying branding to {source_string_path}')
     braveify_grd_tree(source_xml_tree, False)
-    if os.path.basename(source_string_path) == 'brave_strings.grd':
-        replace_strings_in_brave_strings_grd(source_xml_tree)
+    replace_messages_in_grd(
+        source_xml_tree, os.path.basename(source_string_path)
+    )
     write_xml_file_from_tree(source_string_path, source_xml_tree)
 
 
@@ -227,6 +255,19 @@ def update_xtbs_locally(grd_file_path, brave_source_root, only_for_lang):
         )
     }
 
+    # get_grd_strings drops the IDS_ prefix and lowercases names.
+    keep_google_names = {name[4:].lower() for name in keep_google_message_names}
+    keep_google_fps = {
+        chromium_grd_string[2]
+        for chromium_grd_string in chromium_grd_strings
+        if chromium_grd_string[0] in keep_google_names
+    }
+
+    xtb_langs = [
+        lang
+        for (lang, path) in xtb_files
+        if not only_for_lang or only_for_lang == lang
+    ]
     xtb_file_paths = [
         os.path.join(grd_base_path, path)
         for (lang, path) in xtb_files
@@ -248,7 +289,10 @@ def update_xtbs_locally(grd_file_path, brave_source_root, only_for_lang):
         xml_tree = lxml.etree.parse(chromium_xtb_file)
 
         for node in xml_tree.xpath('//translation'):
-            generate_braveified_node(node, False, True)
+            generate_braveified_node(
+                node, False, True, node.attrib['id'] in keep_google_fps
+            )
+            braveify_language_forms(node, xtb_langs[idx])
             # Use our fp, when exists.
             old_fp = node.attrib['id']
             # It's possible for an xtb string to not be in our GRD.
@@ -259,6 +303,15 @@ def update_xtbs_locally(grd_file_path, brave_source_root, only_for_lang):
                 if new_fp != old_fp:
                     node.attrib['id'] = new_fp
                     # print(f'fp: {old_fp} -> {new_fp}')
+
+        # Chromium and Chrome variants of a string are separate messages that
+        # become identical after branding, so keep the first translation.
+        seen_ids = set()
+        for node in xml_tree.xpath('//translation'):
+            if node.attrib['id'] in seen_ids:
+                node.getparent().remove(node)
+            else:
+                seen_ids.add(node.attrib['id'])
 
         # Special treatment for brave_strings.grd
         if os.path.basename(grd_file_path) == 'brave_strings.grd':
@@ -367,7 +420,7 @@ def get_chromium_grd_src_with_fallback(grd_file_path, brave_source_root):
 def get_original_grd(src_root, grd_file_path):
     """Obtains the Chromium GRD file for a specified Brave GRD file."""
     # pylint: disable=fixme
-    # TODO: consider passing this mapping into the script from l10nUtil.js
+    # TODO: consider passing this mapping into the script from l10nUtil.ts
     grd_file_name = os.path.basename(grd_file_path)
     if grd_file_name == 'components_brave_strings.grd':
         return os.path.join(
@@ -388,6 +441,27 @@ def get_original_grd(src_root, grd_file_path):
             'android',
             'strings',
             'android_chrome_strings.grd',
+        )
+    if grd_file_name == 'android_keyboard_accessory_strings.grd':
+        return os.path.join(
+            src_root,
+            'chrome',
+            'browser',
+            'keyboard_accessory',
+            'android',
+            'internal',
+            'java',
+            'strings',
+            'android_keyboard_accessory_strings.grd',
+        )
+    if grd_file_name == 'android_ui_strings.grd':
+        return os.path.join(
+            src_root,
+            'ui',
+            'android',
+            'java',
+            'strings',
+            'android_ui_strings.grd',
         )
     if grd_file_name == 'android_chrome_tab_ui_strings.grd':
         return os.path.join(

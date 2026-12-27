@@ -1,8 +1,8 @@
 diff --git a/build/config/BUILDCONFIG.gn b/build/config/BUILDCONFIG.gn
-index bc4236a4e7080b005e18bacea92fe1d5d71b5cb1..1fe051f5741c66f46b9316d7b6f59705762fc556 100644
+index 4e1a4d6bb7fa8238729a159823d48a4db0269c75..b59e866214e6227689622eb1332115498860f1ac 100644
 --- a/build/config/BUILDCONFIG.gn
 +++ b/build/config/BUILDCONFIG.gn
-@@ -393,6 +393,7 @@ default_compiler_configs = [
+@@ -392,6 +392,7 @@ default_compiler_configs = [
    "//build/config/sanitizers:default_sanitizer_flags",
    "//build/config:feature_flags",
  ]

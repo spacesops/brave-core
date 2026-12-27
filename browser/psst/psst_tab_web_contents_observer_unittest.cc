@@ -7,11 +7,13 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/json/json_writer.h"
@@ -28,6 +30,7 @@
 #include "base/values.h"
 #include "brave/browser/psst/psst_settings_service_factory.h"
 #include "brave/components/psst/core/browser/pref_names.h"
+#include "brave/components/psst/core/browser/psst_log_service.h"
 #include "brave/components/psst/core/browser/psst_rule_registry.h"
 #include "brave/components/psst/core/common/features.h"
 #include "brave/components/psst/core/common/psst_script_responses.h"
@@ -112,6 +115,27 @@ std::string WithPsstParams(const base::Value& params,
                            params, base::JSONWriter::OPTIONS_PRETTY_PRINT)
                            .value(),
                        ";\n", script});
+}
+
+// A rule covering every origin used as a navigation URL in this file, so
+// MatchedRule::ShouldInsertScript() behaves like a real rule would for a
+// next_url within the matched site.
+PsstRule CreateTestPsstRule() {
+  static constexpr char kRulesJson[] = R"([{
+    "include": [
+      "https://*.example1.com/*",
+      "https://*.example2.com/*",
+      "https://*.example.com/*"
+    ],
+    "exclude": [],
+    "name": "name",
+    "version": 1,
+    "user_script": "user.js",
+    "policy_script": "policy.js"
+  }])";
+  auto rules = PsstRule::ParseRules(kRulesJson);
+  CHECK(rules && rules->size() == 1u);
+  return (*rules)[0];
 }
 
 }  // namespace
@@ -263,6 +287,7 @@ class MockUiDelegate : public PsstTabWebContentsObserver::PsstUiDelegate {
               (base::RepeatingClosure cancel_callback),
               (override));
 
+  MOCK_METHOD(bool, IsPsstEnabled, (), (override));
 };
 
 class PsstTabWebContentsObserverUnitTestBase
@@ -281,6 +306,8 @@ class PsstTabWebContentsObserverUnitTestBase
 
     auto ui_delegate = std::make_unique<MockUiDelegate>();
     ui_delegate_ = ui_delegate.get();
+    ON_CALL(*ui_delegate_, IsPsstEnabled())
+        .WillByDefault(testing::Return(true));
 
     ON_CALL(mock_tab, GetContents())
         .WillByDefault(testing::Return(web_contents()));
@@ -297,10 +324,13 @@ class PsstTabWebContentsObserverUnitTestBase
     variations_service_ = std::make_unique<variations::TestVariationsService>(
         &variations_local_state_, metrics_state_manager_.get());
 
+    log_service_ = std::make_unique<PsstLogService>();
+
     psst_web_contents_observer_ = base::WrapUnique<PsstTabWebContentsObserver>(
         new PsstTabWebContentsObserver(
             mock_tab, rule_registry_.get(), psst_settings_service_,
-            variations_service_.get(), std::move(ui_delegate)));
+            variations_service_.get(), log_service_.get(),
+            std::move(ui_delegate)));
     psst_web_contents_observer_->SetInjectScriptCallback(
         inject_script_callback_.Get());
     psst_web_contents_observer_->SetInjectAsyncScriptCallback(
@@ -310,6 +340,7 @@ class PsstTabWebContentsObserverUnitTestBase
   void TearDown() override {
     ui_delegate_ = nullptr;
     psst_web_contents_observer_.reset();
+    log_service_.reset();
     psst_settings_service_ = nullptr;
     ChromeRenderViewHostTestHarness::TearDown();
   }
@@ -319,7 +350,8 @@ class PsstTabWebContentsObserverUnitTestBase
   MatchedRule* CreateMatchedRule(const std::string& user_script,
                                  const std::string& policy_script,
                                  int version = 1) {
-    return new MatchedRule("name", user_script, policy_script, version);
+    return new MatchedRule("name", user_script, policy_script, version,
+                           CreateTestPsstRule());
   }
 
   base::MockCallback<PsstTabWebContentsObserver::InjectScriptCallback>&
@@ -354,6 +386,8 @@ class PsstTabWebContentsObserverUnitTestBase
     return variations_service_.get();
   }
 
+  PsstLogService* log_service() { return log_service_.get(); }
+
   PsstTabWebContentsObserver* observer() {
     return psst_web_contents_observer_.get();
   }
@@ -368,6 +402,8 @@ class PsstTabWebContentsObserverUnitTestBase
   base::MockCallback<PsstTabWebContentsObserver::InjectScriptAsyncCallback>
       inject_async_script_callback_;
   std::unique_ptr<MockPsstRuleRegistry> rule_registry_;
+  // Declared before the observer, which holds a raw pointer to it.
+  std::unique_ptr<PsstLogService> log_service_;
   std::unique_ptr<PsstTabWebContentsObserver> psst_web_contents_observer_;
   sync_preferences::TestingPrefServiceSyncable prefs_;
   raw_ptr<PsstSettingsService> psst_settings_service_;
@@ -438,6 +474,70 @@ class PsstTabWebContentsObserverUnitTest
     observer()->CancelInFlightFlow();
   }
 
+  // Drives a flow from the initial navigation through a policy script result
+  // whose next_url is `next_url_str`, and returns the URL the tab navigated
+  // to as a result, or an empty GURL if it didn't navigate.
+  std::optional<GURL> RunPolicyScriptFlowAndGetNavigatedUrl(
+      const std::string& next_url_str) {
+    base::RunLoop check_loop;
+    EXPECT_CALL(psst_rule_registry(), CheckIfMatch(url_, _, _))
+        .WillOnce(CheckIfMatchCallback(
+            &check_loop, CreateMatchedRule(user_script_, policy_script_)));
+
+    auto script_params = base::Value(
+        base::DictValue()
+            .Set("initial_execution", true)
+            .Set("user_id", user_id_)
+            .Set("site_name", "example")
+            .Set("tasks", base::ListValue().Append(
+                              base::DictValue()
+                                  .Set("uid", "1")
+                                  .Set("url", "https://example1.com")
+                                  .Set("description", "settings"))));
+
+    auto policy_script_result = base::Value(
+        base::DictValue()
+            .Set("next_url", next_url_str)
+            .Set("psst", base::DictValue()
+                             .Set("progress", 100)
+                             .Set("applied_tasks", base::ListValue()))
+            .Set("result", true));
+
+    base::test::TestFuture<base::Value> user_script_insert_future;
+    ExpectUserScriptInjected(user_script_)
+        .WillOnce(InsertScriptInPageCallback(&user_script_insert_future,
+                                             script_params.Clone()));
+
+    EXPECT_CALL(ui_delegate(),
+                GetPsstWebsiteSettings(url::Origin::Create(url_), user_id_));
+
+    base::test::TestFuture<void> consent_future;
+    const std::vector<std::string> expected_uids_to_perform = {"1"};
+    EXPECT_CALL(ui_delegate(), Show(url::Origin::Create(url_), _, 1, _, _))
+        .WillOnce(ShowCallback(&consent_future, expected_uids_to_perform));
+
+    EXPECT_CALL(ui_delegate(),
+                UpdateTasks(100, _, mojom::PsstStatus::kCompleted));
+
+    base::test::TestFuture<base::Value> policy_script_insert_future;
+    EXPECT_CALL(inject_async_script_callback(), Run)
+        .WillOnce(InsertPolicyScriptInPageCallback(
+            &policy_script_insert_future, policy_script_result.Clone()));
+
+    DocumentOnLoadObserver load_observer(web_contents());
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                               url_);
+    load_observer.Wait();
+
+    check_loop.Run();
+    EXPECT_TRUE(consent_future.Wait());
+    EXPECT_EQ(policy_script_result, policy_script_insert_future.Take());
+
+    auto* pending_entry = web_contents()->GetController().GetPendingEntry();
+    return pending_entry ? std::optional<GURL>(pending_entry->GetURL())
+                         : std::nullopt;
+  }
+
   const std::string user_script_ = "user";
   const std::string policy_script_ = "policy";
   const GURL url_ = GURL("https://example1.com");
@@ -447,11 +547,14 @@ class PsstTabWebContentsObserverUnitTest
 };
 
 TEST_F(PsstTabWebContentsObserverUnitTest, CreateForRegularBrowserContext) {
-  EXPECT_NE(PsstTabWebContentsObserver::MaybeCreate(
-                mock_tab_interface(), browser_context(),
-                std::make_unique<MockUiDelegate>(), psst_settings_service(),
-                variations_service(), 2),
-            nullptr);
+  // The fixture's tab already has an observer, and a tab holds only one.
+  tabs::MockTabInterface tab;
+  ON_CALL(tab, GetContents()).WillByDefault(testing::Return(web_contents()));
+  EXPECT_NE(
+      PsstTabWebContentsObserver::MaybeCreate(
+          tab, browser_context(), std::make_unique<MockUiDelegate>(),
+          psst_settings_service(), variations_service(), log_service(), 2),
+      nullptr);
 }
 
 TEST_F(PsstTabWebContentsObserverUnitTest,
@@ -462,11 +565,11 @@ TEST_F(PsstTabWebContentsObserverUnitTest,
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       otr_profile, site_instance);
 
-  EXPECT_EQ(
-      PsstTabWebContentsObserver::MaybeCreate(
-          mock_tab_interface(), otr_profile, std::make_unique<MockUiDelegate>(),
-          psst_settings_service(), variations_service(), 2),
-      nullptr);
+  EXPECT_EQ(PsstTabWebContentsObserver::MaybeCreate(
+                mock_tab_interface(), otr_profile,
+                std::make_unique<MockUiDelegate>(), psst_settings_service(),
+                variations_service(), /*log_service=*/nullptr, 2),
+            nullptr);
 }
 
 TEST_F(PsstTabWebContentsObserverUnitTest,
@@ -829,7 +932,8 @@ TEST_F(PsstTabWebContentsObserverUnitTest,
 }
 
 TEST_F(PsstTabWebContentsObserverUnitTest, PrefDisabledDontProcess) {
-  psst_settings_service()->SetPsstEnabled(false);
+  EXPECT_CALL(ui_delegate(), IsPsstEnabled())
+      .WillRepeatedly(testing::Return(false));
   EXPECT_CALL(psst_rule_registry(), CheckIfMatch(url_, _, _)).Times(0);
   DocumentOnLoadObserver observer(web_contents());
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
@@ -1218,7 +1322,7 @@ TEST_F(PsstTabWebContentsObserverUnitTest, UiDelegateUpdateTasksCalled) {
   EXPECT_EQ(progress, progress_future.Take());
 
   const auto& applied_tasks = applied_tasks_future.Take();
-  EXPECT_EQ(1u, applied_tasks.size());
+  ASSERT_EQ(1u, applied_tasks.size());
   EXPECT_EQ(url_.spec(), applied_tasks[0].url);
   EXPECT_EQ(task_description, applied_tasks[0].description);
 }
@@ -1629,6 +1733,23 @@ TEST_F(PsstTabWebContentsObserverUnitTest,
   EXPECT_TRUE(continuation_policy_script_future.IsReady());
 }
 
+TEST_F(PsstTabWebContentsObserverUnitTest, PolicyScriptNextUrlValidation) {
+  // "example2.com" is covered by the test rule's include patterns, so a
+  // same-site-family next_url must still be followed.
+  const GURL next_url("https://example2.com/next");
+  auto result = RunPolicyScriptFlowAndGetNavigatedUrl(next_url.spec());
+  ASSERT_TRUE(result);
+  EXPECT_EQ(next_url, result.value());
+
+  // "attacker.com" is not covered by any pattern in the matched rule
+  ASSERT_FALSE(RunPolicyScriptFlowAndGetNavigatedUrl("https://attacker.com/"));
+
+  // A page running Psst must not be able to redirect to a brave://
+  // URL (or any other non-https scheme).
+  ASSERT_FALSE(RunPolicyScriptFlowAndGetNavigatedUrl("brave://settings"));
+  ASSERT_FALSE(RunPolicyScriptFlowAndGetNavigatedUrl("chrome://settings"));
+}
+
 class PsstTabWebContentsObserverFeatureDisabledUnitTest
     : public PsstTabWebContentsObserverUnitTestBase {
  public:
@@ -1642,7 +1763,7 @@ TEST_F(PsstTabWebContentsObserverFeatureDisabledUnitTest, DontCreate) {
   EXPECT_EQ(PsstTabWebContentsObserver::MaybeCreate(
                 mock_tab_interface(), browser_context(),
                 std::make_unique<MockUiDelegate>(), psst_settings_service(),
-                variations_service(), 2),
+                variations_service(), /*log_service=*/nullptr, 2),
             nullptr);
 }
 

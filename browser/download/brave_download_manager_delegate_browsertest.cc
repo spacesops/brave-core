@@ -17,12 +17,16 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/notreached.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
 #include "brave/components/image_metadata_stripper/common/features.h"
+#include "brave/components/misc_metrics/image_metadata_stripper_metrics.h"
+#include "brave/components/misc_metrics/image_metadata_stripper_metrics_test_util.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/download/download_core_service.h"
 #include "chrome/browser/download/download_core_service_factory.h"
 #include "chrome/browser/download/download_prefs.h"
@@ -112,7 +116,10 @@ std::unique_ptr<net::test_server::HttpResponse> HandleDownloadRequest(
     test_file = &kPngExtAndJpegMimeFile;
     contents = kFakeJpegContents;
   } else {
-    return nullptr;
+    // Download navigations don't commit, so no favicon or other subresource
+    // requests are expected.
+    NOTREACHED() << "Unhandled request: " << request.relative_url
+                 << " body: " << request.content;
   }
 
   auto response = std::make_unique<net::test_server::BasicHttpResponse>();
@@ -243,6 +250,13 @@ class BraveDownloadManagerDelegateBrowserTestBase : public PlatformBrowserTest {
     return downloads.empty() ? nullptr : downloads[0];
   }
 
+  // Reads an FBMD stripped count recorded in local state for |count_key|
+  // (kDownloadStrippedPrefKey or kUploadStrippedPrefKey).
+  int GetFbmdStrippedCountInLocalState(std::string_view count_key) {
+    return misc_metrics::GetFbmdStrippedCountInLocalState(
+        g_browser_process->local_state(), count_key);
+  }
+
  protected:
   explicit BraveDownloadManagerDelegateBrowserTestBase(bool strip_metadata) {
     feature_list_.InitWithFeatureState(
@@ -270,10 +284,8 @@ class BraveDownloadManagerDelegateFeatureDisabledBrowserTest
       : BraveDownloadManagerDelegateBrowserTestBase(false) {}
 };
 
-// TODO(https://github.com/brave/brave-browser/issues/5238): Enable these tests
-// on Android. Android seems to need more plugging through of how download
-// needs to be tested. See BrowsingDataRemoverBrowserTestBase::DownloadAnItem
-// in the upstream which tests download history via platform browser tests.
+// The Android download flow is instead covered end-to-end by instrumentation
+// tests via BraveDownloadImageMetadataStripperTest.java.
 #if BUILDFLAG(IS_ANDROID)
 #define NON_ANDROID_TEST(test) DISABLED_##test
 #else
@@ -341,4 +353,34 @@ IN_PROC_BROWSER_TEST_F(
     NON_ANDROID_TEST(DoesNotStripMetadataWhenFeatureDisabled)) {
   DownloadAndExpectIptcStripping(kJpegExtAndJpegMimeFile,
                                  /*should_strip=*/false);
+}
+
+// Downloading a JPEG that carries an FBMD record bumps the stripped count in
+// local state under the download flow (and leaves the upload flow untouched).
+IN_PROC_BROWSER_TEST_F(BraveDownloadManagerDelegateBrowserTest,
+                       NON_ANDROID_TEST(RecordsStrippedCountInLocalState)) {
+  // Nothing recorded before the download.
+  EXPECT_EQ(0, GetFbmdStrippedCountInLocalState(
+                   misc_metrics::kDownloadStrippedPrefKey));
+
+  DownloadAndExpectIptcStripping(kRealJpegImageAndJpegMimeFile,
+                                 /*should_strip=*/true);
+
+  EXPECT_EQ(1, GetFbmdStrippedCountInLocalState(
+                   misc_metrics::kDownloadStrippedPrefKey));
+  EXPECT_EQ(0, GetFbmdStrippedCountInLocalState(
+                   misc_metrics::kUploadStrippedPrefKey));
+}
+
+// Stripping runs for a .jpeg served with a non-image MIME type, but the fake
+// contents carry no FBMD record, so nothing is stripped and the local state
+// stripped count stays at zero.
+IN_PROC_BROWSER_TEST_F(
+    BraveDownloadManagerDelegateBrowserTest,
+    NON_ANDROID_TEST(DoesNotCountDownloadWithoutFbmdAsStripped)) {
+  DownloadAndExpectIptcStripping(kJpegExtAndOctetMimeFile,
+                                 /*should_strip=*/true);
+
+  EXPECT_EQ(0, GetFbmdStrippedCountInLocalState(
+                   misc_metrics::kDownloadStrippedPrefKey));
 }

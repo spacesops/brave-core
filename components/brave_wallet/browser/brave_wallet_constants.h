@@ -13,13 +13,13 @@
 
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/fixed_flat_set.h"
-#include "brave/brave_domains/urls.h"
+#include "brave/components/brave_domains/urls.h"
 #include "brave/components/brave_wallet/common/brave_wallet_types.h"
 #include "components/grit/brave_components_strings.h"
 
 namespace brave_wallet {
 
-// Re-export from brave_domains
+// Re-export from components/brave_domains
 using brave_domains::GetGate3URL;
 
 inline constexpr char kBraveServicesKeyHeader[] = "x-brave-key";
@@ -53,10 +53,6 @@ inline constexpr char kEVMFeeRecipient[] =
     "0xbd9420A98a7Bd6B89765e5715e169481602D9c3d";
 inline constexpr char kZeroExAllowanceHolderCancun[] =
     "0x0000000000001fF3684f28c67538d4D072C22734";
-inline constexpr char kZeroExAllowanceHolderShanghai[] =
-    "0x0000000000005E88410CcDFaDe4a5EfaE4b49562";
-inline constexpr char kZeroExAllowanceHolderLondon[] =
-    "0x000000000000175a8b9bC6d539B3708EEd92EA6c";
 inline constexpr char kZeroExAPIVersionHeader[] = "0x-version";
 inline constexpr char kZeroExAPIVersion[] = "v2";
 
@@ -108,7 +104,7 @@ inline constexpr char kBitcoinTestnetRpcEndpoint[] =
 
 inline constexpr char kMeldRpcEndpoint[] = "https://api-meld.wallet.brave.com";
 inline constexpr char kMeldRpcVersionHeader[] = "Meld-Version";
-inline constexpr char kMeldRpcVersion[] = "2023-05-26";
+inline constexpr char kMeldRpcVersion[] = "2026-02-03";
 
 // Meld chain codes mapped to Brave's coin and chain id.
 inline constexpr auto kMeldSupportedChains =
@@ -117,6 +113,7 @@ inline constexpr auto kMeldSupportedChains =
         {"ARBITRUM", {mojom::CoinType::ETH, mojom::kArbitrumMainnetChainId}},
         {"AURORA", {mojom::CoinType::ETH, mojom::kAuroraMainnetChainId}},
         {"AVAXC", {mojom::CoinType::ETH, mojom::kAvalancheMainnetChainId}},
+        {"BASE", {mojom::CoinType::ETH, mojom::kBaseMainnetChainId}},
         {"BSC", {mojom::CoinType::ETH, mojom::kBnbSmartChainMainnetChainId}},
         {"CELO", {mojom::CoinType::ETH, mojom::kCeloMainnetChainId}},
         {"ETH", {mojom::CoinType::ETH, mojom::kMainnetChainId}},
@@ -128,7 +125,7 @@ inline constexpr auto kMeldSupportedChains =
         {"BTC", {mojom::CoinType::BTC, mojom::kBitcoinMainnet}},
         {"ZEC", {mojom::CoinType::ZEC, mojom::kZCashMainnet}},
         {"ADA", {mojom::CoinType::ADA, mojom::kCardanoMainnet}},
-        {"ASSETHUB", {mojom::CoinType::DOT, mojom::kPolkadotMainnetAssetHub}},
+        {"DOT", {mojom::CoinType::DOT, mojom::kPolkadotMainnetAssetHub}},
     });
 
 inline constexpr auto kEthBalanceScannerContractAddresses =

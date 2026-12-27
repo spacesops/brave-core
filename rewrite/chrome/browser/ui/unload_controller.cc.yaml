@@ -12,7 +12,7 @@ substitutions:
     regex:
       re_pattern: '(void UnloadController::TabStripEmpty\(\) \{\n)'
       replace: |
-        \1  if (!browser_->GetProfile()->GetPrefs()->GetBoolean(kEnableClosingLastTab)) {
+        \1  if (!browser_->GetProfile()->GetPrefs()->GetBoolean(brave_tabs::kEnableClosingLastTab)) {
             return;
           }
   - description: |
@@ -60,7 +60,7 @@ substitutions:
         \(!HandleBeforeClose\(\)\) \{\s+return;\s+\}\n)'
       re_flags: [DOTALL]
       replace: |
-        \1  sidebar::MaybeCloseWebPanel(browser_);
+        \1  sidebar::MaybeCloseWebPanelForShutdown(browser_);
   - description: |
       Let SharedPinnedTabService detach shared pinned tabs before they close
 
@@ -73,3 +73,15 @@ substitutions:
         \1  if (MaybeHandleSharedPinnedTabsClosing(browser_)) {
             return;
           }
+  - description: |
+      Ignore windows Brave's workspaces feature has put away
+
+      A put-away window is hidden, so counting it would make the window the
+      user is looking at seem not to be the last one, skipping the download
+      warning and cancelling the download without anyone being asked.
+    add_before_line:
+      line: 'last_window = false;'
+      code: |2
+                if (IsWindowPutAwayByWorkspaces(other_browser)) {
+                  return true;
+                }

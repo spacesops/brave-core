@@ -30,6 +30,7 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_task_metadata.h"
 #include "chrome/browser/actor/tab_observation_strategy.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
 #include "chrome/browser/profiles/profile.h"
@@ -43,7 +44,20 @@
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
+#include "url/gurl.h"
+#include "url/origin.h"
+
+#if BUILDFLAG(ENABLE_CONTAINERS)
+#include "brave/browser/containers/containers_service_factory.h"
+#include "brave/components/containers/content/browser/storage_partition_utils.h"
+#include "brave/components/containers/core/browser/containers_service.h"
+#include "brave/components/containers/core/mojom/containers.mojom.h"
+#include "components/grit/brave_components_strings.h"
+#include "content/public/browser/storage_partition_config.h"
+#include "ui/base/l10n/l10n_util.h"
+#endif  // BUILDFLAG(ENABLE_CONTAINERS)
 
 static_assert(BUILDFLAG(ENABLE_BRAVE_AI_CHAT_AGENT_PROFILE));
 
@@ -59,6 +73,13 @@ constexpr auto kActorStatesToNotify =
         actor::ActorTask::State::kReflecting,
         actor::ActorTask::State::kWaitingOnUser,
     });
+
+#if BUILDFLAG(ENABLE_CONTAINERS)
+// A blank page for a task tab in a container. Not about:blank, which isn't
+// assigned a site, so its tab would not be placed in the container's storage
+// partition.
+constexpr char kContainerTaskTabInitialUrl[] = "data:text/html,";
+#endif  // BUILDFLAG(ENABLE_CONTAINERS)
 
 }  // namespace
 
@@ -88,7 +109,7 @@ ContentAgentToolProvider::ContentAgentToolProvider(
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kExperimentalActor,
                             /*id=*/std::nullopt),
       AIChatEnterprisePolicyChecker::NoEnterprisePolicyChecker(),
-      /*options=*/nullptr, /*delegate=*/nullptr, &*ui_state_manager_);
+      &*ui_state_manager_);
 
   actor_task_state_changed_subscription_ =
       actor_service_->AddTaskStateChangedCallback(base::BindRepeating(
@@ -152,7 +173,7 @@ void ContentAgentToolProvider::StopAllTasks() {
         actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kExperimentalActor,
                               /*id=*/std::nullopt),
         AIChatEnterprisePolicyChecker::NoEnterprisePolicyChecker(),
-        /*options=*/nullptr, /*delegate=*/nullptr, &*ui_state_manager_);
+        &*ui_state_manager_);
     actor_service_->StopTask(stopping_task_id,
                              actor::ActorTask::StoppedReason::kTaskComplete);
   }
@@ -180,7 +201,17 @@ void ContentAgentToolProvider::GetOrCreateTabHandleForTask(
     // of acting on existing tabs.
     NavigateParams params(profile_, GURL(url::kAboutBlankURL),
                           ui::PAGE_TRANSITION_FROM_API);
-    params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+#if BUILDFLAG(ENABLE_CONTAINERS)
+    // Navigations from this tab, and tabs it opens, inherit the container.
+    if (const std::string& container_id = GetOrCreateContainerId();
+        !container_id.empty()) {
+      params.url = GURL(kContainerTaskTabInitialUrl);
+      params.storage_partition_config = content::StoragePartitionConfig::Create(
+          profile_, containers::kContainersStoragePartitionDomain, container_id,
+          profile_->IsOffTheRecord());
+    }
+#endif  // BUILDFLAG(ENABLE_CONTAINERS)
     Navigate(&params);
     content::WebContents* new_contents = params.navigated_or_inserted_contents;
 
@@ -212,6 +243,19 @@ void ContentAgentToolProvider::TabAddedToTask(
   std::move(callback).Run(task_tab_handle_);
 }
 
+// static
+void ContentAgentToolProvider::GrantNavigateOrigins(
+    optimization_guide::proto::Actions& actions) {
+  for (const auto& action : actions.actions()) {
+    if (action.has_navigate()) {
+      actions.mutable_task_metadata()
+          ->mutable_security()
+          ->add_added_writable_mainframe_origins(
+              url::Origin::Create(GURL(action.navigate().url())).Serialize());
+    }
+  }
+}
+
 void ContentAgentToolProvider::ExecuteActions(
     optimization_guide::proto::Actions actions,
     Tool::UseToolCallback callback) {
@@ -225,9 +269,11 @@ void ContentAgentToolProvider::ExecuteActions(
     return;
   }
 
+  GrantNavigateOrigins(actions);
+
   actor_service_->PerformActions(
       actor::TaskId(actions.task_id()), std::move(requests.value()),
-      actor::ActorTaskMetadata(),
+      actor::ActorTaskMetadata(actions),
       base::BindOnce(&ContentAgentToolProvider::OnActionsFinished,
                      weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
@@ -254,14 +300,33 @@ void ContentAgentToolProvider::CreateTools() {
   tools_.push_back(std::make_unique<WaitTool>(this));
 }
 
+#if BUILDFLAG(ENABLE_CONTAINERS)
+const std::string& ContentAgentToolProvider::GetOrCreateContainerId() {
+  // The AI browsing profile is itself the agent's isolation, so only a main
+  // profile's tabs need a container.
+  if (container_id_.empty() && !profile_->IsAIChatAgent()) {
+    // Null when the Containers feature is disabled.
+    if (auto* containers_service =
+            ContainersServiceFactory::GetForProfile(profile_)) {
+      container_id_ =
+          containers_service
+              ->CreateAndPersistTemporaryContainer(l10n_util::GetStringUTF8(
+                  IDS_CHAT_UI_CONTENT_AGENT_CONTAINER_NAME))
+              ->id;
+    }
+  }
+  return container_id_;
+}
+#endif  // BUILDFLAG(ENABLE_CONTAINERS)
+
 void ContentAgentToolProvider::OnActionsFinished(
     Tool::UseToolCallback callback,
-    std::vector<actor::ActionResultWithLatencyInfo> action_results,
+    std::vector<actor::ToolResultWithLatencyInfo> action_results,
     actor::TabObservationStrategy observation_strategy) {
   actor::mojom::ActionResultCode result_code =
       actor::mojom::ActionResultCode::kOk;
   std::optional<size_t> index_of_failed_action;
-  ExtractErrorResult(action_results, &result_code, index_of_failed_action);
+  ExtractErrorResult(action_results, result_code, index_of_failed_action);
   if (result_code == actor::mojom::ActionResultCode::kOk) {
     // Send current page content for result
 

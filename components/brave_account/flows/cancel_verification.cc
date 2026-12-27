@@ -8,9 +8,9 @@
 #include <utility>
 
 #include "base/check.h"
-#include "brave/components/brave_account/endpoint_client/with_headers.h"
 #include "brave/components/brave_account/endpoints/verify_delete.h"
 #include "brave/components/brave_account/flows/make_request.h"
+#include "brave/components/endpoint_client/with_headers.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
 namespace brave_account {
@@ -19,14 +19,6 @@ using endpoint_client::SetBearerToken;
 using endpoint_client::WithHeaders;
 using endpoints::VerifyDelete;
 using internal::MakeRequest;
-
-CancelVerification::CancelVerification(
-    AccountStatePrefs& account_state_prefs,
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-    const os_crypt_async::Encryptor& encryptor)
-    : FlowBase(account_state_prefs, std::move(url_loader_factory), encryptor) {}
-
-CancelVerification::~CancelVerification() = default;
 
 void CancelVerification::operator()(mojom::VerificationIntentPtr intent) {
   CHECK(intent);

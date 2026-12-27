@@ -27,8 +27,8 @@ import com.google.android.material.tabs.TabLayoutMediator;
 import org.chromium.brave_wallet.mojom.AccountId;
 import org.chromium.brave_wallet.mojom.AccountInfo;
 import org.chromium.brave_wallet.mojom.CoinType;
+import org.chromium.brave_wallet.mojom.DappOriginInfo;
 import org.chromium.brave_wallet.mojom.NetworkInfo;
-import org.chromium.brave_wallet.mojom.OriginInfo;
 import org.chromium.brave_wallet.mojom.SignSolTransactionsRequest;
 import org.chromium.brave_wallet.mojom.SolanaInstruction;
 import org.chromium.brave_wallet.mojom.SolanaTxData;
@@ -46,6 +46,7 @@ import org.chromium.chrome.browser.crypto_wallet.util.NavigationItem;
 import org.chromium.chrome.browser.crypto_wallet.util.TransactionUtils;
 import org.chromium.chrome.browser.crypto_wallet.util.Utils;
 import org.chromium.chrome.browser.crypto_wallet.util.WalletConstants;
+import org.chromium.chrome.browser.custom_layout.DelayedButton;
 import org.chromium.chrome.browser.util.LiveDataUtil;
 import org.chromium.chrome.browser.util.TabUtils;
 
@@ -78,7 +79,7 @@ public class SignSolTransactionsFragment extends WalletBottomSheetDialogFragment
     private TextView mAccountName;
     private TextView mNetworkName;
     private Button mBtCancel;
-    private Button mBtSign;
+    private DelayedButton mBtSign;
     private TextView mWebSite;
     private ExecutorService mExecutor;
     private Handler mHandler;
@@ -190,10 +191,10 @@ public class SignSolTransactionsFragment extends WalletBottomSheetDialogFragment
         updateNetwork(
                 mSignSolTransactionsRequest.chainId.coin,
                 mSignSolTransactionsRequest.chainId.chainId);
-        OriginInfo originInfo = mSignSolTransactionsRequest.originInfo;
-        if (originInfo != null && URLUtil.isValidUrl(originInfo.originSpec)) {
+        DappOriginInfo dappOriginInfo = mSignSolTransactionsRequest.dappOriginInfo;
+        if (dappOriginInfo != null && URLUtil.isValidUrl(dappOriginInfo.originSpec)) {
             mWebSite.setVisibility(View.VISIBLE);
-            mWebSite.setText(Utils.geteTldSpanned(originInfo));
+            mWebSite.setText(Utils.geteTldSpanned(dappOriginInfo));
         }
     }
 
@@ -250,6 +251,13 @@ public class SignSolTransactionsFragment extends WalletBottomSheetDialogFragment
                         getViewLifecycleOwner(),
                         requests -> {
                             if (requests.isEmpty()) return;
+                            // Only the head of the queue can be signed, so a new head restarts
+                            // the delay.
+                            if (mSignSolTransactionRequests.isEmpty()
+                                    || mSignSolTransactionRequests.get(0).id
+                                            != requests.get(0).id) {
+                                mBtSign.restartDelay();
+                            }
                             mSignSolTransactionRequests = requests;
                             updateSignDataAndDetails();
                         });

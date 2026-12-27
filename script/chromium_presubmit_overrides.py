@@ -7,9 +7,14 @@
 # functions from a global scope to change them. This allows us to alter root
 # Chromium presubmit checks without introducing too much conflict.
 
+import collections
+import concurrent.futures
+import functools
 import inspect
 import os
 import re
+import sys
+import time
 import traceback
 
 import brave_chromium_utils
@@ -107,8 +112,128 @@ def override_canned_checks(canned_checks):
             return original_check(input_api, output_api, **kwargs)
 
 
+_STILL_RUNNING_RE = re.compile(r'Still running (\w+) after (\d+s)\.\.\.\n')
+
+# For tests that create git repos: ignores the developer's and the system's git
+# config, e.g. `tag.gpgsign` makes `git tag` open an editor that hangs the
+# presubmit. `safe.directory` is kept as the test repos can be owned by another
+# account (Windows CI). A prompt that still gets through fails instead of
+# hanging.
+CLEAN_GIT_ENV = {
+    'GIT_CONFIG_GLOBAL': os.devnull,
+    'GIT_CONFIG_NOSYSTEM': '1',
+    'GIT_CONFIG_COUNT': '1',
+    'GIT_CONFIG_KEY_0': 'safe.directory',
+    'GIT_CONFIG_VALUE_0': '*',
+    'GIT_EDITOR': 'true',
+    'GIT_TERMINAL_PROMPT': '0',
+}
+
+
+# Adds the number of finished commands, e.g. "(5/8)", to the "Still running
+# <check> after Ns..." messages depot_tools prints for `check_name`.
+class _StillRunningWithProgress:
+    def __init__(self, stream, check_name, get_progress):
+        self._stream = stream
+        self._check_name = check_name
+        self._get_progress = get_progress
+
+    def write(self, text):
+        match = _STILL_RUNNING_RE.fullmatch(text)
+        if match and match.group(1) == self._check_name:
+            progress = self._get_progress()
+            if progress:
+                text = (
+                    f'Still running {self._check_name} ({progress}) '
+                    f'after {match.group(2)}...\n'
+                )
+        return self._stream.write(text)
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
+# Like `input_api.RunTests()`, but runs the commands right away instead of
+# deferring them to the end of the presubmit, so depot_tools reports progress
+# for `check_name`. With `show_progress` and several groups of commands, the
+# message gets "<finished groups>/<groups>", and each slow group is reported
+# once its last command is done. `groups` maps a command's name to its group's
+# label, e.g. the test file its shards belong to. By default every command is
+# a group of its own. With `clean_git_env`, commands run with `CLEAN_GIT_ENV`.
+def run_tests_with_progress(
+    input_api,
+    check_name,
+    tests,
+    show_progress=True,
+    groups=None,
+    clean_git_env=False,
+):
+    results = []
+    tests = list(tests)
+    if not tests:
+        return results
+    for test in tests:
+        if not test.kwargs.get('cwd'):
+            test.kwargs['cwd'] = input_api.PresubmitLocalPath()
+        if clean_git_env:
+            test.kwargs['env'] = {
+                **(test.kwargs.get('env') or os.environ),
+                **CLEAN_GIT_ENV,
+            }
+
+    groups = groups or {}
+    group_of = {test.name: groups.get(test.name, test.name) for test in tests}
+    pending_in_group = collections.Counter(group_of.values())
+    group_sizes = dict(pending_in_group)
+    group_durations = collections.defaultdict(float)
+    finished_groups = 0
+    several = len(group_sizes) > 1 and show_progress
+
+    def run(test):
+        start = time.monotonic()
+        result = input_api.thread_pool.CallCommand(test)
+        return test, result, time.monotonic() - start
+
+    original_stdout = sys.stdout
+    sys.stdout = _StillRunningWithProgress(
+        original_stdout,
+        check_name,
+        lambda: f'{finished_groups}/{len(group_sizes)}' if several else None,
+    )
+    try:
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=min(len(tests), os.cpu_count() or 1)
+        ) as executor:
+            futures = [executor.submit(run, test) for test in tests]
+            for future in concurrent.futures.as_completed(futures):
+                test, result, duration = future.result()
+                group = group_of[test.name]
+                group_durations[group] = max(group_durations[group], duration)
+                pending_in_group[group] -= 1
+                if not pending_in_group[group]:
+                    finished_groups += 1
+                    if several and group_durations[group] > 10:
+                        shards = group_sizes[group]
+                        suffix = f' ({shards} shards)' if shards > 1 else ''
+                        print(
+                            f'  {group_durations[group]:.1f}s to run '
+                            f'{group}{suffix}.',
+                            flush=True,
+                        )
+                if isinstance(result, (list, tuple)):
+                    results.extend(result)
+                elif result:
+                    results.append(result)
+    finally:
+        sys.stdout = original_stdout
+    return results
+
+
 # Overrides canned checks and installs per-check file filter.
 def modify_input_api(input_api):
+    input_api.RunTestsWithProgress = functools.partial(
+        run_tests_with_progress, input_api
+    )
     input_api.PRESUBMIT_FIX = os.environ.get('PRESUBMIT_FIX') == '1'
     input_api.PRESUBMIT_ALL_BRAVE = os.environ.get('PRESUBMIT_ALL_BRAVE') == '1'
     input_api.DEFAULT_FILES_TO_CHECK += (

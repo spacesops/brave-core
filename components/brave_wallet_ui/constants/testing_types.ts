@@ -22,10 +22,17 @@ export interface WalletApiDataOverrides {
   tokenBalanceRegistry?: TokenBalancesRegistry
   signSolTransactionsRequests?: BraveWallet.SignSolTransactionsRequest[]
   signCardanoTransactionRequests?: BraveWallet.SignCardanoTransactionRequest[]
+  signMessageRequests?: BraveWallet.SignMessageRequest[]
+  signPolkadotTransactionRequests?: BraveWallet.SignPolkadotTransactionRequest[]
+  polkadotSignRequestDetails?: Record<
+    number,
+    BraveWallet.PolkadotSignRequestDetails | null
+  >
 }
 
 export type BraveRewardsProxyOverrides = Partial<{
   rewardsEnabled: boolean
   balance: number
   externalWallet: RewardsExternalWallet | null
+  isRewardsCardVerified: boolean
 }>

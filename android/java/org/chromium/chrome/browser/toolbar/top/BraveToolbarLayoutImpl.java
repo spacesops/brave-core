@@ -69,10 +69,10 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.local_database.BraveStatsTable;
 import org.chromium.chrome.browser.local_database.DatabaseHelper;
 import org.chromium.chrome.browser.local_database.SavedBandwidthTable;
-import org.chromium.chrome.browser.media.PictureInPicture;
 import org.chromium.chrome.browser.ntp.NtpUtil;
 import org.chromium.chrome.browser.omnibox.BraveLocationBarCoordinator;
 import org.chromium.chrome.browser.omnibox.LocationBarCoordinator;
+import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
 import org.chromium.chrome.browser.playlist.PlaylistServiceFactoryAndroid;
 import org.chromium.chrome.browser.playlist.PlaylistServiceObserverImpl;
@@ -99,6 +99,7 @@ import org.chromium.chrome.browser.toolbar.ToolbarTabController;
 import org.chromium.chrome.browser.toolbar.back_button.BackButtonCoordinator;
 import org.chromium.chrome.browser.toolbar.bottom.BottomToolbarConfiguration;
 import org.chromium.chrome.browser.toolbar.bottom.BottomToolbarVariationManager;
+import org.chromium.chrome.browser.toolbar.download_button.DownloadButtonCoordinator;
 import org.chromium.chrome.browser.toolbar.forward_button.ForwardButtonCoordinator;
 import org.chromium.chrome.browser.toolbar.home_button.HomeButton;
 import org.chromium.chrome.browser.toolbar.home_button.HomeButtonCoordinator;
@@ -507,7 +508,8 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
 
                     @Override
                     public void onShown(Tab tab, @TabSelectionType int type) {
-                        if (!PictureInPicture.isEnabled(getContext())) {
+                        if (!BraveYouTubeScriptInjectorNativeHelper.isPictureInPictureEnabled(
+                                getContext())) {
                             hideYouTubePipIcon();
                         }
                         // Update shields button state when visible tab is changed.
@@ -635,7 +637,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
 
         // Return early if picture in picture is not supported
         // or disabled in the OS settings.
-        if (!PictureInPicture.isEnabled(getContext())) {
+        if (!BraveYouTubeScriptInjectorNativeHelper.isPictureInPictureEnabled(getContext())) {
             if (mYouTubePipLayout.getVisibility() != View.GONE) {
                 mYouTubePipLayout.setVisibility(View.GONE);
                 invalidateToolbarSnapshotOnTablet();
@@ -732,7 +734,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                 playlistButton.setVisibility(View.GONE);
             }
         } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "hidePlaylistButton " + e);
+            Log.e(TAG, "hidePlaylistButton", e);
         }
     }
 
@@ -744,7 +746,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
             View playlistButton = viewGroup.findViewById(R.id.playlist_button_id);
             return playlistButton != null && playlistButton.getVisibility() == View.VISIBLE;
         } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "isPlaylistButtonVisible " + e);
+            Log.e(TAG, "isPlaylistButtonVisible", e);
             return false;
         }
     }
@@ -781,7 +783,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                                     BraveActivity.getBraveActivity().openBravePlaylistSettings();
                                 }
                             } catch (BraveActivity.BraveActivityNotFoundException e) {
-                                Log.e(TAG, "showPlaylistButton onOptionClicked " + e);
+                                Log.e(TAG, "showPlaylistButton onOptionClicked", e);
                             }
                         }
                     };
@@ -801,7 +803,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                         playlistOnboardingActionClickListener);
             }
         } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "showPlaylistButton " + e);
+            Log.e(TAG, "showPlaylistButton", e);
         }
     }
 
@@ -908,7 +910,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                     getContext().getResources().getString(R.string.already_added_in_playlist),
                     snackBarActionModel);
         } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "showAlreadyAddedToPlaylistSnackBar " + e);
+            Log.e(TAG, "showAlreadyAddedToPlaylistSnackBar", e);
         }
     }
 
@@ -924,7 +926,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                 showTooltip(BraveShieldsUtils.PREF_SHIELDS_TOOLTIP, tab.getId());
             }
         } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "checkForTooltip " + e);
+            Log.e(TAG, "checkForTooltip", e);
         }
     }
 
@@ -1117,7 +1119,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
             try {
                 BraveActivity.getBraveActivity().setComesFromNewTab(true);
             } catch (BraveActivity.BraveActivityNotFoundException e) {
-                Log.e(TAG, "HomeButton click " + e);
+                Log.e(TAG, "HomeButton click", e);
             }
         } else if (mBraveWalletButton == v && mBraveWalletButton != null) {
             maybeShowWalletPanel();
@@ -1126,7 +1128,8 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
             if (currentTab != null
                     && BraveYouTubeScriptInjectorNativeHelper.isPictureInPictureAvailable(
                             currentTab.getWebContents())) {
-                if (!PictureInPicture.isEnabled(getContext())) {
+                if (!BraveYouTubeScriptInjectorNativeHelper.isPictureInPictureEnabled(
+                        getContext())) {
                     hideYouTubePipIcon();
                     return;
                 }
@@ -1148,7 +1151,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
             BraveActivity activity = BraveActivity.getBraveActivity();
             activity.showWalletPanel(true);
         } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "maybeShowWalletPanel " + e);
+            Log.e(TAG, "maybeShowWalletPanel", e);
         }
     }
 
@@ -1623,10 +1626,12 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
             @Nullable ForwardButtonCoordinator forwardButtonCoordinator,
             HomeButtonCoordinator homeButtonCoordinator,
             @Nullable SigninButtonCoordinator signinButtonCoordinator,
+            @Nullable DownloadButtonCoordinator downloadButtonCoordinator,
             ThemeColorProvider themeColorProvider,
             IncognitoStateProvider incognitoStateProvider,
             @Nullable Supplier<Integer> incognitoWindowCountSupplier,
-            WindowAndroid windowAndroid) {
+            WindowAndroid windowAndroid,
+            OmniboxResourceProvider omniboxResourceProvider) {
         super.initialize(
                 toolbarDataProvider,
                 tabController,
@@ -1641,10 +1646,12 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                 forwardButtonCoordinator,
                 homeButtonCoordinator,
                 signinButtonCoordinator,
+                downloadButtonCoordinator,
                 themeColorProvider,
                 incognitoStateProvider,
                 incognitoWindowCountSupplier,
-                windowAndroid);
+                windowAndroid,
+                omniboxResourceProvider);
 
         BraveMenuButtonCoordinator.setMenuFromBottom(
                 isMenuButtonOnBottomControls() || isMenuOnBottomWithBottomAddressBar());

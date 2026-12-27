@@ -35,6 +35,8 @@ DOC_PREFIXES = {
     "build-system": "BS",
     "chromium-src-overrides": "CSRC",
     "documentation": "DOC",
+    "network-interception": "NET",
+    "security": "SEC",
     "frontend": "FE",
     "localization": "L10N",
     "testing-async": "TA",

@@ -13,12 +13,14 @@
 #include <optional>
 #include <ranges>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
 #include "base/barrier_closure.h"
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/containers/extend.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
 #include "base/containers/span.h"
@@ -30,6 +32,8 @@
 #include "base/logging.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
+#include "base/numerics/clamped_math.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/numerics/safe_math.h"
 #include "base/rand_util.h"
 #include "base/strings/strcat.h"
@@ -62,6 +66,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/struct_ptr.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "ui/base/l10n/l10n_util.h"
 
 using api_request_helper::APIRequestResult;
@@ -197,18 +202,19 @@ ConversationHandler::ThreadContainer::ThreadContainer(ThreadContainer&&) =
 ConversationHandler::ThreadContainer&
 ConversationHandler::ThreadContainer::operator=(ThreadContainer&&) = default;
 
+bool ConversationHandler::IsContentAgentEnabled() const {
+  if (!ai_chat_service_->content_agent_tools_allowed()) {
+    return false;
+  }
+  // Where the user chooses, their choice decides. Where they do not, the
+  // content agent is the profile's purpose, so it is always on.
+  return !ai_chat_service_->content_agent_user_selectable() ||
+         content_agent_chosen_;
+}
+
 void ConversationHandler::BuildCapabilitiesSet() {
   conversation_capabilities_.clear();
-  // Set conversation capability based on profile-global state.
-  // TODO(https://github.com/brave/brave-browser/issues/49261): This is
-  // temporary whilst content agent conversations are
-  // 1) not toggleable by the user and
-  // 2) only for specific profiles.
-  // When this is toggleable by the user,
-  // we should have some client function that changes the conversation
-  // capability. And when this is not global to a Profile, we should not have
-  // the service make the determination.
-  if (ai_chat_service_->GetIsContentAgentAllowed()) {
+  if (IsContentAgentEnabled()) {
     conversation_capabilities_.insert(
         mojom::ConversationCapability::CONTENT_AGENT);
   }
@@ -285,7 +291,7 @@ ConversationHandler::ConversationHandler(
 
   // When a client disconnects, let observers know
   receivers_.set_disconnect_handler(
-      base::BindRepeating(&ConversationHandler::OnClientConnectionChanged,
+      base::BindRepeating(&ConversationHandler::OnReceiverDisconnected,
                           weak_ptr_factory_.GetWeakPtr()));
   conversation_ui_handlers_.set_disconnect_handler(base::BindRepeating(
       &ConversationHandler::OnConversationUIConnectionChanged,
@@ -353,7 +359,12 @@ void ConversationHandler::Bind(
 void ConversationHandler::Bind(
     mojo::PendingReceiver<mojom::ConversationHandler> receiver,
     mojo::PendingRemote<mojom::ConversationUI> conversation_ui_handler) {
-  receivers_.Add(this, std::move(receiver));
+  const mojo::ReceiverId id = receivers_.Add(this, std::move(receiver));
+  // Until it reports, a new client takes the current visibility, so a UI that
+  // rebinds doesn't hide the conversation in between.
+  if (IsAnyClientVisible()) {
+    visible_receivers_.insert(id);
+  }
   Bind(std::move(conversation_ui_handler));
 }
 
@@ -422,6 +433,13 @@ void ConversationHandler::OnAssociatedContentUpdated() {
   }
 }
 
+void ConversationHandler::OnWorkspacesRemoved(
+    const base::flat_set<GURL>& workspace_urls) {
+  for (auto& observer : observers_) {
+    observer.OnWorkspacesRemoved(this, workspace_urls);
+  }
+}
+
 void ConversationHandler::OnContentToolsChanged(
     const std::string& content_uuid,
     std::vector<mojom::ToolInfoPtr> tools) {
@@ -455,24 +473,48 @@ void ConversationHandler::AssociateContentWithToolUseEntry(
   is_content_different_ = true;
 }
 
-void ConversationHandler::RemoveContentAssociatedWithAssistantEntries(
+void ConversationHandler::RemoveItemsAssociatedWithEntries(
     base::span<const mojom::ConversationTurnPtr> turns) {
+  auto is_assistant_entry = [](const mojom::ConversationTurnPtr& turn) {
+    return turn->character_type == CharacterType::ASSISTANT &&
+           turn->uuid.has_value();
+  };
+
   base::flat_set<std::string> assistant_entry_uuids;
+  base::flat_set<std::string> removed_thread_uuids;
   for (const auto& turn : turns) {
-    if (turn->character_type == CharacterType::ASSISTANT &&
-        turn->uuid.has_value()) {
+    if (is_assistant_entry(turn)) {
       assistant_entry_uuids.insert(turn->uuid.value());
     }
+    for (const std::string& thread_uuid : turn->child_thread_uuids) {
+      auto* container = base::FindOrNull(threads_, thread_uuid);
+      if (!container) {
+        continue;
+      }
+      for (const auto& entry : container->entries) {
+        if (is_assistant_entry(entry)) {
+          assistant_entry_uuids.insert(entry->uuid.value());
+        }
+      }
+      removed_thread_uuids.insert(thread_uuid);
+    }
   }
-  if (assistant_entry_uuids.empty()) {
-    return;
-  }
+
   associated_content_manager_->RemoveContentAssociatedWithTurns(
       assistant_entry_uuids);
+
+  for (const auto& thread_uuid : removed_thread_uuids) {
+    threads_.erase(thread_uuid);
+    OnConversationThreadRemoved(thread_uuid);
+  }
 }
 
 bool ConversationHandler::IsAnyClientConnected() {
   return !receivers_.empty() || !conversation_ui_handlers_.empty();
+}
+
+bool ConversationHandler::IsAnyClientVisible() const {
+  return !visible_receivers_.empty();
 }
 
 bool ConversationHandler::HasAnyHistory() {
@@ -488,6 +530,34 @@ bool ConversationHandler::HasAnyHistory() {
 
 bool ConversationHandler::IsRequestInProgress() {
   return is_request_in_progress_;
+}
+
+bool ConversationHandler::IsToolUseInProgress() const {
+  return is_tool_use_in_progress_;
+}
+
+bool ConversationHandler::IsAwaitingUserInput() const {
+  // A stopped task won't run its tools even if the challenge is answered.
+  if (tool_use_task_state_ == mojom::TaskState::kStopped) {
+    return false;
+  }
+  const auto& history = GetConversationHistory();
+  if (history.empty()) {
+    return false;
+  }
+  const auto& last_entry = history.back();
+  if (last_entry->character_type != mojom::CharacterType::ASSISTANT ||
+      !last_entry->events) {
+    return false;
+  }
+  // Only a live permission challenge counts; challenges aren't persisted.
+  return std::ranges::any_of(*last_entry->events, [](const auto& event) {
+    if (!event->is_tool_use_event()) {
+      return false;
+    }
+    const auto& tool_use = event->get_tool_use_event();
+    return !tool_use->output.has_value() && tool_use->permission_challenge;
+  });
 }
 
 void ConversationHandler::OnConversationDeleted() {
@@ -561,17 +631,14 @@ void ConversationHandler::GetConversationHistory(
     const std::optional<std::string>& thread_uuid,
     mojom::UntrustedConversationHandler::GetConversationHistoryCallback
         callback) {
-  if (thread_uuid) {
-    if (!base::FeatureList::IsEnabled(features::kAIChatThreads)) {
-      std::move(callback).Run({});
-      return;
-    }
+  if (!MaybeCheckValidThread(thread_uuid)) {
+    std::move(callback).Run({});
+    return;
+  }
 
+  if (thread_uuid) {
     auto* container = base::FindOrNull(threads_, *thread_uuid);
-    if (!container) {
-      std::move(callback).Run({});
-      return;
-    }
+    CHECK(container);
     if (container->entries.empty()) {
       ai_chat_service_->GetConversationThreadEntries(
           *thread_uuid,
@@ -644,17 +711,26 @@ void ConversationHandler::GetState(GetStateCallback callback) {
       current_error_.api_error,
       current_error_.details ? current_error_.details->Clone() : nullptr,
       metadata_->temporary, tool_use_task_state_,
-      base::ToVector(conversation_capabilities_), vision_model_switch_key_);
+      base::ToVector(conversation_capabilities_), vision_model_switch_key_,
+      content_agent_chosen_);
 
   std::move(callback).Run(std::move(state));
 }
 
-void ConversationHandler::RateMessage(bool is_liked,
-                                      const std::string& turn_uuid,
-                                      RateMessageCallback callback) {
+void ConversationHandler::RateMessage(
+    bool is_liked,
+    const std::string& turn_uuid,
+    const std::optional<std::string>& thread_uuid,
+    RateMessageCallback callback) {
   DVLOG(2) << __func__ << ": " << is_liked << ", " << turn_uuid;
 
-  const std::vector<mojom::ConversationTurnPtr>& history = chat_history_;
+  if (!MaybeCheckValidThread(thread_uuid)) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+
+  EngineConsumer::ConversationHistoryView history =
+      BuildConversationHistoryViewForRequest(thread_uuid);
 
   auto entry_it =
       std::ranges::find(history, turn_uuid, &mojom::ConversationTurn::uuid);
@@ -673,13 +749,11 @@ void ConversationHandler::RateMessage(bool is_liked,
     return;
   }
 
-  const size_t count = std::distance(history.begin(), entry_it) + 1;
-
-  base::span<const mojom::ConversationTurnPtr> history_slice =
-      base::span(history).first(count);
+  // The feedback API is given the history up to and including the rated turn.
+  history.erase(entry_it + 1, history.end());
 
   feedback_api_->SendRating(
-      is_liked, ai_chat_service_->IsPremiumStatus(), history_slice,
+      is_liked, ai_chat_service_->IsPremiumStatus(), history,
       model->options->get_leo_model_options()->name,
       base::BindOnce(
           [](RateMessageCallback callback, APIRequestResult result) {
@@ -803,9 +877,7 @@ void ConversationHandler::SubmitHumanConversationEntry(
   VLOG(1) << __func__;
   DVLOG(4) << __func__ << ": " << turn->text;
 
-  if (turn->thread_uuid &&
-      (!base::FeatureList::IsEnabled(features::kAIChatThreads) ||
-       !threads_.contains(*turn->thread_uuid))) {
+  if (!MaybeCheckValidThread(turn->thread_uuid)) {
     return;
   }
 
@@ -945,12 +1017,22 @@ void ConversationHandler::SubmitHumanConversationEntryWithSkill(
 void ConversationHandler::ModifyConversation(
     const std::string& entry_uuid,
     const std::string& new_text,
-    const std::optional<std::string>& skill_shortcut) {
+    const std::optional<std::string>& skill_shortcut,
+    const std::optional<std::string>& thread_uuid) {
+  if (is_request_in_progress_) {
+    return;
+  }
+
+  if (!MaybeCheckValidThread(thread_uuid)) {
+    return;
+  }
+
   CHECK(!entry_uuid.empty()) << "Entry UUID is empty";
-  auto turn_it = std::ranges::find_if(
-      chat_history_,
-      [&entry_uuid](const auto& turn) { return turn->uuid == entry_uuid; });
-  if (turn_it == chat_history_.end()) {
+  auto& history = GetMutableConversationHistory(thread_uuid);
+  auto turn_it = std::ranges::find_if(history, [&entry_uuid](const auto& turn) {
+    return turn->uuid == entry_uuid;
+  });
+  if (turn_it == history.end()) {
     return;
   }
 
@@ -1042,17 +1124,18 @@ void ConversationHandler::ModifyConversation(
     turn->edits.emplace();
   }
   // Erase all turns after the edited turn (turn_it) and notify observers
-  auto turn_index = std::distance(chat_history_.begin(), turn_it);
+  auto turn_index = std::distance(history.begin(), turn_it);
   std::vector<std::optional<std::string>> erased_turn_ids;
   std::ranges::transform(
-      chat_history_.begin() + turn_index, chat_history_.end(),
+      history.begin() + turn_index, history.end(),
       std::back_inserter(erased_turn_ids),
       [](mojom::ConversationTurnPtr& turn) { return turn->uuid; });
   turn->edits->emplace_back(std::move(edited_turn));
-  RemoveContentAssociatedWithAssistantEntries(
-      base::span(chat_history_).subspan(static_cast<size_t>(turn_index)));
-  auto new_turn = std::move(chat_history_.at(turn_index));
-  chat_history_.erase(chat_history_.begin() + turn_index, chat_history_.end());
+  RemoveItemsAssociatedWithEntries(
+      base::span(history).subspan(static_cast<size_t>(turn_index)));
+  auto new_turn = std::move(history.at(turn_index));
+  history.erase(history.begin() + turn_index, history.end());
+  MaybeHandleRemovedThreadEntries(thread_uuid, erased_turn_ids.size());
 
   for (auto& uuid : erased_turn_ids) {
     OnConversationEntryRemoved(uuid);
@@ -1061,17 +1144,29 @@ void ConversationHandler::ModifyConversation(
   SubmitHumanConversationEntry(std::move(new_turn));
 }
 
-void ConversationHandler::RegenerateAnswer(const std::string& turn_uuid,
-                                           const std::string& model_key) {
+void ConversationHandler::RegenerateAnswer(
+    const std::string& turn_uuid,
+    const std::string& model_key,
+    const std::optional<std::string>& thread_uuid) {
+  if (is_request_in_progress_) {
+    return;
+  }
+
+  if (!MaybeCheckValidThread(thread_uuid)) {
+    return;
+  }
+
+  auto& history = GetMutableConversationHistory(thread_uuid);
+
   // Find the turn with the given UUID.
-  auto turn_it = std::ranges::find_if(
-      chat_history_,
-      [&turn_uuid](const auto& turn) { return turn->uuid == turn_uuid; });
-  auto turn_pos = std::distance(chat_history_.begin(), turn_it);
+  auto turn_it = std::ranges::find_if(history, [&turn_uuid](const auto& turn) {
+    return turn->uuid == turn_uuid;
+  });
+  auto turn_pos = std::distance(history.begin(), turn_it);
 
   // Validate that we found a valid position, it's not the first turn, and it's
   // an assistant turn.
-  if (turn_it == chat_history_.end() || turn_pos == 0 ||
+  if (turn_it == history.end() || turn_pos == 0 ||
       (*turn_it)->character_type != CharacterType::ASSISTANT) {
     return;
   }
@@ -1080,7 +1175,7 @@ void ConversationHandler::RegenerateAnswer(const std::string& turn_uuid,
   size_t question_pos = turn_pos - 1;
 
   // Create a span from the question turn to the end.
-  auto turns_to_erase = base::span(chat_history_).subspan(question_pos);
+  auto turns_to_erase = base::span(history).subspan(question_pos);
 
   // Collect the UUIDs of turns that will be erased.
   std::vector<std::optional<std::string>> erased_turn_ids;
@@ -1088,15 +1183,15 @@ void ConversationHandler::RegenerateAnswer(const std::string& turn_uuid,
       turns_to_erase, std::back_inserter(erased_turn_ids),
       [](const mojom::ConversationTurnPtr& turn) { return turn->uuid; });
 
-  RemoveContentAssociatedWithAssistantEntries(turns_to_erase);
+  RemoveItemsAssociatedWithEntries(turns_to_erase);
 
   auto question_turn = std::move(turns_to_erase.front());
   // Specify model key to be used for generating the answer.
   question_turn->model_key = model_key;
 
   // Erase the question turn in history and everything after it.
-  chat_history_.erase(chat_history_.begin() + question_pos,
-                      chat_history_.end());
+  history.erase(history.begin() + question_pos, history.end());
+  MaybeHandleRemovedThreadEntries(thread_uuid, erased_turn_ids.size());
   for (const auto& uuid : erased_turn_ids) {
     OnConversationEntryRemoved(uuid);
   }
@@ -1235,8 +1330,7 @@ void ConversationHandler::GetAssociatedContentInfo(
 
 void ConversationHandler::RetryAPIRequest(
     const std::optional<std::string>& thread_uuid) {
-  if (thread_uuid && (!base::FeatureList::IsEnabled(features::kAIChatThreads) ||
-                      !threads_.contains(*thread_uuid))) {
+  if (!MaybeCheckValidThread(thread_uuid)) {
     return;
   }
 
@@ -1250,7 +1344,10 @@ void ConversationHandler::RetryAPIRequest(
     if (rit->get()->character_type == CharacterType::HUMAN) {
       auto turn = *std::make_move_iterator(rit);
       auto human_turn_iter = rit.base() - 1;
+      const size_t removed_entry_count =
+          std::distance(human_turn_iter, history.end());
       history.erase(human_turn_iter, history.end());
+      MaybeHandleRemovedThreadEntries(thread_uuid, removed_entry_count);
       SubmitHumanConversationEntry(std::move(turn));
       return;
     }
@@ -1261,7 +1358,10 @@ void ConversationHandler::RetryAPIRequest(
           return event->is_tool_use_event() &&
                  event->get_tool_use_event()->output.has_value();
         })) {
+      const size_t removed_entry_count =
+          std::distance(rit.base(), history.end());
       history.erase(rit.base(), history.end());
+      MaybeHandleRemovedThreadEntries(thread_uuid, removed_entry_count);
       OnHistoryUpdate(nullptr);
       // The failed generation stopped the task, which would otherwise prevent
       // the post-tool generation from running.
@@ -1295,6 +1395,8 @@ void ConversationHandler::StopGenerationAndMaybeGetHumanEntry(
 
   StopTask();
 
+  // A loop still waiting for its tools doesn't generate.
+  ++generation_loop_id_;
   connection_issue_retry_timer_.Stop();
   connection_issue_retry_count_ = 0;
   is_request_in_progress_ = false;
@@ -1349,12 +1451,23 @@ void ConversationHandler::RespondToVisionModelSwitch(
 }
 
 void ConversationHandler::ClearErrorAndGetFailedMessage(
+    const std::optional<std::string>& thread_uuid,
     ClearErrorAndGetFailedMessageCallback callback) {
-  DCHECK(!chat_history_.empty());
+  if (!MaybeCheckValidThread(thread_uuid)) {
+    std::move(callback).Run(nullptr);
+    return;
+  }
+
+  auto& history = GetMutableConversationHistory(thread_uuid);
+  if (history.empty()) {
+    std::move(callback).Run(nullptr);
+    return;
+  }
 
   SetAPIError(mojom::APIError::None);
-  mojom::ConversationTurnPtr turn = std::move(chat_history_.back());
-  chat_history_.pop_back();
+  mojom::ConversationTurnPtr turn = std::move(history.back());
+  history.pop_back();
+  MaybeHandleRemovedThreadEntries(thread_uuid, 1);
 
   OnConversationEntryRemoved(turn->uuid);
 
@@ -1690,6 +1803,16 @@ ConversationHandler::GetMutableConversationHistory(
   return chat_history_;
 }
 
+bool ConversationHandler::MaybeCheckValidThread(
+    const std::optional<std::string>& thread_uuid) const {
+  if (!thread_uuid.has_value()) {
+    // Nothing to check since there is no thread.
+    return true;
+  }
+  return base::FeatureList::IsEnabled(features::kAIChatThreads) &&
+         threads_.contains(*thread_uuid);
+}
+
 void ConversationHandler::InitToolsForNewGenerationLoop(
     base::OnceClosure on_updated) {
   // Remove state from any previous task
@@ -1698,21 +1821,36 @@ void ConversationHandler::InitToolsForNewGenerationLoop(
 
   // We can reset any already-created tools that don't want state to
   // survive between loops (i.e. when a new user message is received).
-  // Wait for all providers to finish before continuing.
-  auto barrier =
-      base::BarrierClosure(tool_providers_.size(), std::move(on_updated));
+  // Wait for all providers to finish before continuing, unless the loop is
+  // stopped or replaced meanwhile.
+  auto barrier = base::BarrierClosure(
+      tool_providers_.size(),
+      base::BindOnce(&ConversationHandler::RunIfGenerationLoopIsCurrent,
+                     weak_ptr_factory_.GetWeakPtr(), ++generation_loop_id_,
+                     std::move(on_updated)));
   for (auto& tool_provider : tool_providers_) {
     tool_provider->UpdateToolsForNewGenerationLoop(barrier);
+  }
+}
+
+void ConversationHandler::RunIfGenerationLoopIsCurrent(
+    uint64_t generation_loop_id,
+    base::OnceClosure closure) {
+  if (generation_loop_id == generation_loop_id_) {
+    std::move(closure).Run();
   }
 }
 
 void ConversationHandler::PerformAssistantGenerationWithPossibleContent(
     const std::optional<std::string>& thread_uuid) {
   if (associated_content_manager_->HasAssociatedContent()) {
-    // Fetch updated page content before performing generation
-    GeneratePageContent(
+    // Fetch updated page content before performing generation, unless the
+    // loop's stopped meanwhile.
+    GeneratePageContent(base::BindOnce(
+        &ConversationHandler::RunIfGenerationLoopIsCurrent,
+        weak_ptr_factory_.GetWeakPtr(), generation_loop_id_,
         base::BindOnce(&ConversationHandler::PerformAssistantGeneration,
-                       weak_ptr_factory_.GetWeakPtr(), thread_uuid));
+                       weak_ptr_factory_.GetWeakPtr(), thread_uuid)));
   } else {
     // Now the conversation is committed, we can remove some unneccessary data
     // if we're not associated with a page.
@@ -2199,42 +2337,25 @@ void ConversationHandler::OnGeneratePageContentComplete(
   is_content_different_ = is_content_different_ || content_changed;
 
   // Check if content is empty and take screenshots if needed
-  if (std::ranges::all_of(associated_content_manager_->GetCachedContents(),
-                          [](const auto& page_content_ref) {
-                            auto page_content = page_content_ref.get();
-                            base::TrimWhitespaceASCII(page_content.content,
-                                                      base::TRIM_ALL,
-                                                      &page_content.content);
-                            return page_content.content.empty();
-                          }) &&
-      associated_content_manager_->HasAssociatedContent()) {
-    // Check if the conversation already has screenshots
-    bool has_screenshots = std::ranges::any_of(
-        chat_history_, [](const mojom::ConversationTurnPtr& turn) {
-          return turn->uploaded_files &&
-                 std::ranges::any_of(
-                     *turn->uploaded_files,
-                     [](const mojom::UploadedFilePtr& file) {
-                       return file->type ==
-                              mojom::UploadedFileType::kScreenshot;
-                     });
-        });
-
-    // Only take screenshots if no screenshots have been taken yet
-    if (!has_screenshots) {
-      if (!DoAutoScreenshotsNeedVisionModel()) {
-        TakeAutoScreenshots(std::move(callback));
-        return;
-      }
-      // Ask before taking screenshots for a model that can't read them,
-      // unless the user already chose to go without.
-      if (!auto_screenshots_declined_) {
-        RequestVisionModelSwitch(
-            nullptr, base::BindOnce(
-                         &ConversationHandler::OnAutoScreenshotsDecided,
-                         weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
-        return;
-      }
+  std::vector<std::string> content_uuids =
+      associated_content_manager_->GetContentUuidsRequiringScreenshots();
+  std::erase_if(content_uuids, [this](const std::string& content_uuid) {
+    return HasScreenshotsOfContent(content_uuid);
+  });
+  if (!content_uuids.empty()) {
+    if (!DoAutoScreenshotsNeedVisionModel()) {
+      TakeAutoScreenshots(std::move(callback), std::move(content_uuids));
+      return;
+    }
+    // Ask before taking screenshots for a model that can't read them,
+    // unless the user already chose to go without.
+    if (!auto_screenshots_declined_) {
+      RequestVisionModelSwitch(
+          nullptr,
+          base::BindOnce(&ConversationHandler::OnAutoScreenshotsDecided,
+                         weak_ptr_factory_.GetWeakPtr(), std::move(callback),
+                         std::move(content_uuids)));
+      return;
     }
   }
 
@@ -2243,6 +2364,46 @@ void ConversationHandler::OnGeneratePageContentComplete(
   // Content-used percentage and is_video might have changed in addition to
   // content_type.
   OnAssociatedContentUpdated();
+}
+
+mojom::ConversationTurn* ConversationHandler::FindConversationEntry(
+    std::string_view entry_uuid) {
+  auto find_in = [entry_uuid](std::vector<mojom::ConversationTurnPtr>& history)
+      -> mojom::ConversationTurn* {
+    auto it = std::ranges::find_if(
+        history, [entry_uuid](const mojom::ConversationTurnPtr& entry) {
+          return entry->uuid == entry_uuid;
+        });
+    return it != history.end() ? it->get() : nullptr;
+  };
+  if (mojom::ConversationTurn* entry = find_in(chat_history_)) {
+    return entry;
+  }
+  for (auto& [_uuid, container] : threads_) {
+    if (mojom::ConversationTurn* entry = find_in(container.entries)) {
+      return entry;
+    }
+  }
+  return nullptr;
+}
+
+bool ConversationHandler::HasScreenshotsOfContent(
+    const std::string& content_uuid) {
+  if (associated_content_manager_->HasAutoScreenshots(content_uuid)) {
+    return true;
+  }
+
+  // Screenshots sent with the entry the content was first sent with, e.g.
+  // ones the user took.
+  std::optional<std::string> turn_uuid =
+      associated_content_manager_->GetContentTurnUuid(content_uuid);
+  const mojom::ConversationTurn* turn =
+      turn_uuid ? FindConversationEntry(*turn_uuid) : nullptr;
+  return turn && turn->uploaded_files &&
+         std::ranges::any_of(
+             *turn->uploaded_files, [](const mojom::UploadedFilePtr& file) {
+               return file->type == mojom::UploadedFileType::kScreenshot;
+             });
 }
 
 void ConversationHandler::OnEngineCompletionDataReceived(
@@ -2322,7 +2483,6 @@ void ConversationHandler::CompleteGeneration(
     bool success) {
   is_request_in_progress_ = false;
   thread_uuid_in_progress_ = std::nullopt;
-  OnAPIRequestInProgressChanged();
 
   if (success) {
     // Trigger title generation in background after request completes but
@@ -2337,6 +2497,8 @@ void ConversationHandler::CompleteGeneration(
                          weak_ptr_factory_.GetWeakPtr()));
     }
 
+    // Not reported idle yet: MaybeRespondToNextToolUseRequest does that if
+    // nothing else starts.
     MaybePopPendingRequests();
     if (!MaybeRespondToNextToolUseRequest(thread_uuid)) {
       // Inform tool providers that there are no more tool use requests to
@@ -2353,6 +2515,8 @@ void ConversationHandler::CompleteGeneration(
     // Failure should stop any tool handling, and relay to ToolProviders because
     // we can't resume. User will have to resubmit.
     StopTask();
+    // After StopTask(), so its challenge doesn't count as awaiting input.
+    OnAPIRequestInProgressChanged();
   }
 }
 
@@ -2375,8 +2539,14 @@ bool ConversationHandler::MaybeAutoRetry(
 
 void ConversationHandler::RetryAfterConnectionIssue(
     const std::optional<std::string>& thread_uuid) {
-  CompleteGeneration(thread_uuid, false);
+  // Only reported finished if the retry doesn't restart the request.
+  is_request_in_progress_ = false;
+  thread_uuid_in_progress_ = std::nullopt;
+  StopTask();
   RetryAPIRequest(thread_uuid);
+  if (!is_request_in_progress_) {
+    OnAPIRequestInProgressChanged();
+  }
 }
 
 void ConversationHandler::OnSuggestedQuestionsResponse(
@@ -2522,10 +2692,9 @@ void ConversationHandler::GetContentTools(const std::string& content_uuid,
 
 void ConversationHandler::SetContentToolPermission(
     const std::string& content_uuid,
-    const std::string& tool_name,
-    mojom::ToolPermission permission) {
-  associated_content_manager_->SetToolPermission(content_uuid, tool_name,
-                                                 permission);
+    mojom::ToolInfoPtr tool) {
+  associated_content_manager_->SetToolPermission(
+      content_uuid, tool->name, tool->description, tool->permission);
 }
 
 void ConversationHandler::OnTaskStateChanged(ToolProvider* tool_provider) {
@@ -2580,6 +2749,16 @@ void ConversationHandler::OnConversationThreadUpdate(
   }
 }
 
+void ConversationHandler::OnConversationThreadRemoved(
+    const std::string& thread_uuid) {
+  for (auto& client : conversation_ui_handlers_) {
+    client->OnConversationThreadRemoved(thread_uuid);
+  }
+  for (auto& client : untrusted_conversation_ui_handlers_) {
+    client->OnConversationThreadRemoved(thread_uuid);
+  }
+}
+
 void ConversationHandler::MaybeHandleNewThreadEntry(
     const std::optional<std::string>& thread_uuid) {
   if (!thread_uuid.has_value()) {
@@ -2598,6 +2777,23 @@ void ConversationHandler::MaybeHandleNewThreadEntry(
     // (and can be persisted) before any of its entries do.
     observers_.Notify(&Observer::OnNewConversationThread, this, *thread);
   }
+  OnConversationThreadUpdate(*thread);
+}
+
+void ConversationHandler::MaybeHandleRemovedThreadEntries(
+    const std::optional<std::string>& thread_uuid,
+    size_t removed_entry_count) {
+  if (!thread_uuid.has_value() || removed_entry_count == 0) {
+    return;
+  }
+  CHECK(base::FeatureList::IsEnabled(features::kAIChatThreads));
+  auto* container = base::FindOrNull(threads_, thread_uuid.value());
+  if (!container) {
+    return;
+  }
+  mojom::Thread* thread = container->thread.get();
+  thread->entry_count = base::ClampSub(
+      thread->entry_count, base::saturated_cast<uint32_t>(removed_entry_count));
   OnConversationThreadUpdate(*thread);
 }
 
@@ -2743,6 +2939,29 @@ void ConversationHandler::OnClientConnectionChanged() {
   }
 }
 
+void ConversationHandler::OnReceiverDisconnected() {
+  SetReceiverVisible(receivers_.current_receiver(), false);
+  OnClientConnectionChanged();
+}
+
+void ConversationHandler::ReportConversationIsVisible(bool visible) {
+  SetReceiverVisible(receivers_.current_receiver(), visible);
+}
+
+void ConversationHandler::SetReceiverVisible(mojo::ReceiverId id,
+                                             bool visible) {
+  const bool was_visible = IsAnyClientVisible();
+  if (visible) {
+    visible_receivers_.insert(id);
+  } else {
+    visible_receivers_.erase(id);
+  }
+  if (IsAnyClientVisible() == was_visible) {
+    return;
+  }
+  observers_.Notify(&Observer::OnClientVisibilityChanged, this);
+}
+
 void ConversationHandler::OnConversationTitleChanged(std::string_view title) {
   for (auto& observer : observers_) {
     observer.OnConversationTitleChanged(metadata_->uuid, std::string(title));
@@ -2883,8 +3102,31 @@ bool ConversationHandler::MaybeRespondToNextToolUseRequest(
   // - Any tool use requests require user interaction (permission challenge
   //   or providing output via UI)
 
-  is_tool_use_in_progress_ = false;
-  OnAPIRequestInProgressChanged();
+  // Cleared without notifying so the loop isn't reported idle between steps,
+  // unless a request started while the tool ran.
+  if (std::exchange(is_tool_use_in_progress_, false) &&
+      is_request_in_progress_) {
+    OnStateForConversationEntriesChanged();
+  }
+  bool task_state_changed = false;
+  absl::Cleanup report_outcome = [this, &task_state_changed] {
+    if (task_state_changed) {
+      OnToolUseTaskStateChanged();
+    }
+    if (!is_request_in_progress_ && !is_tool_use_in_progress_) {
+      thread_uuid_in_progress_ = std::nullopt;
+      OnAPIRequestInProgressChanged();
+    }
+  };
+  // Reports the task state first, so no client sees it unstarted mid-loop.
+  auto start_tool_use = [&] {
+    is_tool_use_in_progress_ = true;
+    thread_uuid_in_progress_ = thread_uuid;
+    if (std::exchange(task_state_changed, false)) {
+      OnToolUseTaskStateChanged();
+    }
+    OnAPIRequestInProgressChanged();
+  };
 
   auto& history = GetMutableConversationHistory(thread_uuid);
   if (history.empty()) {
@@ -2926,9 +3168,10 @@ bool ConversationHandler::MaybeRespondToNextToolUseRequest(
       // mid-loop (e.g. the website tools dialog's permission pickers) relies
       // on the task state to know that. The cost is that a tool which only
       // needs user interaction also puts the Task pause/stop UI up.
+      // It's reported when a tool starts, so the loop never looks idle.
       if (tool_use_task_state_ == mojom::TaskState::kNone) {
         tool_use_task_state_ = mojom::TaskState::kRunning;
-        OnToolUseTaskStateChanged();
+        task_state_changed = true;
       }
 
       // Now check if we're allowed to execute tools.
@@ -2986,9 +3229,7 @@ bool ConversationHandler::MaybeRespondToNextToolUseRequest(
         DVLOG(1) << "Tool not found or unavailable: "
                  << tool_use_event->tool_name;
 
-        is_tool_use_in_progress_ = true;
-        thread_uuid_in_progress_ = thread_uuid;
-        OnAPIRequestInProgressChanged();
+        start_tool_use();
 
         std::vector<mojom::ContentBlockPtr> result;
         result.push_back(mojom::ContentBlock::NewTextContentBlock(
@@ -3030,9 +3271,7 @@ bool ConversationHandler::MaybeRespondToNextToolUseRequest(
 
       // No user interaction needed - execute tool
 
-      is_tool_use_in_progress_ = true;
-      thread_uuid_in_progress_ = thread_uuid;
-      OnAPIRequestInProgressChanged();
+      start_tool_use();
       DVLOG(0) << __func__ << " calling UseTool for tool: " << tool_ptr->Name();
 
       tool_ptr->UseTool(
@@ -3054,12 +3293,6 @@ bool ConversationHandler::MaybeRespondToNextToolUseRequest(
     PerformPostToolAssistantGeneration(thread_uuid);
   }
 
-  // If neither generation nor tool execution is now in progress, clear the
-  // in-progress thread uuid.
-  if (!is_request_in_progress_ && !is_tool_use_in_progress_) {
-    thread_uuid_in_progress_ = std::nullopt;
-  }
-
   return has_pending_tool_use_request;
 }
 
@@ -3068,11 +3301,26 @@ size_t ConversationHandler::GetConversationHistorySize() {
 }
 
 void ConversationHandler::GetScreenshots(GetScreenshotsCallback callback) {
-  if (associated_content_manager_->HasAssociatedContent()) {
-    associated_content_manager_->GetScreenshots(std::move(callback));
-  } else {
-    std::move(callback).Run(std::nullopt);
-  }
+  auto content_uuids =
+      base::ToVector(associated_content_manager_->GetAssociatedContent(),
+                     &mojom::AssociatedContent::uuid);
+  associated_content_manager_->GetScreenshotsOfContent(
+      content_uuids,
+      base::BindOnce(
+          [](GetScreenshotsCallback callback,
+             AssociatedContentManager::ContentScreenshots content_screenshots) {
+            if (content_screenshots.empty()) {
+              std::move(callback).Run(std::nullopt);
+              return;
+            }
+            std::vector<mojom::UploadedFilePtr> screenshots;
+            for (auto& screenshots_of_content : content_screenshots) {
+              base::Extend(screenshots,
+                           std::move(screenshots_of_content.second));
+            }
+            std::move(callback).Run(std::move(screenshots));
+          },
+          std::move(callback)));
 }
 
 bool ConversationHandler::should_send_page_contents() const {
@@ -3081,6 +3329,22 @@ bool ConversationHandler::should_send_page_contents() const {
 
 mojom::APIError ConversationHandler::current_error() const {
   return current_error_.api_error;
+}
+
+void ConversationHandler::SetContentAgentChosen(bool chosen) {
+  if (!ai_chat_service_->content_agent_user_selectable() ||
+      content_agent_chosen_ == chosen) {
+    return;
+  }
+
+  content_agent_chosen_ = chosen;
+  BuildCapabilitiesSet();
+
+  for (auto& client : conversation_ui_handlers_) {
+    client->OnContentAgentChanged(content_agent_chosen_,
+                                  base::ToVector(conversation_capabilities_));
+  }
+  OnStateForConversationEntriesChanged();
 }
 
 void ConversationHandler::SetTemporary(bool temporary) {
@@ -3180,16 +3444,21 @@ bool ConversationHandler::DoAutoScreenshotsNeedVisionModel() {
          !CanModelForTurnReadImages(*chat_history_.back());
 }
 
-void ConversationHandler::TakeAutoScreenshots(base::OnceClosure callback) {
-  associated_content_manager_->GetScreenshots(
+void ConversationHandler::TakeAutoScreenshots(
+    base::OnceClosure callback,
+    std::vector<std::string> content_uuids) {
+  associated_content_manager_->GetScreenshotsOfContent(
+      content_uuids,
       base::BindOnce(&ConversationHandler::OnAutoScreenshotsTaken,
                      weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
-void ConversationHandler::OnAutoScreenshotsDecided(base::OnceClosure callback,
-                                                   bool send_images) {
+void ConversationHandler::OnAutoScreenshotsDecided(
+    base::OnceClosure callback,
+    std::vector<std::string> content_uuids,
+    bool send_images) {
   if (send_images) {
-    TakeAutoScreenshots(std::move(callback));
+    TakeAutoScreenshots(std::move(callback), std::move(content_uuids));
     return;
   }
   std::move(callback).Run();
@@ -3198,47 +3467,67 @@ void ConversationHandler::OnAutoScreenshotsDecided(base::OnceClosure callback,
 
 void ConversationHandler::OnAutoScreenshotsTaken(
     base::OnceClosure callback,
-    std::optional<std::vector<mojom::UploadedFilePtr>> screenshots) {
+    AssociatedContentManager::ContentScreenshots content_screenshots) {
   // Apply MAX_IMAGES limit to automatic screenshots and calculate visual
   // percentage This function is only called for automatic screenshot capture,
   // never for user uploads
   std::optional<uint32_t> calculated_visual_percentage;
 
-  if (screenshots && !screenshots->empty()) {
-    size_t total_screenshots = screenshots->size();
+  size_t total_screenshots = 0;
+  for (const auto& [_content_uuid, screenshots] : content_screenshots) {
+    total_screenshots += screenshots.size();
+  }
 
-    // Apply MAX_IMAGES limit for automatic screenshots
-    if (total_screenshots > mojom::MAX_IMAGES) {
-      size_t discarded_count = total_screenshots - mojom::MAX_IMAGES;
+  // Apply MAX_IMAGES limit for automatic screenshots
+  if (total_screenshots > mojom::MAX_IMAGES) {
+    size_t discarded_count = total_screenshots - mojom::MAX_IMAGES;
 
-      // Calculate visual content percentage
-      calculated_visual_percentage = base::checked_cast<uint32_t>(
-          base::checked_cast<float>(mojom::MAX_IMAGES) * 100.0f /
-          total_screenshots);
+    // Calculate visual content percentage
+    calculated_visual_percentage = base::checked_cast<uint32_t>(
+        base::checked_cast<float>(mojom::MAX_IMAGES) * 100.0f /
+        total_screenshots);
 
-      // Truncate to MAX_IMAGES limit
-      screenshots->resize(mojom::MAX_IMAGES);
-      screenshots->shrink_to_fit();
-
-      DVLOG(1) << "Image truncation details - Total captured: "
-               << total_screenshots << ", Sent to model: " << mojom::MAX_IMAGES
-               << ", Discarded: " << discarded_count;
+    // Truncate to MAX_IMAGES limit, keeping the first pages' screenshots.
+    size_t remaining = mojom::MAX_IMAGES;
+    for (auto& [_content_uuid, screenshots] : content_screenshots) {
+      screenshots.resize(std::min(screenshots.size(), remaining));
+      remaining -= screenshots.size();
     }
+    std::erase_if(content_screenshots,
+                  [](const auto& entry) { return entry.second.empty(); });
 
-    // Update the last conversation turn with the uploaded files
-    if (!chat_history_.empty() &&
-        chat_history_.back()->character_type == mojom::CharacterType::HUMAN) {
-      // Append screenshots to existing uploaded files instead of replacing them
-      if (!chat_history_.back()->uploaded_files) {
-        chat_history_.back()->uploaded_files.emplace();
-      }
-      chat_history_.back()->uploaded_files->insert(
-          chat_history_.back()->uploaded_files->end(),
-          std::make_move_iterator(screenshots->begin()),
-          std::make_move_iterator(screenshots->end()));
-      // Notify UI about the updated conversation turn
-      OnHistoryUpdate(chat_history_.back().Clone());
+    DVLOG(1) << "Image truncation details - Total captured: "
+             << total_screenshots << ", Sent to model: " << mojom::MAX_IMAGES
+             << ", Discarded: " << discarded_count;
+  }
+
+  // Each page's screenshots join the human entry it was first sent with, as
+  // its text does.
+  std::vector<mojom::ConversationTurn*> updated_turns;
+  for (auto& [content_uuid, screenshots] : content_screenshots) {
+    std::optional<std::string> turn_uuid =
+        associated_content_manager_->GetContentTurnUuid(content_uuid);
+    mojom::ConversationTurn* turn =
+        turn_uuid ? FindConversationEntry(*turn_uuid) : nullptr;
+    if (!turn || turn->character_type != mojom::CharacterType::HUMAN) {
+      continue;
     }
+    // Append screenshots to existing uploaded files instead of replacing them
+    if (!turn->uploaded_files) {
+      turn->uploaded_files.emplace();
+    }
+    base::Extend(*turn->uploaded_files, std::move(screenshots));
+    associated_content_manager_->SetHasAutoScreenshots(content_uuid);
+    if (!std::ranges::contains(updated_turns, turn)) {
+      updated_turns.push_back(turn);
+    }
+  }
+  // Notify UI about the updated conversation turns, and have them persisted,
+  // as they were persisted before the screenshots were added.
+  for (const mojom::ConversationTurn* turn : updated_turns) {
+    OnHistoryUpdate(turn->Clone());
+    observers_.Notify(&Observer::OnConversationEntryUploadedFilesChanged, this,
+                      *turn);
   }
 
   // Store the calculated visual content percentage for UI display

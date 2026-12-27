@@ -3,7 +3,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this file,
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import * as leo from '@brave/leo/tokens/css/variables'
+import * as leo from '@brave/nala/tokens/css/variables'
 import styled from 'styled-components'
 
 // Shared Styles
@@ -113,7 +113,7 @@ export const HideButton = styled(WalletButton)`
   }
 `
 
-export const CardFace = styled.div`
+export const CardFace = styled.div<{ $frozen?: boolean }>`
   position: relative;
   z-index: 1;
   width: 100%;
@@ -122,6 +122,8 @@ export const CardFace = styled.div`
   overflow: hidden;
   background-color: ${leo.color.container.background};
   transform: translateZ(0);
+  filter: ${(p) => (p.$frozen ? 'grayscale(1)' : 'none')};
+  transition: filter ${leo.duration.m} ${leo.easing.out};
 
   &::after {
     content: '';

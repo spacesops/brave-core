@@ -13,7 +13,9 @@ from typing import Any, TYPE_CHECKING
 from recipe_api import RecipeApi
 
 if TYPE_CHECKING:
-    from recipe_modules import osx_sdk
+    from pathlib import Path
+
+    from recipe_modules.browser import osx_sdk
 
 # Path to `EphemeralXcode`.
 EPHEMERAL_XCODE_SCRIPT = 'tools/cr/toolchains/ephemeral_xcode.py'

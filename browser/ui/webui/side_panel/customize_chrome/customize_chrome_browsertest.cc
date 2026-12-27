@@ -71,11 +71,11 @@ class CustomizeChromeSidePanelBrowserTest : public InProcessBrowserTest {
   base::ListValue ListActions(content::WebContents* web_contents) {
     constexpr char kScript[] = R"(
         (async () => {
-          const {CustomizeToolbarApiProxy} = await import(
+          const {browserProxyFactory} = await import(
               'chrome://customize-chrome-side-panel.top-chrome/' +
-              'customize_toolbar/customize_toolbar_api_proxy.js');
+              'customize_toolbar.mojom-webui.js');
           const {actions} =
-              await CustomizeToolbarApiProxy.getInstance().handler
+              await browserProxyFactory.getInstance().handler
                   .listActions();
           return actions.map(a => ({id: a.id, category: a.category}));
         })()
@@ -188,14 +188,15 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeSidePanelBrowserTest,
   // Listen for the WebUI client being notified that actions changed.
   ASSERT_TRUE(content::ExecJs(web_contents, R"(
       (async () => {
-        const {CustomizeToolbarApiProxy} = await import(
+        const {browserProxyFactory} = await import(
             'chrome://customize-chrome-side-panel.top-chrome/' +
-            'customize_toolbar/customize_toolbar_api_proxy.js');
-        window.notified = false;
-        CustomizeToolbarApiProxy.getInstance()
-            .callbackRouter.notifyActionsUpdated.addListener(() => {
-              window.notified = true;
-            });
+            'customize_toolbar.mojom-webui.js');
+        window.notifiedPromise = new Promise(resolve => {
+          browserProxyFactory.getInstance()
+              .callbackRouter.notifyActionsUpdated.addListener(() => {
+                resolve(true);
+              });
+        });
       })()
   )"));
 
@@ -208,10 +209,7 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeSidePanelBrowserTest,
 
   // The WebUI client is notified, and...
   devtools_action_item->SetVisible(false);
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return content::EvalJs(web_contents, "window.notified === true")
-        .ExtractBool();
-  }));
+  ASSERT_EQ(true, content::EvalJs(web_contents, "window.notifiedPromise"));
 
   // Devtools is now absent from the actions list.
   EXPECT_FALSE(ContainsAction(ListActions(web_contents), ActionId::kDevTools));

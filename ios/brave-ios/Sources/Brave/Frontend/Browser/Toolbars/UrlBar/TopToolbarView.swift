@@ -199,7 +199,7 @@ class TopToolbarView: UIView, ToolbarProtocol {
   lazy var actionButtons: [UIButton] = [
     shareButton, tabsButton, shortcutButton,
     forwardButton, backButton, menuButton,
-    shieldsButton, rewardsButton,
+    shieldsButton, rewardsButton, addTabButton,
   ].compactMap { $0 }
 
   private let mainStackView = UIStackView().then {
@@ -409,17 +409,12 @@ class TopToolbarView: UIView, ToolbarProtocol {
 
   private func setupConstraints() {
     locationContainer.snp.remakeConstraints {
-      $0.top.bottom.equalToSuperview().inset(UX.locationPadding)
+      $0.top.bottom.equalToSuperview()
       $0.height.greaterThanOrEqualTo(UX.locationHeight)
     }
 
     mainStackView.snp.remakeConstraints { make in
-      make.top.bottom.equalTo(self)
-      if #available(iOS 26.0, *) {
-        make.leading.trailing.equalTo(layoutGuide(for: .safeArea(cornerAdaptation: .horizontal)))
-      } else {
-        make.leading.trailing.equalTo(safeAreaLayoutGuide)
-      }
+      make.edges.equalToSuperview()
     }
 
     scrollToTopButton.snp.makeConstraints { make in
@@ -480,7 +475,7 @@ class TopToolbarView: UIView, ToolbarProtocol {
   func updateObservedProperties() {
     backButton.isEnabled = toolbarState.canGoBack
     forwardButton.isEnabled = toolbarState.canGoForward
-    shareButton.isEnabled = toolbarState.isWebPage
+    shareButton.isEnabled = toolbarState.isPageSharable
     tabsButton.updateTabCount(toolbarState.tabCount)
     let displayURL = toolbarState.displayedURL
     let needsShieldsStatusRefresh = displayURL == nil || locationView.url != displayURL

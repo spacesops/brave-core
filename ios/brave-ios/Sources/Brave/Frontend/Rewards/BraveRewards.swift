@@ -27,18 +27,20 @@ public class BraveRewards: PreferencesObserver {
 
   private(set) var ads: BraveAds
   private(set) var rewardsAPI: BraveRewardsAPI?
+  private let profile: any Profile
+
   var rewardsServiceDidStart: ((BraveRewardsAPI) -> Void)?
 
   private let configuration: Configuration
 
-  public init(configuration: Configuration) {
+  public init(configuration: Configuration, profile: any Profile) {
     self.configuration = configuration
+    self.profile = profile
 
-    ads = BraveAds(stateStoragePath: configuration.storageURL.appendingPathComponent("ads").path)
-
-    if Preferences.Rewards.adsEnabledTimestamp.value == nil, ads.isNotificationsEnabled {
-      Preferences.Rewards.adsEnabledTimestamp.value = Date()
-    }
+    ads = BraveAds(
+      stateStoragePath: configuration.storageURL.appendingPathComponent("ads").path,
+      profile: profile
+    )
 
     ads.notifyBraveNewsIsEnabledPreferenceDidChange(Preferences.BraveNews.isEnabled.value)
     Preferences.BraveNews.isEnabled.observe(from: self)
@@ -56,7 +58,7 @@ public class BraveRewards: PreferencesObserver {
     }
     let storagePath = configuration.storageURL.appendingPathComponent("ledger").path
     if rewardsAPI == nil {
-      rewardsAPI = BraveRewardsAPI(stateStoragePath: storagePath)
+      rewardsAPI = BraveRewardsAPI(stateStoragePath: storagePath, prefService: profile.prefs)
     }
     rewardsAPI?.initializeRewardsService { [weak self] in
       guard let self = self, let rewardsAPI = self.rewardsAPI else { return }
@@ -110,12 +112,6 @@ public class BraveRewards: PreferencesObserver {
       ads.isNotificationsEnabled
     }
     set {
-      let wasEnabled = ads.isNotificationsEnabled
-      if !wasEnabled && newValue {
-        Preferences.Rewards.adsEnabledTimestamp.value = Date()
-      } else if wasEnabled && !newValue {
-        Preferences.Rewards.adsDisabledTimestamp.value = Date()
-      }
       if newValue == false && rewardsAPI == nil {
         // The rewards service isn't set up, no need to start it and create a wallet if we're just
         // disabling push ads
@@ -193,7 +189,7 @@ public class BraveRewards: PreferencesObserver {
     isSelected: Bool,
     isPrivate: Bool
   ) {
-    guard let url = tab.visibleURL else {
+    guard let url = tab.lastCommittedURL else {
       // Don't report update for tabs that haven't finished loading.
       return
     }
@@ -207,7 +203,7 @@ public class BraveRewards: PreferencesObserver {
   /// Report that a page has loaded in the current browser tab, and the
   /// text/HTML content is available for analysis.
   func reportLoadedPage(tab: some TabState) {
-    guard let url = tab.visibleURL else {
+    guard let url = tab.lastCommittedURL else {
       // Don't report update for tabs that haven't finished loading.
       return
     }

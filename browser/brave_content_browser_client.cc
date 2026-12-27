@@ -43,13 +43,15 @@
 #include "brave/browser/profiles/brave_renderer_updater_factory.h"
 #include "brave/browser/skus/skus_service_factory.h"
 #include "brave/browser/ui/brave_ui_features.h"
+#include "brave/browser/ui/peek/buildflags/buildflags.h"
 #include "brave/browser/ui/webui/skus_internals_ui.h"
 #include "brave/browser/updater/buildflags.h"
-#include "brave/browser/url_sanitizer/url_sanitizer_service_factory.h"
+#include "brave/browser/url_sanitizer/url_sanitizer_js_helper.h"
 #include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
 #include "brave/components/body_sniffer/body_sniffer_throttle.h"
 #include "brave/components/brave_account/features.h"
 #include "brave/components/brave_account/mojom/brave_account.mojom.h"
+#include "brave/components/brave_account/mojom/dependent_services.mojom.h"
 #include "brave/components/brave_ads/buildflags/buildflags.h"
 #include "brave/components/brave_education/buildflags.h"
 #include "brave/components/brave_news/common/buildflags/buildflags.h"
@@ -63,10 +65,10 @@
 #include "brave/components/brave_search/common/brave_search_default.mojom.h"
 #include "brave/components/brave_search/common/brave_search_fallback.mojom.h"
 #include "brave/components/brave_search/common/brave_search_utils.h"
-#include "brave/components/brave_shields/content/browser/ad_block_engine_wrapper.h"
-#include "brave/components/brave_shields/content/browser/ad_block_service.h"
 #include "brave/components/brave_shields/content/browser/brave_shields_util.h"
 #include "brave/components/brave_shields/content/browser/domain_block_navigation_throttle.h"
+#include "brave/components/brave_shields/core/browser/ad_block_engine_wrapper.h"
+#include "brave/components/brave_shields/core/browser/ad_block_service.h"
 #include "brave/components/brave_shields/core/browser/brave_shields_settings_service.h"
 #include "brave/components/brave_shields/core/common/brave_shield_constants.h"
 #include "brave/components/brave_shields/core/common/features.h"
@@ -90,6 +92,7 @@
 #include "brave/components/password_strength_meter/password_strength_meter.mojom.h"
 #include "brave/components/playlist/core/common/buildflags/buildflags.h"
 #include "brave/components/psst/buildflags/buildflags.h"
+#include "brave/components/query_filter/browser/query_filter_throttle.h"
 #include "brave/components/request_otr/common/buildflags/buildflags.h"
 #include "brave/components/skus/common/features.h"
 #include "brave/components/skus/common/skus_internals.mojom.h"
@@ -99,9 +102,10 @@
 #include "brave/components/tor/buildflags/buildflags.h"
 #include "brave/components/traffic_control/buildflags/buildflags.h"
 #include "brave/components/translate/core/common/brave_translate_switches.h"
-#include "brave/components/url_sanitizer/core/browser/url_sanitizer_service.h"
+#include "brave/components/v8/buildflags/buildflags.h"
 #include "brave/grit/brave_generated_resources.h"
 #include "brave/third_party/blink/renderer/brave_farbling_constants.h"
+#include "brave/ui/webui/brave_color_change_listener/brave_color_change_handler.h"
 #include "build/build_config.h"
 #include "chrome/browser/bluetooth/chrome_bluetooth_delegate_impl_client.h"
 #include "chrome/browser/browser_process.h"
@@ -113,12 +117,14 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_io_data.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/embedder_support/switches.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/user_prefs/user_prefs.h"
 #include "components/version_info/version_info.h"
 #include "content/public/browser/browser_context.h"
@@ -148,6 +154,7 @@
 #include "net/base/net_errors.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/cookies/site_for_cookies.h"
+#include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/web_transport.mojom.h"
 #include "services/network/public/mojom/websocket.mojom.h"
 #include "services/service_manager/public/cpp/binder_registry.h"
@@ -155,9 +162,13 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/loader/url_loader_throttle.h"
 #include "third_party/blink/public/common/switches.h"
+#include "third_party/blink/public/common/web_preferences/web_preferences.h"
+#include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom-shared.h"
 #include "third_party/blink/public/mojom/webpreferences/web_preferences.mojom.h"
 #include "third_party/widevine/cdm/buildflags.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/webui/resources/cr_components/color_change_listener/color_change_listener.mojom.h"
 #include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -173,11 +184,15 @@
 #include "brave/browser/ui/webui/private_new_tab_page/brave_private_new_tab_ui.h"
 #include "brave/components/brave_new_tab_ui/brave_new_tab_page.mojom.h"
 #include "brave/components/brave_private_new_tab_ui/common/brave_private_new_tab.mojom.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_user_profile.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_LOCAL_AI)
 #include "brave/browser/speech/on_device_speech_recognition_controller.h"
+#include "brave/browser/ui/webui/history_embeddings/history_embeddings.mojom.h"
+#include "brave/browser/ui/webui/history_embeddings/history_embeddings_handler.h"
 #include "brave/browser/ui/webui/local_ai/on_device_speech_recognition_worker_ui.h"
+#include "brave/components/local_ai/content/no_network_connection_allowlist_throttle.h"
 #include "brave/components/local_ai/core/features.h"
 #include "brave/components/local_ai/core/on_device_speech_recognition.mojom.h"
 #endif
@@ -188,6 +203,7 @@
 #endif
 
 #if BUILDFLAG(ENABLE_BRAVE_REWARDS)
+#include "brave/browser/brave_rewards/rewards_service_factory.h"
 #include "brave/browser/ui/webui/brave_rewards/rewards_page_ui.h"
 #include "brave/components/brave_rewards/content/rewards_protocol_navigation_throttle.h"
 #if !BUILDFLAG(IS_ANDROID)
@@ -223,15 +239,19 @@ using content::WebContents;
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/extensions/chrome_content_browser_client_extensions_part.h"
 #include "extensions/browser/extension_registry.h"
-#include "extensions/common/constants.h"
 
 using extensions::ChromeContentBrowserClientExtensionsPart;
+#endif
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "extensions/common/constants.h"
 #endif
 
 #if BUILDFLAG(ENABLE_AI_CHAT)
 #include "brave/browser/ai_chat/ai_chat_service_factory.h"
 #include "brave/browser/ui/webui/ai_chat/ai_chat_ui.h"
 #include "brave/browser/ui/webui/ai_chat/ai_chat_untrusted_conversation_ui.h"
+#include "brave/browser/ui/webui/ai_chat/leo_workspace_ui.h"
 #include "brave/components/ai_chat/content/browser/ai_chat_brave_search_throttle.h"
 #include "brave/components/ai_chat/content/browser/ai_chat_throttle.h"
 #include "brave/components/ai_chat/core/browser/utils.h"
@@ -240,7 +260,9 @@ using extensions::ChromeContentBrowserClientExtensionsPart;
 #include "brave/components/ai_chat/core/common/mojom/bookmarks.mojom.h"
 #include "brave/components/ai_chat/core/common/mojom/common.mojom.h"
 #include "brave/components/ai_chat/core/common/mojom/customization_settings.mojom.h"
+#include "brave/components/ai_chat/core/common/mojom/dictation.mojom.h"
 #include "brave/components/ai_chat/core/common/mojom/history.mojom.h"
+#include "brave/components/ai_chat/core/common/mojom/leo_workspace.mojom.h"
 #include "brave/components/ai_chat/core/common/mojom/ollama.mojom.h"
 #include "brave/components/ai_chat/core/common/mojom/settings_helper.mojom.h"
 #include "brave/components/ai_chat/core/common/mojom/tab_tracker.mojom.h"
@@ -265,8 +287,6 @@ using extensions::ChromeContentBrowserClientExtensionsPart;
 #include "brave/components/brave_account/mojom/brave_account.mojom.h"
 #include "brave/components/commands/common/commands.mojom.h"
 #include "brave/components/commands/common/features.h"
-#include "brave/ui/webui/brave_color_change_listener/brave_color_change_handler.h"
-#include "ui/webui/resources/cr_components/color_change_listener/color_change_listener.mojom.h"
 #include "ui/webui/resources/cr_components/theme_color_picker/theme_color_picker.mojom.h"
 #if BUILDFLAG(ENABLE_AI_CHAT)
 #include "brave/browser/ui/ai_chat/utils.h"
@@ -281,10 +301,10 @@ using extensions::ChromeContentBrowserClientExtensionsPart;
 #endif
 
 #if BUILDFLAG(ENABLE_TOR)
+#include "brave/browser/net/onion_origin_header_client.h"
 #include "brave/browser/tor/tor_profile_service_factory.h"
 #include "brave/components/tor/common/onion_domain_throttle.h"
 #include "brave/components/tor/onion_location_navigation_throttle.h"
-#include "brave/components/tor/pref_names.h"
 #include "brave/components/tor/tor_navigation_throttle.h"
 #include "net/base/url_util.h"
 #endif
@@ -302,7 +322,7 @@ using extensions::ChromeContentBrowserClientExtensionsPart;
 #endif
 
 #if BUILDFLAG(ENABLE_WIDEVINE)
-#include "brave/browser/brave_drm_tab_helper.h"
+#include "brave/browser/widevine/brave_drm_tab_helper.h"
 #endif
 
 #if BUILDFLAG(ENABLE_BRAVE_VPN)
@@ -319,6 +339,14 @@ using extensions::ChromeContentBrowserClientExtensionsPart;
 #include "content/public/browser/posix_file_descriptor_info.h"
 #include "ui/base/resource/resource_bundle_android.h"
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "brave/browser/extensions/android/web_store_desktop_mode_tab_helper.h"
+#endif
+
+#if BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_AI_CHAT)
+#include "brave/browser/ai_chat/file_text_extractor_base.h"
+#endif
 
 #if !BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(ENABLE_BRAVE_NEWS)
@@ -347,7 +375,10 @@ using extensions::ChromeContentBrowserClientExtensionsPart;
 #endif
 
 #if BUILDFLAG(ENABLE_PSST)
+#include "brave/browser/psst/psst_log_receiver.h"
 #include "brave/browser/ui/webui/psst/brave_psst_dialog_ui.h"
+#include "brave/browser/ui/webui/psst/psst_internals_ui.h"
+#include "brave/components/psst/core/common/features.h"
 #include "brave/components/psst/core/common/psst_ui_common.mojom-shared.h"
 #endif
 
@@ -369,18 +400,34 @@ using extensions::ChromeContentBrowserClientExtensionsPart;
 #include "brave/browser/ui/webui/email_aliases/email_aliases_promo_ui.h"
 #include "brave/components/email_aliases/email_aliases.mojom.h"
 #include "brave/components/email_aliases/features.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "brave/browser/ui/webui/email_aliases/email_aliases_settings_ui_android.h"
+#endif
 #endif
 
 #if BUILDFLAG(ENABLE_BRAVE_WALLET)
 #include "brave/browser/ui/webui/brave_wallet/wallet_page/wallet_page_ui.h"
 #if !BUILDFLAG(IS_ANDROID)
 #include "brave/browser/ui/webui/brave_wallet/ledger/ledger_ui.h"
+#include "brave/browser/ui/webui/brave_wallet/polkadot/polkadot_ui.h"
 #include "brave/browser/ui/webui/brave_wallet/wallet_panel/wallet_panel_ui.h"
 #include "brave/components/brave_wallet/common/ledger_bridge.mojom.h"
+#include "brave/components/brave_wallet/common/polkadot_bridge.mojom.h"
 #endif
 #if BUILDFLAG(ENABLE_SNAP)
 #include "brave/browser/ui/webui/brave_wallet/snaps_container/snaps_container_ui.h"
 #endif
+#if BUILDFLAG(ENABLE_ZCASH_WASM_CORE)
+#include "brave/browser/brave_wallet/zcash_core/zcash_core_network_blocker.h"
+#include "brave/browser/brave_wallet/zcash_core/zcash_core_no_network_connection_allowlist_throttle.h"
+#include "brave/browser/ui/webui/brave_wallet/zcash_core/zcash_core_ui.h"
+#include "brave/components/brave_wallet/common/zcash_core.mojom.h"
+#endif
+#endif
+
+#if BUILDFLAG(ENABLE_PEEK)
+#include "brave/browser/ui/peek/peek_navigation_throttle.h"
 #endif
 
 namespace {
@@ -515,7 +562,6 @@ void MaybeBindSkusSdkImpl(
   skus::SkusServiceFactory::BindForContext(context, std::move(receiver));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void MaybeBindColorChangeHandler(
     content::RenderFrameHost* const frame_host,
     mojo::PendingReceiver<color_change_listener::mojom::PageHandler> receiver) {
@@ -523,9 +569,13 @@ void MaybeBindColorChangeHandler(
 
   // Only supported on chrome://, chrome-untrusted:// and chrome-extension://
   // urls
-  if (!frame_host_url.SchemeIs(content::kChromeUIScheme) &&
-      !frame_host_url.SchemeIs(content::kChromeUIUntrustedScheme) &&
-      !frame_host_url.SchemeIs(extensions::kExtensionScheme)) {
+  bool is_supported_scheme =
+      frame_host_url.SchemeIs(content::kChromeUIScheme) ||
+      frame_host_url.SchemeIs(content::kChromeUIUntrustedScheme);
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  is_supported_scheme |= frame_host_url.SchemeIs(extensions::kExtensionScheme);
+#endif
+  if (!is_supported_scheme) {
     return;
   }
 
@@ -533,7 +583,6 @@ void MaybeBindColorChangeHandler(
       content::WebContents::FromRenderFrameHost(frame_host),
       std::move(receiver));
 }
-#endif
 
 bool IsJsBlockingEnforced(content::BrowserContext* browser_context,
                           const GURL& url) {
@@ -552,9 +601,7 @@ bool IsOnionAllowed(content::BrowserContext* browser_context) {
   if (!browser_context) {
     return true;
   }
-  return browser_context->IsTor() ||
-         !user_prefs::UserPrefs::Get(browser_context)
-              ->GetBoolean(tor::prefs::kOnionOnlyInTorWindows);
+  return browser_context->IsTor();
 }
 #endif  // BUILDFLAG(ENABLE_TOR)
 
@@ -672,6 +719,16 @@ void BraveContentBrowserClient::
       &cosmetic_filters::CosmeticFiltersTabHelper::BindCosmeticFiltersHandler,
       &render_frame_host));
 
+#if BUILDFLAG(ENABLE_PSST)
+  // Only the PSST isolated world ever asks for this, and entries are dropped
+  // when the profile has no log service (off-the-record).
+  if (base::FeatureList::IsEnabled(psst::features::kEnablePsst)) {
+    associated_registry.AddInterface<psst::mojom::PsstLogSink>(
+        base::BindRepeating(&psst::PsstLogReceiver::BindPsstLogSink,
+                            &render_frame_host));
+  }
+#endif  // BUILDFLAG(ENABLE_PSST)
+
   ChromeContentBrowserClient::
       RegisterAssociatedInterfaceBindersForRenderFrameHost(render_frame_host,
                                                            associated_registry);
@@ -680,10 +737,8 @@ void BraveContentBrowserClient::
 void BraveContentBrowserClient::RegisterTrustedWebUIInterfaceBrokers(
     content::WebUIBrowserInterfaceBrokerRegistry& registry) {
   ChromeContentBrowserClient::RegisterTrustedWebUIInterfaceBrokers(registry);
-#if !BUILDFLAG(IS_ANDROID)
   registry.AddGlobal<color_change_listener::mojom::PageHandler>(
       base::BindRepeating(&MaybeBindColorChangeHandler));
-#endif
 
   // BraveSettingsUI interfaces
 #if BUILDFLAG(ENABLE_CONTAINERS)
@@ -720,6 +775,7 @@ void BraveContentBrowserClient::RegisterTrustedWebUIInterfaceBrokers(
   if (brave_account::features::IsBraveAccountEnabled()) {
     registry.ForWebUI<BraveSettingsUI>()
         .Add<brave_account::mojom::Authentication>()
+        .Add<brave_account::mojom::DependentServices>()
         .Add<brave_account::mojom::DialogOpener>();
   }
   registry.ForWebUI<BraveSettingsUI>()
@@ -740,6 +796,9 @@ void BraveContentBrowserClient::RegisterTrustedWebUIInterfaceBrokers(
         .Add<ai_chat::mojom::TabTrackerService>()
         .Add<ai_chat::mojom::BookmarksPageHandler>()
         .Add<ai_chat::mojom::HistoryUIHandler>();
+#if !BUILDFLAG(IS_ANDROID)
+    registry.ForWebUI<AIChatUI>().Add<ai_chat::mojom::DictationHandler>();
+#endif
     registry.ForWebUI<AIChatUntrustedConversationUI>()
         .Add<ai_chat::mojom::UntrustedUIHandler>()
         .Add<ai_chat::mojom::UntrustedService>();
@@ -819,6 +878,7 @@ void BraveContentBrowserClient::RegisterTrustedWebUIInterfaceBrokers(
         .Add<ai_chat::mojom::TabTrackerService>()
         .Add<ai_chat::mojom::BookmarksPageHandler>()
         .Add<ai_chat::mojom::HistoryUIHandler>();
+    ntp_refresh_registration.Add<ai_chat::mojom::DictationHandler>();
   }
 #endif
 
@@ -865,33 +925,52 @@ void BraveContentBrowserClient::RegisterTrustedWebUIInterfaceBrokers(
   }
 #endif
 
-#else   // !BUILDFLAG(IS_ANDROID)
+#else  // !BUILDFLAG(IS_ANDROID)
   registry.ForWebUI<NewTabTakeoverUI>()
       .Add<new_tab_takeover::mojom::NewTabTakeover>();
 
   if (brave_account::features::IsBraveAccountEnabled()) {
     registry.ForWebUI<BraveAccountUIAndroid>()
         .Add<brave_account::mojom::Authentication>()
-        .Add<brave_account::mojom::DialogOpener>()
+        .Add<brave_account::mojom::DependentServices>()
         .Add<brave_account::mojom::DialogController>()
+        .Add<brave_account::mojom::DialogOpener>()
+        .Add<brave_account::mojom::SettingsOpener>()
         .Add<password_strength_meter::mojom::PasswordStrengthMeter>();
   }
+
+#if BUILDFLAG(ENABLE_EMAIL_ALIASES)
+  if (email_aliases::features::IsEmailAliasesEnabled()) {
+    registry.ForWebUI<EmailAliasesSettingsUIAndroid>()
+        .Add<brave_account::mojom::Authentication>()
+        .Add<brave_account::mojom::SettingsOpener>()
+        .Add<email_aliases::mojom::EmailAliasesService>()
+        .Add<email_aliases::mojom::EmailAliasesMetrics>();
+  }
+#endif  // BUILDFLAG(ENABLE_EMAIL_ALIASES)
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_PSST)
   registry.ForWebUI<psst::BravePsstDialogUI>()
       .Add<psst::mojom::PsstConsentFactory>();
+  registry.ForWebUI<psst::PsstInternalsUI>()
+      .Add<psst::mojom::PsstInternalsHandler>();
 #endif
 }
 
 void BraveContentBrowserClient::RegisterUntrustedWebUIInterfaceBrokers(
     content::WebUIBrowserInterfaceBrokerRegistry& registry) {
   ChromeContentBrowserClient::RegisterUntrustedWebUIInterfaceBrokers(registry);
+  // Upstream's per-document ColorChangeHandler DCHECKs on a second bind, which
+  // happens when leo.bundle.js and a bundled WebUI each create a BrowserProxy.
+  registry.AddGlobal<color_change_listener::mojom::PageHandler>(
+      base::BindRepeating(&MaybeBindColorChangeHandler));
 
 #if BUILDFLAG(ENABLE_BRAVE_VPN) && !BUILDFLAG(IS_ANDROID)
   if (brave_vpn::IsBraveVPNFeatureEnabled()) {
     registry.ForWebUI<VPNPanelUI>()
-        .Add<brave_vpn::mojom::PanelHandlerFactory>();
+        .Add<brave_vpn::mojom::PanelHandlerFactory>()
+        .Add<brave_vpn::mojom::ServiceHandler>();
   }
 #endif
 
@@ -913,6 +992,21 @@ void BraveContentBrowserClient::RegisterUntrustedWebUIInterfaceBrokers(
   if (brave_wallet::IsMojoForLedgerEnabled()) {
     registry.ForWebUI<ledger::UntrustedLedgerUI>()
         .Add<brave_wallet::mojom::LedgerBridgeUIHandler>();
+  }
+  registry.ForWebUI<polkadot::UntrustedPolkadotUI>()
+      .Add<brave_wallet::mojom::PolkadotBridgeUIHandler>();
+#endif
+
+#if BUILDFLAG(ENABLE_ZCASH_WASM_CORE)
+  registry.ForWebUI<brave_wallet::UntrustedZCashCoreUI>()
+      .Add<brave_wallet::mojom::ZCashCoreHost>();
+#endif
+
+#if BUILDFLAG(ENABLE_AI_CHAT)
+  if (ai_chat::features::IsAIChatEnabled() &&
+      base::FeatureList::IsEnabled(ai_chat::features::kAIChatWorkspaceTools)) {
+    registry.ForWebUI<ai_chat::LeoWorkspaceUI>()
+        .Add<ai_chat::mojom::LeoWorkspaceHandler>();
   }
 #endif
 }
@@ -994,7 +1088,7 @@ bool BraveContentBrowserClient::CanCreateWindow(
     const GURL& target_url,
     const content::Referrer& referrer,
     const std::string& frame_name,
-    WindowOpenDisposition disposition,
+    ui::mojom::WindowOpenDisposition disposition,
     const blink::mojom::WindowFeatures& features,
     bool user_gesture,
     bool opener_suppressed,
@@ -1080,6 +1174,8 @@ void BraveContentBrowserClient::RegisterBrowserInterfaceBindersForFrame(
         local_ai::mojom::SpeechRecognitionFactoryHost,
         local_ai::UntrustedOnDeviceSpeechRecognitionWorkerUI>(map);
   }
+  map->Add<history_embeddings::mojom::PageHandlerFactory>(base::BindRepeating(
+      &history_embeddings::HistoryEmbeddingsPageHandlerFactory::BindForFrame));
 #endif
 #if BUILDFLAG(ENABLE_BRAVE_VPN)
   map->Add<brave_vpn::mojom::ServiceHandler>(
@@ -1096,10 +1192,10 @@ void BraveContentBrowserClient::RegisterBrowserInterfaceBindersForFrame(
       brave_rewards::mojom::RewardsPageHandler,
       brave_rewards::RewardsPageTopUI>(map);
 #endif
+#endif  // !BUILDFLAG(IS_ANDROID)
 
   map->Add<color_change_listener::mojom::PageHandler>(
       base::BindRepeating(&MaybeBindColorChangeHandler));
-#endif
 
 #if BUILDFLAG(ENABLE_AI_CHAT)
   auto* prefs =
@@ -1212,6 +1308,38 @@ BraveContentBrowserClient::CreateURLLoaderThrottles(
   auto result = ChromeContentBrowserClient::CreateURLLoaderThrottles(
       request, browser_context, wc_getter, navigation_ui_data,
       frame_tree_node_id, navigation_id);
+
+  // Intercept navigations only. We don't yet have a renderer side throttler for
+  // the same, which would encompass a wider array for n/w requests like
+  // sub-resources, fetch etc. Currently, those requests are handled via
+  // brave_site_hacks_network_delegate_helper.
+  // TODO(https://github.com/brave/brave-browser/issues/61817): Add a renderer
+  // side throttler.
+  Profile* profile = Profile::FromBrowserContext(browser_context);
+  if (auto query_filter_throttle =
+          query_filter::QueryFilterThrottle::MaybeCreateThrottle(
+              BraveShieldsSettingsServiceFactory::GetForProfile(profile),
+              request)) {
+    result.push_back(std::move(query_filter_throttle));
+  }
+
+#if BUILDFLAG(ENABLE_LOCAL_AI)
+  // Not in the `contents` check: worker scripts load with no WebContents.
+  if (auto throttle = local_ai::NoNetworkConnectionAllowlistThrottle::
+          MaybeCreateThrottleFor(request.url)) {
+    result.push_back(std::move(throttle));
+  }
+#endif  // BUILDFLAG(ENABLE_LOCAL_AI)
+
+#if BUILDFLAG(ENABLE_ZCASH_WASM_CORE)
+  // Not in the `contents` check: worker scripts load with no WebContents.
+  if (auto throttle =
+          brave_wallet::ZCashCoreNoNetworkConnectionAllowlistThrottle::
+              MaybeCreateThrottleFor(request.url)) {
+    result.push_back(std::move(throttle));
+  }
+#endif  // BUILDFLAG(ENABLE_ZCASH_WASM_CORE)
+
   content::WebContents* contents = wc_getter.Run();
 
   if (contents) {
@@ -1225,8 +1353,8 @@ BraveContentBrowserClient::CreateURLLoaderThrottles(
 
     // Speedreader
 #if BUILDFLAG(ENABLE_SPEEDREADER)
-    auto* tab_helper =
-        speedreader::SpeedreaderTabHelper::FromWebContents(contents);
+    auto* tab_helper = speedreader::SpeedreaderTabHelper::From(
+        tabs::TabInterface::MaybeGetFromContents(contents));
     if (tab_helper && isMainFrame) {
       auto* speedreader_service =
           speedreader::SpeedreaderServiceFactory::GetForBrowserContext(
@@ -1235,7 +1363,7 @@ BraveContentBrowserClient::CreateURLLoaderThrottles(
 
       auto producer =
           speedreader::SpeedreaderDistilledPageProducer::MaybeCreate(
-              request.url, tab_helper->GetWeakPtr());
+              request.url, navigation_id, tab_helper->GetWeakPtr());
       if (producer) {
         body_sniffer_throttle->SetBodyProducer(std::move(producer));
       }
@@ -1306,18 +1434,39 @@ void BraveContentBrowserClient::WillCreateURLLoaderFactory(
     network::mojom::URLLoaderFactoryOverridePtr* factory_override,
     scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
     bool is_for_network_service) {
+#if BUILDFLAG(ENABLE_ZCASH_WASM_CORE)
+  // Nothing needs to see requests that never leave the browser.
+  if (brave_wallet::MaybeBlockZCashCoreNetworkFactory(
+          request_initiator, is_for_network_service, factory_builder)) {
+    return;
+  }
+#endif  // BUILDFLAG(ENABLE_ZCASH_WASM_CORE)
+
   // TODO(iefremov): Skip proxying for certain requests?
+  base::OnceCallback<void(bool)> set_bypass_redirect_checks;
   if (base::FeatureList::IsEnabled(features::kBraveRequestInfoUniquePtr)) {
-    BraveProxyingURLLoaderFactory<base::WeakPtr>::MaybeProxyRequest(
-        browser_context, frame, factory_builder, type, request_initiator,
-        isolation_info, navigation_id, navigation_response_task_runner);
+    if (auto* proxy =
+            BraveProxyingURLLoaderFactory<base::WeakPtr>::MaybeProxyRequest(
+                browser_context, frame, factory_builder, type,
+                request_initiator, isolation_info, navigation_id,
+                navigation_response_task_runner)) {
+      set_bypass_redirect_checks =
+          base::BindOnce(&BraveProxyingURLLoaderFactory<
+                             base::WeakPtr>::set_bypass_redirect_checks,
+                         base::Unretained(proxy));
+    }
   } else {
     // Ignore shared_ptr presubmit error, this is old code we are trying to
     // convert to unique_ptr/WeakPtr
-    BraveProxyingURLLoaderFactory<
-        std::shared_ptr>::MaybeProxyRequest(  // nocheck
-        browser_context, frame, factory_builder, type, request_initiator,
-        isolation_info, navigation_id, navigation_response_task_runner);
+    if (auto* proxy = BraveProxyingURLLoaderFactory<
+            std::shared_ptr>::MaybeProxyRequest(  // nocheck
+            browser_context, frame, factory_builder, type, request_initiator,
+            isolation_info, navigation_id, navigation_response_task_runner)) {
+      set_bypass_redirect_checks = base::BindOnce(
+          &BraveProxyingURLLoaderFactory<
+              std::shared_ptr>::set_bypass_redirect_checks,  // nocheck
+          base::Unretained(proxy));
+    }
   }
 
   ChromeContentBrowserClient::WillCreateURLLoaderFactory(
@@ -1326,13 +1475,47 @@ void BraveContentBrowserClient::WillCreateURLLoaderFactory(
       header_client, bypass_redirect_checks, disable_secure_dns,
       factory_override, navigation_response_task_runner,
       is_for_network_service);
+
+  // Brave's proxy sits outside upstream ones, so it must honor their
+  // authorization of otherwise-unsafe redirects, as downstream loaders do.
+  if (set_bypass_redirect_checks && bypass_redirect_checks) {
+    std::move(set_bypass_redirect_checks).Run(*bypass_redirect_checks);
+  }
+}
+
+content::ContentBrowserClient::WebSocketOptions
+BraveContentBrowserClient::GetWebSocketOptions(
+    content::RenderFrameHost* frame) {
+  auto options = ChromeContentBrowserClient::GetWebSocketOptions(frame);
+#if BUILDFLAG(ENABLE_TOR)
+  // Only .onion pages need their Origin rewritten. Shared and service workers
+  // have no frame, so their origin is not known here and they always get the
+  // client.
+  if (!frame || net::IsOnion(frame->GetLastCommittedOrigin())) {
+    mojo::PendingRemote<network::mojom::TrustedHeaderClient> header_client;
+    brave::OnionOriginHeaderClient::Create(
+        header_client.InitWithNewPipeAndPassReceiver(),
+        std::move(options.header_client));
+    options.header_client = std::move(header_client);
+  }
+#endif  // BUILDFLAG(ENABLE_TOR)
+  return options;
 }
 
 // Intercept frame and worker handshakes so they go through Brave's network
 // request handling (e.g. ad blocking). Shared and service workers have no
 // RenderFrameHost; see crbug.com/40195467.
 bool BraveContentBrowserClient::WillInterceptWebSocket(
-    content::RenderFrameHost*) {
+    content::RenderFrameHost* frame,
+    content::BrowserContext*) {
+#if BUILDFLAG(ENABLE_ZCASH_WASM_CORE)
+  // Routes the ZCash core's handshakes to CreateWebSocketWithFrameId(), which
+  // refuses them.
+  if (frame &&
+      brave_wallet::IsZCashCoreOrigin(frame->GetLastCommittedOrigin())) {
+    return true;
+  }
+#endif  // BUILDFLAG(ENABLE_ZCASH_WASM_CORE)
   return base::FeatureList::IsEnabled(
       features::kBraveEnableShieldsForWebSocketsFromWorkers);
 }
@@ -1345,6 +1528,15 @@ void BraveContentBrowserClient::WillCreateWebTransport(
     mojo::PendingRemote<network::mojom::WebTransportHandshakeClient>
         handshake_client,
     WillCreateWebTransportCallback callback) {
+#if BUILDFLAG(ENABLE_ZCASH_WASM_CORE)
+  if (brave_wallet::IsZCashCoreOrigin(initiator_origin)) {
+    auto error = network::mojom::WebTransportError::New();
+    error->net_error = net::ERR_BLOCKED_BY_CLIENT;
+    std::move(callback).Run(std::move(handshake_client), std::move(error));
+    return;
+  }
+#endif  // BUILDFLAG(ENABLE_ZCASH_WASM_CORE)
+
   if (auto* render_process_host =
           content::RenderProcessHost::FromID(process_id)) {
     if (ShouldBlockOnionRequest(render_process_host->GetBrowserContext(),
@@ -1361,9 +1553,27 @@ void BraveContentBrowserClient::WillCreateWebTransport(
       std::move(handshake_client), std::move(callback));
 }
 
+void BraveContentBrowserClient::ConfigureNetworkContextParams(
+    content::BrowserContext* context,
+    bool in_memory,
+    const base::FilePath& relative_partition_path,
+    network::mojom::NetworkContextParams* network_context_params,
+    cert_verifier::mojom::CertVerifierCreationParams*
+        cert_verifier_creation_params) {
+  ChromeContentBrowserClient::ConfigureNetworkContextParams(
+      context, in_memory, relative_partition_path, network_context_params,
+      cert_verifier_creation_params);
+  // .onion may only be resolved in Tor profiles, where it goes through the
+  // Tor proxy.
+  network_context_params->tor_mode = context->IsTor()
+                                         ? network::mojom::TorMode::kEnabled
+                                         : network::mojom::TorMode::kDisabled;
+}
+
 template <template <typename> class T>
 void BraveContentBrowserClient::CreateChromeWebSocket(
     content::RenderFrameHost* frame,
+    content::BrowserContext* browser_context,
     const GURL& url,
     const net::SiteForCookies& site_for_cookies,
     const std::optional<std::string>& user_agent,
@@ -1371,7 +1581,8 @@ void BraveContentBrowserClient::CreateChromeWebSocket(
         handshake_client,
     content::ContentBrowserClient::WebSocketOptions options,
     BraveProxyingWebSocket<T>* proxy) {
-  if (ChromeContentBrowserClient::WillInterceptWebSocket(frame)) {
+  if (ChromeContentBrowserClient::WillInterceptWebSocket(frame,
+                                                         browser_context)) {
     ChromeContentBrowserClient::CreateWebSocket(
         frame, proxy->CreateWebSocketFactory(), url, site_for_cookies,
         user_agent, std::move(handshake_client), std::move(options));
@@ -1413,6 +1624,15 @@ void BraveContentBrowserClient::CreateWebSocketWithFrameId(
     request_initiator = initiator_origin;
   }
 
+#if BUILDFLAG(ENABLE_ZCASH_WASM_CORE)
+  if (brave_wallet::IsZCashCoreOrigin(request_initiator)) {
+    mojo::Remote<network::mojom::WebSocketHandshakeClient> client(
+        std::move(handshake_client));
+    client->OnFailure(std::string(), net::ERR_BLOCKED_BY_CLIENT, 0);
+    return;
+  }
+#endif  // BUILDFLAG(ENABLE_ZCASH_WASM_CORE)
+
   if (ShouldBlockOnionRequest(browser_context, url)) {
     mojo::Remote<network::mojom::WebSocketHandshakeClient> client(
         std::move(handshake_client));
@@ -1425,8 +1645,8 @@ void BraveContentBrowserClient::CreateWebSocketWithFrameId(
         browser_context, render_frame_token, request_initiator,
         std::move(factory), url, site_for_cookies, user_agent);
     CreateChromeWebSocket<base::WeakPtr>(
-        frame, url, site_for_cookies, user_agent, std::move(handshake_client),
-        std::move(options), proxy);
+        frame, browser_context, url, site_for_cookies, user_agent,
+        std::move(handshake_client), std::move(options), proxy);
   } else {
     // Ignore shared_ptr presubmit error, this is old code we are trying to
     // convert to unique_ptr/WeakPtr
@@ -1434,10 +1654,17 @@ void BraveContentBrowserClient::CreateWebSocketWithFrameId(
         BraveProxyingWebSocket<std::shared_ptr>::ProxyWebSocket(  // nocheck
             browser_context, render_frame_token, request_initiator,
             std::move(factory), url, site_for_cookies, user_agent);
-    CreateChromeWebSocket<std::shared_ptr>(  // nocheck
-        frame, url, site_for_cookies,        // nocheck
+    CreateChromeWebSocket<std::shared_ptr>(             // nocheck
+        frame, browser_context, url, site_for_cookies,  // nocheck
         user_agent, std::move(handshake_client), std::move(options), proxy);
   }
+}
+
+void BraveContentBrowserClient::OnNavigationCreated(
+    content::NavigationHandle& navigation,
+    content::RenderFrameHost& current_frame_host) {
+  brave_shields::BraveShieldsWebContentsObserver::OnNavigationCreated(
+      navigation, current_frame_host);
 }
 
 void BraveContentBrowserClient::MaybeHideReferrer(
@@ -1472,23 +1699,29 @@ void BraveContentBrowserClient::MaybeHideReferrer(
   }
 }
 
+bool BraveContentBrowserClient::IsHandledURL(const GURL& url) {
+  // Keep the brave:// alias out of the external-protocol permission fallback.
+  return url.SchemeIs(content::kBraveUIScheme) ||
+         ChromeContentBrowserClient::IsHandledURL(url);
+}
+
 std::optional<GURL> BraveContentBrowserClient::GetEffectiveURL(
     content::BrowserContext* browser_context,
     const GURL& url) {
   Profile* profile = Profile::FromBrowserContext(browser_context);
   if (!profile) {
-    return url;
+    return std::nullopt;
   }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   if (extensions::ChromeContentBrowserClientExtensionsPart::
           AreExtensionsDisabledForProfile(profile)) {
-    return url;
+    return std::nullopt;
   }
   return ChromeContentBrowserClientExtensionsPart::GetEffectiveURL(profile,
                                                                    url);
 #else
-  return url;
+  return std::nullopt;
 #endif
 }
 
@@ -1543,7 +1776,11 @@ void BraveContentBrowserClient::CreateThrottlesForNavigation(
 #if BUILDFLAG(ENABLE_BRAVE_REWARDS)
   // inserting the navigation throttle at the fist position before any java
   // navigation happens
-  brave_rewards::RewardsProtocolNavigationThrottle::MaybeCreateAndAdd(registry);
+  brave_rewards::RewardsProtocolNavigationThrottle::MaybeCreateAndAdd(
+      registry, brave_rewards::RewardsServiceFactory::GetForProfile(
+                    Profile::FromBrowserContext(registry.GetNavigationHandle()
+                                                    .GetWebContents()
+                                                    ->GetBrowserContext())));
 #endif
 
   ChromeContentBrowserClient::CreateThrottlesForNavigation(registry);
@@ -1563,9 +1800,7 @@ void BraveContentBrowserClient::CreateThrottlesForNavigation(
   tor::TorNavigationThrottle::MaybeCreateAndAdd(registry, context->IsTor());
   tor::OnionLocationNavigationThrottle::MaybeCreateAndAdd(
       registry, TorProfileServiceFactory::IsTorDisabled(context),
-      context->IsTor(),
-      user_prefs::UserPrefs::Get(context)->GetBoolean(
-          tor::prefs::kOnionOnlyInTorWindows));
+      context->IsTor());
 #endif
 
 #if BUILDFLAG(ENABLE_BRAVE_WALLET)
@@ -1625,6 +1860,20 @@ void BraveContentBrowserClient::CreateThrottlesForNavigation(
 #endif
 
   brave_search::BackupResultsNavigationThrottle::MaybeCreateAndAdd(registry);
+
+#if BUILDFLAG(ENABLE_PEEK)
+  PeekNavigationThrottle::MaybeCreateAndAdd(registry);
+#endif
+}
+
+void BraveContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(
+    content::NavigationThrottleRegistry& registry) {
+  ChromeContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(
+      registry);
+
+#if BUILDFLAG(ENABLE_PEEK)
+  PeekNavigationThrottle::MaybeCreateAndAdd(registry);
+#endif
 }
 
 // Updates the global privacy control web preference and returns true if it is
@@ -1645,6 +1894,33 @@ bool UpdateGlobalPrivacyControlWebPreference(WebContents* web_contents,
   prefs->global_privacy_control_enabled = global_privacy_control_enabled;
   return true;
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+// Night Mode only darkens web pages while they're rendered with a dark color
+// scheme, i.e. the browser theme is dark or follows a dark OS theme. WebUI is
+// excluded since it already has its own dark theme. Returns true if
+// `force_dark_mode_enabled` changed.
+bool UpdateForceDarkModeWebPreference(
+    WebContents* web_contents,
+    const content::SiteInstance& main_frame_site,
+    WebPreferences* web_prefs) {
+  // Like upstream, read the pref from the user profile: Top Chrome WebUIs may
+  // live in a shared profile that doesn't register it.
+  Profile* profile = webui::GetUserProfile(web_contents);
+
+  const bool force_dark_mode_enabled =
+      profile && !main_frame_site.GetSecurityPrincipal().IsWebUI() &&
+      profile->GetPrefs()->GetBoolean(prefs::kWebKitForceDarkModeEnabled) &&
+      web_prefs->preferred_color_scheme ==
+          blink::mojom::PreferredColorScheme::kDark;
+  if (web_prefs->force_dark_mode_enabled == force_dark_mode_enabled) {
+    return false;
+  }
+
+  web_prefs->force_dark_mode_enabled = force_dark_mode_enabled;
+  return true;
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 std::vector<url::Origin>
 BraveContentBrowserClient::GetOriginsRequiringDedicatedProcess() {
@@ -1676,6 +1952,13 @@ bool BraveContentBrowserClient::OverrideWebPreferencesAfterNavigation(
   bool changed =
       ChromeContentBrowserClient::OverrideWebPreferencesAfterNavigation(
           web_contents, main_frame_site, prefs);
+#if !BUILDFLAG(IS_ANDROID)
+  changed |=
+      UpdateForceDarkModeWebPreference(web_contents, main_frame_site, prefs);
+#endif
+#if BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  changed |= extensions::UpdateViewportMetaForWebStore(web_contents, prefs);
+#endif
 
   return UpdateGlobalPrivacyControlWebPreference(web_contents, prefs) ||
          changed;
@@ -1688,6 +1971,12 @@ void BraveContentBrowserClient::OverrideWebPreferences(
   ChromeContentBrowserClient::OverrideWebPreferences(
       web_contents, main_frame_site, web_prefs);
   UpdateGlobalPrivacyControlWebPreference(web_contents, web_prefs);
+#if !BUILDFLAG(IS_ANDROID)
+  UpdateForceDarkModeWebPreference(web_contents, main_frame_site, web_prefs);
+#endif
+#if BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  extensions::UpdateViewportMetaForWebStore(web_contents, web_prefs);
+#endif
 
   // WebPreferences are rebuilt from defaults on every recompute (theme, font
   // and other pref changes), so derive `is_tor_window` here. Otherwise the
@@ -1729,25 +2018,7 @@ blink::UserAgentMetadata BraveContentBrowserClient::GetUserAgentMetadata() {
 std::optional<GURL> BraveContentBrowserClient::SanitizeURL(
     content::RenderFrameHost* render_frame_host,
     const GURL& url) {
-  if (!base::FeatureList::IsEnabled(features::kBraveCopyCleanLinkFromJs)) {
-    return std::nullopt;
-  }
-  CHECK(render_frame_host);
-  CHECK(render_frame_host->GetBrowserContext());
-  auto* url_sanitizer_service =
-      brave::URLSanitizerServiceFactory::GetForBrowserContext(
-          render_frame_host->GetBrowserContext());
-  CHECK(url_sanitizer_service);
-  if (!url_sanitizer_service->CheckJsPermission(
-          render_frame_host->GetLastCommittedURL())) {
-    return std::nullopt;
-  }
-  const GURL& sanitized_url = url_sanitizer_service->SanitizeURL(url);
-  if (sanitized_url == url) {
-    // No actual replacements were made.
-    return std::nullopt;
-  }
-  return sanitized_url;
+  return brave::SanitizeURLForJsApi(render_frame_host, url);
 }
 
 bool BraveContentBrowserClient::IsWindowsRecallDisabled() {
@@ -1837,5 +2108,19 @@ void BraveContentBrowserClient::GetAdditionalMappedFilesForChildProcess(
   if (fd != -1) {
     mappings->ShareWithRegion(kBraveResourcesPakDescriptor, fd, region);
   }
+}
+
+bool BraveContentBrowserClient::IsFileAccessAllowed(
+    const base::FilePath& path,
+    const base::FilePath& absolute_path,
+    const base::FilePath& profile_path) {
+#if BUILDFLAG(ENABLE_AI_CHAT)
+  // AI Chat loads uploaded files from here to extract their text.
+  if (ai_chat::FileTextExtractorBase::IsInTempFileDir(path)) {
+    return true;
+  }
+#endif  // BUILDFLAG(ENABLE_AI_CHAT)
+  return ChromeContentBrowserClient::IsFileAccessAllowed(path, absolute_path,
+                                                         profile_path);
 }
 #endif  // BUILDFLAG(IS_ANDROID)

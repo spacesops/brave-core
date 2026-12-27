@@ -1,5 +1,5 @@
 diff --git a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGridContextMenuCoordinator.java b/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGridContextMenuCoordinator.java
-index 9797127704f4bd9f2369c72d128a1eed644b3587..d56dad5c69e3397be88c1b59259bc5e5b95047d1 100644
+index c7e21527cc5572612714bd23e637cae1c0646c8b..dffcf3ee5fcfceba7a5b18abf33e053cd3ff1cf2 100644
 --- a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGridContextMenuCoordinator.java
 +++ b/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGridContextMenuCoordinator.java
 @@ -124,7 +124,7 @@ public class TabGridContextMenuCoordinator extends TabOverflowMenuCoordinator<@T

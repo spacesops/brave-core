@@ -6,6 +6,7 @@
 package org.chromium.chrome.browser.ntp;
 
 import android.app.Activity;
+import android.graphics.drawable.Drawable;
 
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.Initializer;
@@ -173,6 +174,26 @@ public class BraveNewTabPageCoordinator extends NewTabPageCoordinator {
         }
 
         @Override
+        public @Nullable String getAiModeTileTitle() {
+            return mDelegate.getAiModeTileTitle();
+        }
+
+        @Override
+        public @Nullable GURL getAiModeTileUrl() {
+            return mDelegate.getAiModeTileUrl();
+        }
+
+        @Override
+        public @Nullable String getAiModeTileContentDescription() {
+            return mDelegate.getAiModeTileContentDescription();
+        }
+
+        @Override
+        public @Nullable Drawable getAiModeTileIconDrawable() {
+            return mDelegate.getAiModeTileIconDrawable();
+        }
+
+        @Override
         public CustomTileEditCoordinator createCustomTileEditCoordinator(
                 @Nullable Tile originalTile) {
             return mDelegate.createCustomTileEditCoordinator(originalTile);
@@ -181,6 +202,11 @@ public class BraveNewTabPageCoordinator extends NewTabPageCoordinator {
         @Override
         public void showTileUnpinSnackbar(Runnable undoHandler) {
             mDelegate.showTileUnpinSnackbar(undoHandler);
+        }
+
+        @Override
+        public void showTileRemovedSnackbar(Runnable undoHandler) {
+            mDelegate.showTileRemovedSnackbar(undoHandler);
         }
 
         @Override

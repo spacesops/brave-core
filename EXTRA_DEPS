@@ -24,31 +24,24 @@ extra_deps = {
         'condition': 'not rust_force_head_revision',
         'objects': [
             {
-                'object_name': 'linux-x64-rust-toolchain-1edd55dcfcd573872c727fa3e086369a71661ee0-2-llvmorg-24-init-7747-g62397f8b-1.tar.xz',
-                'sha256sum': '9c1f00fe2f465b916c5a759fb4d98c998ac4cbf1a8ce00d0f44411cea307215f',
-                'size_bytes': 44486460,
-                'overlayed_on': 'Linux_x64/rust-toolchain-1edd55dcfcd573872c727fa3e086369a71661ee0-2-llvmorg-24-init-7747-g62397f8b.tar.xz',
+                'object_name': 'linux-x64-rust-toolchain-b8794ab3b96cbe1cd0698ecec35b7ffcedc9e995-1-llvmorg-24-init-22876-g87a9299d-1.tar.xz',
+                'sha256sum': '3af2c1ee493d676bb651cb4423d96f98d67a107bb40742f410ba914b1336a012',
+                'size_bytes': 44793896,
+                'overlayed_on': 'Linux_x64/rust-toolchain-b8794ab3b96cbe1cd0698ecec35b7ffcedc9e995-1-llvmorg-24-init-22876-g87a9299d.tar.xz',
                 'condition': 'host_os == "linux"',
             },
             {
-                'object_name': 'mac-arm64-rust-toolchain-1edd55dcfcd573872c727fa3e086369a71661ee0-2-llvmorg-24-init-7747-g62397f8b-1.tar.xz',
-                'sha256sum': '0aaaa5400fa692d0be7d49efbdd8b7e725be963ed22fd84afcb2dd83580b1406',
-                'size_bytes': 41480668,
-                'overlayed_on': 'Mac_arm64/rust-toolchain-1edd55dcfcd573872c727fa3e086369a71661ee0-2-llvmorg-24-init-7747-g62397f8b.tar.xz',
+                'object_name': 'mac-arm64-rust-toolchain-b8794ab3b96cbe1cd0698ecec35b7ffcedc9e995-1-llvmorg-24-init-22876-g87a9299d-1.tar.xz',
+                'sha256sum': '3bc8d38eb9645affb4506e3069a486348bb6855e02d6d57d02f4fd53a43a7a85',
+                'size_bytes': 41025416,
+                'overlayed_on': 'Mac_arm64/rust-toolchain-b8794ab3b96cbe1cd0698ecec35b7ffcedc9e995-1-llvmorg-24-init-22876-g87a9299d.tar.xz',
                 'condition': 'host_os == "mac" and host_cpu == "arm64"',
             },
             {
-                'object_name': 'mac-rust-toolchain-1edd55dcfcd573872c727fa3e086369a71661ee0-2-llvmorg-24-init-7747-g62397f8b-1.tar.xz',
-                'sha256sum': '5f055df0b56a0c862b923216777114809fe4e49e7d3d4188fe3b9783c47a66f3',
-                'size_bytes': 44270916,
-                'overlayed_on': 'Mac/rust-toolchain-1edd55dcfcd573872c727fa3e086369a71661ee0-2-llvmorg-24-init-7747-g62397f8b.tar.xz',
-                'condition': 'host_os == "mac" and host_cpu == "x64"',
-            },
-            {
-                'object_name': 'win-rust-toolchain-1edd55dcfcd573872c727fa3e086369a71661ee0-2-llvmorg-24-init-7747-g62397f8b-1.tar.xz',
-                'sha256sum': 'ed0542b781a8625d68c17dbfc3f018fcbdb819954445d34624fa8d9f549907b3',
-                'size_bytes': 44981332,
-                'overlayed_on': 'Win/rust-toolchain-1edd55dcfcd573872c727fa3e086369a71661ee0-2-llvmorg-24-init-7747-g62397f8b.tar.xz',
+                'object_name': 'win-rust-toolchain-b8794ab3b96cbe1cd0698ecec35b7ffcedc9e995-1-llvmorg-24-init-22876-g87a9299d-1.tar.xz',
+                'sha256sum': '4c530080deee067b0ed0a4d54518d6523dd4f3550cbbaf922b891cb7be4a681b',
+                'size_bytes': 45194036,
+                'overlayed_on': 'Win/rust-toolchain-b8794ab3b96cbe1cd0698ecec35b7ffcedc9e995-1-llvmorg-24-init-22876-g87a9299d.tar.xz',
                 'condition': 'host_os == "win"',
             },
         ],
@@ -58,9 +51,9 @@ extra_deps = {
         'condition': 'host_os == "linux"',
         'objects': [
             {
-                'object_name': 'node-v24.20.0-linux-x64.tar.gz',
-                'sha256sum': 'cd35e7faca55bf403f29e1b7fa96e634ba1b908e828ed21154132c6cd3b8d0ec',
-                'size_bytes': 58135797,
+                'object_name': 'node-v26.15.1-linux-x64.tar.gz',
+                'sha256sum': '22233da3ee5c89c02de212db2fede8ae22848404eeca93d5a36aafab9174f62e',
+                'size_bytes': 64297708,
             },
         ],
     },
@@ -69,9 +62,9 @@ extra_deps = {
         'condition': 'host_os == "mac" and host_cpu == "x64"',
         'objects': [
             {
-                'object_name': 'node-v24.20.0-mac-x64.tar.gz',
-                'sha256sum': '2b4ec53f641374e90deb699ac400e063cf8f7319d2e0294df1cdb3c8cfef632c',
-                'size_bytes': 54171472,
+                'object_name': 'node-v26.15.1-mac-x64.tar.gz',
+                'sha256sum': '337125d9c79a8a5f4846d1720c436f621238e17079ed075abea2e4af15e4f42f',
+                'size_bytes': 60158997,
             },
         ],
     },
@@ -80,9 +73,9 @@ extra_deps = {
         'condition': 'host_os == "mac" and host_cpu == "arm64"',
         'objects': [
             {
-                'object_name': 'node-v24.20.0-mac-arm64.tar.gz',
-                'sha256sum': '5b859181ef071cda2140ae91a56909d0a3358813e07048231f5baf8dd946f25b',
-                'size_bytes': 52970441,
+                'object_name': 'node-v26.15.1-mac-arm64.tar.gz',
+                'sha256sum': '540415e3bdfed5683fa042ebd46e7b5bf1e5459932dfa83b08f0eb86d9272ddd',
+                'size_bytes': 58641361,
             },
         ],
     },
@@ -91,9 +84,9 @@ extra_deps = {
         'condition': 'host_os == "win"',
         'objects': [
             {
-                'object_name': 'node-v24.20.0-win-x64.tar.gz',
-                'sha256sum': 'f37203567e92d0d7ba6da5c060ec22802a8d7eaa84b96e312af23ad48c5268e2',
-                'size_bytes': 38037729,
+                'object_name': 'node-v26.15.1-win-x64.tar.gz',
+                'sha256sum': 'de48690a4a76b138fda8d4174fef9943abfa9af3f444c7f11dedc424bd431140',
+                'size_bytes': 42002358,
             },
         ],
     },
@@ -101,9 +94,9 @@ extra_deps = {
         'bucket': 'https://brave-build-deps-public.s3.brave.com/nodejs/',
         'objects': [
             {
-                'object_name': 'node_modules-42138ce.tar.gz',
-                'sha256sum': 'dbd8fd89b95bcf7d63418e575112a9a42c853a4fa0f1a2085c08d29269849169',
-                'size_bytes': 5041166,
+                'object_name': 'node_modules-3118333.tar.gz',
+                'sha256sum': '967a72e63945e75f0249dff1a9836da213020a43305b0030f87946fadcbe292e',
+                'size_bytes': 5565339,
             },
         ],
     },
@@ -165,9 +158,9 @@ extra_deps = {
         'bucket': 'https://brave-build-deps-public.s3.brave.com/omaha4/',
         'objects': [
             {
-                'object_name': 'BraveUpdater-143.1.87.74.zip',
-                'sha256sum': 'ca3255dca4dd0e197a6f1a2d57456d0ce33ac4f62c95664a7c32671397fe00a6',
-                'size_bytes': 10989909,
+                'object_name': 'BraveUpdater-v1.101.63-mac-universal.zip',
+                'sha256sum': 'befdf00c00d1a779c13727a46dd9366af3fb95b2c0aee601652ea7a33ddbea11',
+                'size_bytes': 12239464,
             },
         ],
     },
@@ -177,9 +170,9 @@ extra_deps = {
         'bucket': 'https://brave-build-deps-public.s3.brave.com/omaha4/',
         'objects': [
             {
-                'object_name': 'BraveUpdater_test-143.1.87.74-mac-x64-7740576af934.zip',
-                'sha256sum': '7740576af9342e4dcc603d235473aeacaa12e0286bbe8c34b3828c970ba6379f',
-                'size_bytes': 6015107,
+                'object_name': 'BraveUpdater_test-159.1.101.63-mac-x64-e58d1fbff174.zip',
+                'sha256sum': 'e58d1fbff174a1cef5afa8f5c346fdefb23f0940897a00c2674f5e1d6426ec9a',
+                'size_bytes': 6721380,
             },
         ],
     },
@@ -187,9 +180,19 @@ extra_deps = {
         'bucket': 'https://brave-build-deps-public.s3.brave.com/omaha4/',
         'objects': [
             {
-                'object_name': 'BraveUpdater_test-143.1.87.74-mac-arm64-a348ed2e5f8d.zip',
-                'sha256sum': 'a348ed2e5f8d836c77897af019706f39f1eea2366cb81b2890cad9072c5363aa',
-                'size_bytes': 5304118,
+                'object_name': 'BraveUpdater_test-159.1.101.63-mac-arm64-74611c9609bf.zip',
+                'sha256sum': '74611c9609bfd14d3be1407060de0f980ed30cdb80706567dbd49e7b96c6a1ce',
+                'size_bytes': 5881925,
+            },
+        ],
+    },
+    'src/brave/third_party/updater/omaha3': {
+        'bucket': 'https://brave-build-deps-public.s3.brave.com/omaha3/',
+        'objects': [
+            {
+                'object_name': 'BraveUpdate-1.3.361.151.zip',
+                'sha256sum': 'e06d761f7b254667f65336174180457095e74441b4b3198b96fe976cbc035175',
+                'size_bytes': 6501863,
             },
         ],
     },

@@ -1,10 +1,10 @@
 diff --git a/extensions/browser/extensions_browser_client.h b/extensions/browser/extensions_browser_client.h
-index 104ed9480c0f399053b4d492291174d7e0187f57..e289efbda849a6c0b5127781cfbe9df650811edd 100644
+index acab3151895f140477b9f78ca04b7fc21a79d781..fd4d3a667752f0208334a87a6a26d4b11bf5b654 100644
 --- a/extensions/browser/extensions_browser_client.h
 +++ b/extensions/browser/extensions_browser_client.h
-@@ -728,6 +728,10 @@ class ExtensionsBrowserClient {
-   // services.
-   virtual bool IsLazyKeyedServiceInstantiationEnabled() const;
+@@ -745,6 +745,10 @@ class ExtensionsBrowserClient {
+   // extension API resource manager and dispatcher services.
+   virtual bool IsLazyChromeOSResourceKeyedServiceInstantiationEnabled() const;
  
 +  // Returns true if the embedder's own blocklist considers
 +  // `extension_id` to be malware. Consulted alongside Safe Browsing.

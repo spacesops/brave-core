@@ -31,6 +31,7 @@ import androidx.annotation.DimenRes;
 import androidx.annotation.LayoutRes;
 
 import org.chromium.base.Log;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 
 // This class has many fields reported as unused:
@@ -71,11 +72,13 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
     private final float mPadding;
     private final float mArrowWidth;
     private final float mArrowHeight;
+    private final float mArrowBorderWidth;
     private final int mParentPaddingHorizontal;
     private final int mParentPaddingVertical;
     private boolean mDismissed;
     private final int mWidth;
     private final int mHeight;
+    private @Nullable Long mFadeInDurationMs;
 
     private PopupWindowTooltip(Builder builder) {
         mContext = builder.mContext;
@@ -89,6 +92,7 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
         mMaxWidth = builder.mMaxWidth;
         mArrowWidth = builder.mArrowWidth;
         mArrowHeight = builder.mArrowHeight;
+        mArrowBorderWidth = builder.mArrowBorderWidth;
         mArrowColorDrawable = builder.mArrowColorDrawable;
         mMargin = builder.mMargin;
         mPadding = builder.mPadding;
@@ -116,30 +120,37 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
         mPopupWindow.setWidth(mWidth);
         mPopupWindow.setHeight(mHeight);
         mPopupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        mPopupWindow.setOutsideTouchable(true);
+        // Outside touches are delivered to the popup only when it should react to them (either
+        // by dismissing or by swallowing them below); otherwise they pass straight through to
+        // whatever is underneath, so the underlying content stays interactive.
+        mPopupWindow.setOutsideTouchable(mDismissOnOutsideTouch);
         mPopupWindow.setTouchable(true);
-        mPopupWindow.setTouchInterceptor(new View.OnTouchListener() {
-            @SuppressLint("ClickableViewAccessibility")
-            @Override
-            public boolean onTouch(View v, MotionEvent event) {
-                final int x = (int) event.getX();
-                final int y = (int) event.getY();
+        mPopupWindow.setTouchInterceptor(
+                new View.OnTouchListener() {
+                    @SuppressLint("ClickableViewAccessibility")
+                    @Override
+                    public boolean onTouch(View v, MotionEvent event) {
+                        final int x = (int) event.getX();
+                        final int y = (int) event.getY();
 
-                if (!mDismissOnOutsideTouch && (event.getAction() == MotionEvent.ACTION_DOWN)
-                        && ((x < 0) || (x >= mContentLayout.getMeasuredWidth()) || (y < 0)
-                                || (y >= mContentLayout.getMeasuredHeight()))) {
-                    return true;
-                } else if (!mDismissOnOutsideTouch
-                        && event.getAction() == MotionEvent.ACTION_OUTSIDE) {
-                    return true;
-                } else if ((event.getAction() == MotionEvent.ACTION_DOWN)
-                        && mDismissOnInsideTouch) {
-                    dismiss();
-                    return true;
-                }
-                return false;
-            }
-        });
+                        if (!mDismissOnOutsideTouch
+                                && (event.getAction() == MotionEvent.ACTION_DOWN)
+                                && ((x < 0)
+                                        || (x >= mContentLayout.getMeasuredWidth())
+                                        || (y < 0)
+                                        || (y >= mContentLayout.getMeasuredHeight()))) {
+                            return true;
+                        } else if (!mDismissOnOutsideTouch
+                                && event.getAction() == MotionEvent.ACTION_OUTSIDE) {
+                            return true;
+                        } else if ((event.getAction() == MotionEvent.ACTION_DOWN)
+                                && mDismissOnInsideTouch) {
+                            dismiss();
+                            return true;
+                        }
+                        return false;
+                    }
+                });
         mPopupWindow.setClippingEnabled(false);
     }
 
@@ -153,6 +164,9 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
                 new Runnable() {
                     @Override
                     public void run() {
+                        if (mDismissed) {
+                            return;
+                        }
                         if (mRootView.isShown()) {
                             mPopupWindow.showAtLocation(
                                     mRootView,
@@ -170,6 +184,11 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
                         }
                     }
                 });
+    }
+
+    public void showWithFadeIn(long durationMs) {
+        mFadeInDurationMs = durationMs;
+        show();
     }
 
     private void dimBackgroundPopupWindow() {
@@ -240,6 +259,11 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
 
         mArrowView = new ImageView(mContext);
         mArrowView.setImageDrawable(mArrowColorDrawable);
+        mArrowView.setElevation(mContentView.getElevation());
+        if (mArrowBorderWidth > 0) {
+            // Keeps the arrow above the content view so its fill covers the border.
+            mArrowView.setTranslationZ(1f);
+        }
         LinearLayout.LayoutParams arrowLayoutParams;
 
         if (mArrowDirection == ArrowColorDrawable.TOP
@@ -277,12 +301,40 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
         if (mDismissed) return;
 
         mDismissed = true;
+        mContentLayout.animate().cancel();
         if (mPopupWindow != null) {
             mPopupWindow.dismiss();
         }
     }
+
+    /** Fades out the whole tooltip (content and arrow together) before dismissing it. */
+    public void fadeOutAndDismiss(long durationMs) {
+        if (mDismissed) {
+            return;
+        }
+        mContentLayout
+                .animate()
+                .alpha(0f)
+                .setDuration(durationMs)
+                .withEndAction(this::dismiss)
+                .start();
+    }
+
+    public boolean isDismissed() {
+        return mDismissed;
+    }
+
     public boolean isShowing() {
         return mPopupWindow != null && mPopupWindow.isShowing();
+    }
+
+    public void updateLocation() {
+        PopupWindow popup = mPopupWindow;
+        if (popup == null || mDismissed || !popup.isShowing()) {
+            return;
+        }
+        PointF location = calculePopupLocation();
+        popup.update((int) location.x, (int) location.y, popup.getWidth(), popup.getHeight());
     }
 
     @SuppressWarnings("unchecked")
@@ -349,6 +401,7 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
                             PopupWindowTooltipUtils.calculeRectOnScreen(mContentLayout);
                     float x;
                     float y;
+                    float overlap = Math.max(1, (float) Math.ceil(mArrowBorderWidth));
                     if (mArrowDirection == ArrowColorDrawable.TOP
                             || mArrowDirection == ArrowColorDrawable.BOTTOM) {
                         x = mContentLayout.getPaddingLeft() + dpToPx(mContext, 2);
@@ -368,7 +421,7 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
                             }
                         }
                         y = mArrowView.getTop();
-                        y = y + (mArrowDirection == ArrowColorDrawable.BOTTOM ? -1 : +1);
+                        y = y + (mArrowDirection == ArrowColorDrawable.BOTTOM ? -overlap : overlap);
                     } else {
                         y = mContentLayout.getPaddingTop() + dpToPx(mContext, 2);
                         float centerY =
@@ -382,7 +435,7 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
                             }
                         }
                         x = mArrowView.getLeft();
-                        x = x + (mArrowDirection == ArrowColorDrawable.RIGHT ? -1 : +1);
+                        x = x + (mArrowDirection == ArrowColorDrawable.RIGHT ? -overlap : overlap);
                     }
                     mArrowView.setX((int) x);
                     mArrowView.setY((int) y);
@@ -399,6 +452,11 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
                     if (mOnShowListener != null) mOnShowListener.onShow(PopupWindowTooltip.this);
                     mOnShowListener = null;
                     mContentLayout.setVisibility(View.VISIBLE);
+                    Long fadeInDurationMs = mFadeInDurationMs;
+                    if (fadeInDurationMs != null) {
+                        mContentLayout.setAlpha(0f);
+                        mContentLayout.animate().alpha(1f).setDuration(fadeInDurationMs).start();
+                    }
                 }
             };
     private final ViewTreeObserver.OnGlobalLayoutListener mAutoDismissLayoutListener =
@@ -439,6 +497,8 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
         private int mArrowColor;
         private float mArrowHeight;
         private float mArrowWidth;
+        private int mArrowBorderColor;
+        private float mArrowBorderWidth;
         private int mParentPaddingHorizontal;
         private int mParentPaddingVertical;
         private int mWidth = ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -463,7 +523,9 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
                 mArrowDirection = PopupWindowTooltipUtils.tooltipGravityToArrowDirection(mGravity);
             }
             if (mArrowColorDrawable == null) {
-                mArrowColorDrawable = new ArrowColorDrawable(mArrowColor, mArrowDirection);
+                mArrowColorDrawable =
+                        new ArrowColorDrawable(
+                                mArrowColor, mArrowDirection, mArrowBorderColor, mArrowBorderWidth);
             }
             if (mArrowWidth == 0) {
                 mArrowWidth = mContext.getResources().getDimension(DEFAULT_ARROW_WIDTH_RES);
@@ -497,6 +559,11 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
             LayoutInflater inflater =
                     (LayoutInflater) mContext.getSystemService(Context.LAYOUT_INFLATER_SERVICE);
             mContentView = inflater.inflate(contentViewId, null, false);
+            return this;
+        }
+
+        public Builder contentView(View contentView) {
+            mContentView = contentView;
             return this;
         }
 
@@ -597,6 +664,12 @@ public class PopupWindowTooltip implements PopupWindow.OnDismissListener {
 
         public Builder arrowWidth(float arrowWidth) {
             mArrowWidth = arrowWidth;
+            return this;
+        }
+
+        public Builder arrowBorder(@ColorInt int arrowBorderColor, float arrowBorderWidth) {
+            mArrowBorderColor = arrowBorderColor;
+            mArrowBorderWidth = arrowBorderWidth;
             return this;
         }
 

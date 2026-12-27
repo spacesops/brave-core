@@ -86,6 +86,9 @@
       <message name="IDS_AUTOFILL_SAVE_CARD_BUBBLE_UPLOAD_SAVE_ACCEPT" desc="Text to show for the Autofill save credit card upload save bubble accept button.">
         Save
       </message>
+      <message name="IDS_AUTOFILL_SAVE_CARDHOLDER_NAME_BUBBLE_UPLOAD_SAVE_ACCEPT" desc="Text to show for the Autofill save cardholder name upload save bubble accept button.">
+        Confirm
+      </message>
     </else>
   </if>
   <if expr="is_android">
@@ -163,6 +166,11 @@
   <message name="IDS_AUTOFILL_SAVE_CVC_PROMPT_TITLE_TO_CLOUD" desc="Title text for the Autofill CVC upload prompt that offers to upload CVC to the Sync server for existing server cards. This prompt is shown if a CVC is detected for an existing server card on form submission.">
     Save security code?
   </message>
+  <if expr="not is_android and not is_ios">
+    <message name="IDS_AUTOFILL_SAVE_CARDHOLDER_NAME_PROMPT_UPLOAD_SAVE_TITLE" desc="Title text for the Autofill save cardholder name upload save prompt that offers to save the cardholder name to Google Wallet for an existing nameless server card.">
+      Save cardholder name?
+    </message>
+  </if>
   <message name="IDS_AUTOFILL_SAVE_CARD_PROMPT_CARD_DESCRIPTION" desc="Accessibility description for the credit card chip containing the network icon and card labels on the Autofill save card prompt when the card is to be saved (either locally or by uploading it to Google Payments).">
     <ph name="CARD_NETWORK_NAME">$1<ex>Visa</ex></ph>, <ph name="CARD_LAST_FOUR_DIGITS">$2<ex>4444</ex></ph>, expires <ph name="CARD_EXPIRATION">$3<ex>01/2025</ex></ph>
   </message>
@@ -200,6 +208,11 @@
   <message name="IDS_AUTOFILL_SAVE_CVC_TO_WALLET_PROMPT_EXPLANATION_UPLOAD" desc="Explanation text for the Autofill save CVC to Google Wallet prompt that offers to upload CVC to the Sync server for existing server cards. This prompt is shown if a CVC is detected for an existing server card on form submission.">
     This card's CVC will be encrypted and saved in Google Wallet for faster checkout
   </message>
+  <if expr="not is_android and not is_ios">
+    <message name="IDS_AUTOFILL_SAVE_CARDHOLDER_NAME_PROMPT_UPLOAD_SAVE_EXPLANATION" desc="Explanation text for the Autofill save cardholder name upload save prompt that offers to save the cardholder name to Google Wallet for an existing nameless server card.">
+      To have it filled automatically at checkout, save the cardholder name for this card in Google Wallet
+    </message>
+  </if>
   <message name="IDS_AUTOFILL_SAVE_CARD_PROMPT_UPLOAD_EXPLANATION_SECURITY" desc="Explanation of the benefit of credit card upload save on Desktop, using security-focused messaging. Became the new default for Desktop in Dec. 2024 and new default for Android and IOS (bottomsheet only) in H1 2025.">
     Pay faster when your card is saved. Card details are encrypted in your Brave sync chain.
   </message>
@@ -1341,19 +1354,13 @@
   </if>
 
   <!-- Credit card and promo code offers and rewards-related strings -->
-  <message name="IDS_AUTOFILL_CARD_LINKED_OFFER_REMINDER_TITLE" desc="Title of the bubble/infobar shown on the merchant website when a GPay-activated card linked offer is available to use.">
-    Reminder: saved offer available
-  </message>
-  <message name="IDS_AUTOFILL_OFFERS_REMINDER_POSITIVE_BUTTON_LABEL" desc="Label for the positive button for the bubble/infobar shown on the merchant website when an offer is available to use.">
-    Got it
-  </message>
-  <message name="IDS_AUTOFILL_PROMO_CODE_SUGGESTION_CODE_LABEL" desc="Label for the promo code in the autofill suggestions popup.">
+  <message name="IDS_AUTOFILL_PROMO_CODE_SUGGESTION_CODE_LABEL" desc="Label for the promo code in the autofill suggestions popup. Also shown for each offer in the list of the user's Google Wallet offers on the 'Offers and loyalty cards' settings page.">
     Code: <ph name="PROMO_CODE">$1<ex>WELCOME15</ex></ph>
   </message>
   <message name="IDS_AUTOFILL_MANAGE_OFFERS_FOOTER_TEXT" desc="Label for the footer text of the autofill suggestions popup when a user clicks on a promo code field and Wallet Direct Offers are available. It redirects the user to the Brave settings page to manage their offers.">
     Manage offers
   </message>
-  <message name="IDS_AUTOFILL_OFFERS_EXPIRES_ON" desc="Text shown on the third line of the suggestion dropdown for Wallet Direct Offers indicating when the offer expires.">
+  <message name="IDS_AUTOFILL_OFFERS_EXPIRES_ON" desc="Text shown on the third line of the suggestion dropdown for Wallet Direct Offers indicating when the offer expires. Also shown for each offer in the list of the user's Google Wallet offers on the 'Offers and loyalty cards' settings page.">
     Expires: <ph name="EXPIRATION_DATE">$1<ex>Sept 20, 2026</ex></ph>
   </message>
   <message name="IDS_AUTOFILL_WALLET_DIRECT_OFFERS_IPH_BUBBLE_LABEL" desc="Text shown in the IPH bubble for merchant promo code fields when direct offers from Google Wallet are available.">
@@ -1367,8 +1374,8 @@
       Offer available
     </message>
   </if>
-  <if expr="not is_ios">
-    <message name="IDS_AUTOFILL_OFFERS_REMINDER_DESCRIPTION_TEXT" desc="Secondary explanatory text for the Desktop bubble and Android message shown on the merchant website when an offer is available to use.">
+  <if expr="is_android">
+    <message name="IDS_AUTOFILL_OFFERS_REMINDER_DESCRIPTION_TEXT" desc="Secondary explanatory text for the Android message shown on the merchant website when an offer is available to use.">
       Pay with <ph name="CARD_DETAIL">$1<ex>Visa - 1234</ex></ph> at checkout
     </message>
   </if>
@@ -1381,20 +1388,11 @@
     </message>
   </if>
   <if expr="toolkit_views">
-    <message name="IDS_AUTOFILL_GPAY_PROMO_CODE_OFFERS_REMINDER_TITLE" desc="Title of the bubble shown on the merchant website when a GPay merchant promo code offer is available to use, and the user can click on the promo code field to autofill it.">
-      Reminder: Saved promo code available
-    </message>
-    <message name="IDS_AUTOFILL_PROMO_CODE_OFFER_BUTTON_TOOLTIP_NORMAL" desc="The tooltip message for a button containing a copyable promo code in the merchant promo code offer notification bubble on Desktop. This message is shown when the button is hovered over and if the button has not been clicked.">
-      Click to copy
-    </message>
-    <message name="IDS_AUTOFILL_PROMO_CODE_OFFER_BUTTON_TOOLTIP_CLICKED" desc="The tooltip message for a button containing a copyable promo code in the merchant promo code offer notification bubble on Desktop. This message is shown when the button is hovered over and if the button has been clicked.">
-      Copied to clipboard
-    </message>
-    <message name="IDS_AUTOFILL_GPAY_PROMO_CODE_OFFERS_REMINDER_VALUE_PROP_TEXT" desc="The first line of the GPay promo code notification bubble, consisting of the value prop text and a see details link">
-      <ph name="VALUE_PROP">$1<ex>5% off on shoes. Up to $50.</ex></ph> <ph name="DETAILS">$2<ex>See Details</ex></ph>
-    </message>
     <message name="IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT" desc="The body text of the bubble shown on the merchant website when an offer saved in the user's Google Wallet is available to use. It explains that the offer can be filled into the promo code field at checkout. The text between BEGIN_LINK and END_LINK is a link which opens a page describing the terms and conditions of the offer.">
       Your saved offer will be available at checkout using autofill. <ph name="BEGIN_LINK">$1</ph>View terms and conditions<ph name="END_LINK">$2</ph>
+    </message>
+    <message name="IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT_WITH_MANAGE_OFFERS_LINK" desc="The body text of the bubble shown on the merchant website when an offer saved in the user's Google Wallet is available to use. It explains that the offer can be filled into the promo code field at checkout. The text between BEGIN_LINK and END_LINK is a link which opens the Brave settings page where the user can manage their offers and loyalty cards.">
+      Your saved offer will be available at checkout using autofill. <ph name="BEGIN_LINK">$1</ph>Manage offers<ph name="END_LINK">$2</ph>
     </message>
   </if>
 
@@ -1453,10 +1451,10 @@
   </if>
 
   <!-- Payments churned users strings -->
-  <message name="IDS_AUTOFILL_CHURNED_USERS_BUBBLE_ACCEPT_BUTTON_LABEL" desc="Accept button label for the payments churned users bubble. On acceptance, payments autofill is turned on for a user and a confirmation bubble is shown.">
+  <message name="IDS_AUTOFILL_CHURNED_USERS_BUBBLE_ACCEPT_BUTTON_LABEL" desc="Accept button label for the payments churned users bubble. On acceptance, payments autofill is turned on for a user and a confirmation bubble is shown." formatter_data="android_java">
     Turn on
   </message>
-  <message name="IDS_AUTOFILL_CHURNED_USERS_BUBBLE_CANCEL_BUTTON_LABEL" desc="Cancel button label for the payments churned users bubble. On cancellation, the bubble is closed.">
+  <message name="IDS_AUTOFILL_CHURNED_USERS_BUBBLE_CANCEL_BUTTON_LABEL" desc="Cancel button label for the payments churned users bubble. On cancellation, the bubble is closed." formatter_data="android_java">
     No thanks
   </message>
   <message name="IDS_AUTOFILL_CHURNED_USERS_BUBBLE_SECURITY_TITLE" desc="Security title for the payments churned users bubble. On acceptance, payments autofill is turned on for a user and a confirmation bubble is shown." formatter_data="android_java">
@@ -1465,10 +1463,10 @@
   <message name="IDS_AUTOFILL_CHURNED_USERS_BUBBLE_CONVENIENCE_TITLE" desc="Convenience title for the payments churned users bubble. On acceptance, payments autofill is turned on for a user and a confirmation bubble is shown." formatter_data="android_java">
     Check out faster with autofill
   </message>
-  <message name="IDS_AUTOFILL_CHURNED_USERS_BUBBLE_SECURITY_DESCRIPTION" desc="Security description for the payments churned users bubble. On acceptance, payments autofill is turned on for a user and a confirmation bubble is shown.">
+  <message name="IDS_AUTOFILL_CHURNED_USERS_BUBBLE_SECURITY_DESCRIPTION" desc="Security description for the payments churned users bubble. On acceptance, payments autofill is turned on for a user and a confirmation bubble is shown." formatter_data="android_java">
     Turn on autofill to safely check out online. Your card details are encrypted in Google Wallet.
   </message>
-  <message name="IDS_AUTOFILL_CHURNED_USERS_BUBBLE_CONVENIENCE_DESCRIPTION" desc="Convenience description for the payments churned users bubble. On acceptance, payments autofill is turned on for a user and a confirmation bubble is shown.">
+  <message name="IDS_AUTOFILL_CHURNED_USERS_BUBBLE_CONVENIENCE_DESCRIPTION" desc="Convenience description for the payments churned users bubble. On acceptance, payments autofill is turned on for a user and a confirmation bubble is shown." formatter_data="android_java">
     Fill card details automatically when you check out online. Cards are saved in Google Wallet securely.
   </message>
   <message name="IDS_AUTOFILL_CHURNED_USERS_MESSAGE_TITLE" desc="Title for the payments churned users Android message banner. Prompts the user to turn on payment autofill.">
@@ -1476,6 +1474,9 @@
   </message>
   <message name="IDS_AUTOFILL_CHURNED_USERS_MESSAGE_DESCRIPTION" desc="Description for the payments churned users Android message banner. Prompts the user to turn on payment autofill.">
     Turn on autofill to make shopping easier
+  </message>
+  <message name="IDS_AUTOFILL_CHURNED_USERS_SNACKBAR_ACTION_TEXT" desc="Action button text in the confirmation snackbar shown after a churned user accepts the prompt to re-enable payment autofill. Clicking opens the payment methods settings page.">
+    View settings
   </message>
   <message name="IDS_AUTOFILL_CHURNED_USERS_CONFIRMATION_BUBBLE_TITLE" desc="Title for the churned users confirmation bubble, which comes after the user has accepted the churned users bubble, letting the user know that autofill is turned on.">
     Autofill turned on
@@ -1486,9 +1487,15 @@
   <message name="IDS_AUTOFILL_CHURNED_USERS_CONFIRMATION_BUBBLE_DESCRIPTION" desc="Description for the churned users confirmation bubble, which comes after the user has accepted the churned users bubble, letting the user know that autofill is turned on.">
     Now you can save payment methods to autofill at checkout in Brave. <ph name="LINK_TEXT">$1<ex>View autofill settings</ex></ph>
   </message>
-  <if expr="not is_android">
-    <message name="IDS_AUTOFILL_CHURNED_USERS_CONFIRMATION_BUBBLE_LOADING_THROBBER_ACCESSIBLE_NAME" desc="Accessible name announced by the screenreader for virtual card prompt in loading state showing a throbber." is_accessibility_with_no_ui="true" formatter_data="android_java">
-      Turning on autofill
+  <message name="IDS_AUTOFILL_CHURNED_USERS_CONFIRMATION_BUBBLE_LOADING_THROBBER_ACCESSIBLE_NAME" desc="Accessible name announced by the screenreader for virtual card prompt in loading state showing a throbber." is_accessibility_with_no_ui="true" formatter_data="android_java">
+    Turning on autofill
+  </message>
+  <if expr="is_android">
+    <message name="IDS_AUTOFILL_CHURNED_USERS_BOTTOM_SHEET_FULL_HEIGHT" desc="The accessibility announcement when the Autofill payments churned users bottom sheet is opened at full height." formatter_data="android_java">
+      Enable Payments Autofill opened at full height.
+    </message>
+    <message name="IDS_AUTOFILL_CHURNED_USERS_BOTTOM_SHEET_CLOSED" desc="The accessibility announcement when the Autofill payments churned users bottom sheet is closed." formatter_data="android_java">
+      Enable Payments Autofill closed.
     </message>
   </if>
 
@@ -1776,6 +1783,20 @@ To hide pay later options, go to <ph name="BEGIN_LINK">&lt;link&gt;</ph>payment 
   <if expr="is_ios">
     <message name="IDS_AUTOFILL_SAVE_CARD_CONFIRMATION_SUCCESS_ACCESSIBLE_NAME" desc="Accessible name announced by the screenreader for a checkmark shown on save card infobar modal for card upload success ">
       Card info saved
+    </message>
+  </if>
+  <if expr="not is_android and not is_ios">
+    <message name="IDS_AUTOFILL_SAVE_CARDHOLDER_NAME_CONFIRMATION_SUCCESS_TITLE_TEXT" desc="Title text for confirmation shown after cardholder name is successfully uploaded and saved to Google Wallet.">
+      Cardholder name updated
+    </message>
+    <message name="IDS_AUTOFILL_SAVE_CARDHOLDER_NAME_CONFIRMATION_SUCCESS_DESCRIPTION_TEXT" desc="Description text for confirmation shown after cardholder name is successfully uploaded and saved to Google Wallet.">
+      It's saved with your card info so it will be automatically filled at checkout
+    </message>
+    <message name="IDS_AUTOFILL_SAVE_CARDHOLDER_NAME_CONFIRMATION_FAILURE_TITLE_TEXT" desc="Title text for confirmation shown after uploading and saving cardholder name to Google Wallet was unsuccessful.">
+      Something went wrong
+    </message>
+    <message name="IDS_AUTOFILL_SAVE_CARDHOLDER_NAME_CONFIRMATION_FAILURE_DESCRIPTION_TEXT" desc="Description text for confirmation shown after uploading and saving cardholder name to Google Wallet was unsuccessful.">
+      Can't save cardholder name right now
     </message>
   </if>
 

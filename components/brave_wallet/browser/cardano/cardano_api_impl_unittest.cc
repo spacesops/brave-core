@@ -10,14 +10,15 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/to_vector.h"
 #include "base/memory/raw_ptr.h"
-#include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/test/values_test_util.h"
 #include "brave/components/brave_wallet/browser/brave_wallet_service.h"
 #include "brave/components/brave_wallet/browser/brave_wallet_utils.h"
 #include "brave/components/brave_wallet/browser/cardano/cardano_test_utils.h"
@@ -81,17 +82,14 @@ class MockBraveWalletProviderDelegate : public BraveWalletProviderDelegate {
   MOCK_METHOD0(WalletInteractionDetected, void());
   MOCK_METHOD2(ShowAccountCreation,
                void(mojom::CoinType type, const url::Origin& origin));
-  MOCK_METHOD4(RequestPermissions,
-               void(mojom::CoinType type,
-                    const std::vector<std::string>& accounts,
+  MOCK_METHOD3(RequestPermissions,
+               void(const std::vector<mojom::AccountIdPtr>& accounts,
                     const url::Origin& origin,
                     RequestPermissionsCallback));
-  MOCK_METHOD2(IsAccountAllowed,
-               bool(mojom::CoinType type, const std::string& account));
-  MOCK_METHOD2(GetAllowedAccounts,
-               std::optional<std::vector<std::string>>(
-                   mojom::CoinType type,
-                   const std::vector<std::string>& accounts));
+  MOCK_METHOD1(IsAccountAllowed, bool(const mojom::AccountIdPtr& account));
+  MOCK_METHOD1(GetAllowedAccounts,
+               std::vector<mojom::AccountIdPtr>(
+                   const std::vector<mojom::AccountIdPtr>& accounts));
   MOCK_METHOD1(IsPermissionDenied, bool(mojom::CoinType type));
   MOCK_METHOD1(AddSolanaConnectedAccount, void(const std::string& account));
   MOCK_METHOD1(RemoveSolanaConnectedAccount, void(const std::string& account));
@@ -100,9 +98,8 @@ class MockBraveWalletProviderDelegate : public BraveWalletProviderDelegate {
 
 class TestCardanoServiceDelegate : public TestBraveWalletServiceDelegate {
  public:
-  bool HasPermission(mojom::CoinType coin,
-                     const url::Origin& origin,
-                     const std::string& account) override {
+  bool HasPermission(const url::Origin& origin,
+                     const mojom::AccountIdPtr& account_id) override {
     return permission_granted;
   }
 
@@ -148,13 +145,7 @@ class CardanoApiImplTest : public testing::Test {
   }
 
   void UnlockWallet() {
-    base::RunLoop run_loop;
-    keyring_service()->Unlock(
-        "brave", base::BindLambdaForTesting([&run_loop](bool success) {
-          ASSERT_TRUE(success);
-          run_loop.Quit();
-        }));
-    run_loop.Run();
+    ASSERT_TRUE(keyring_service()->UnlockSync(kTestWalletPassword));
   }
 
   CardanoApiImpl* provider() { return provider_.get(); }
@@ -162,6 +153,30 @@ class CardanoApiImplTest : public testing::Test {
   MockBraveWalletProviderDelegate* delegate() {
     return static_cast<MockBraveWalletProviderDelegate*>(
         provider()->delegate());
+  }
+
+  // Adds a Cardano account and sets up the delegate's GetAllowedAccounts
+  // mock to expect a request for exactly `{account}` (every test in this
+  // file only ever has one Cardano account) and resolve it with `account`
+  // allowed.
+  mojom::AccountInfoPtr AddAndAllowAccount() {
+    auto account = AddAccount();
+    ON_CALL(*delegate(), GetAllowedAccounts(testing::ElementsAre(
+                             EqualsMojo(account->account_id))))
+        .WillByDefault([](const std::vector<mojom::AccountIdPtr>& accounts) {
+          return mojo::Clone(accounts);
+        });
+    return account;
+  }
+
+  // Sets up the delegate's GetAllowedAccounts mock to expect a request for
+  // exactly `{account}` and resolve it with no allowed accounts.
+  void SetNoAllowedAccounts(const mojom::AccountIdPtr& account) {
+    ON_CALL(*delegate(),
+            GetAllowedAccounts(testing::ElementsAre(EqualsMojo(account))))
+        .WillByDefault([](const std::vector<mojom::AccountIdPtr>&) {
+          return std::vector<mojom::AccountIdPtr>();
+        });
   }
 
   BraveWalletService* brave_wallet_service() {
@@ -281,17 +296,8 @@ class CardanoApiImplTest : public testing::Test {
 
 TEST_F(CardanoApiImplTest, GetNetworkId) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   TestFuture<int32_t, mojom::CardanoProviderErrorBundlePtr> future;
 
@@ -306,17 +312,8 @@ TEST_F(CardanoApiImplTest, GetNetworkId) {
 
 TEST_F(CardanoApiImplTest, GetUsedAddresses) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   TestFuture<const std::optional<std::vector<std::string>>&,
              mojom::CardanoProviderErrorBundlePtr>
@@ -336,17 +333,8 @@ TEST_F(CardanoApiImplTest, GetUsedAddresses) {
 
 TEST_F(CardanoApiImplTest, GetUnusedAddresses) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   TestFuture<const std::optional<std::vector<std::string>>&,
              mojom::CardanoProviderErrorBundlePtr>
@@ -363,17 +351,8 @@ TEST_F(CardanoApiImplTest, GetUnusedAddresses) {
 
 TEST_F(CardanoApiImplTest, GetChangeAddress) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   TestFuture<const std::optional<std::string>&,
              mojom::CardanoProviderErrorBundlePtr>
@@ -392,17 +371,8 @@ TEST_F(CardanoApiImplTest, GetChangeAddress) {
 
 TEST_F(CardanoApiImplTest, SignData_Approved) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   auto address = keyring_service()->GetCardanoAddress(
       added_account->account_id,
@@ -422,21 +392,20 @@ TEST_F(CardanoApiImplTest, SignData_Approved) {
   auto& signature = future.Get<0>();
   auto& error = future.Get<1>();
 
-  base::DictValue expected_signature;
-  expected_signature.Set(
-      "key",
+  base::DictValue expected_signature = base::test::ParseJsonDict(
+      R"({"key": ")"
       "a50101025839010fdc780023d8be7c9ff3a6bdc0d8d3b263bd0cc12448c40948efbf42e5"
       "57890352095f1cf6fd2b7d1a28e3c3cb029f48cf34ff890a28d176032720062158207ea0"
-      "9a34aebb13c9841c71397b1cabfec5ddf950405293dee496cac2f437480a");
-  expected_signature.Set(
-      "signature",
+      "9a34aebb13c9841c71397b1cabfec5ddf950405293dee496cac2f437480a"
+      R"(", "signature": ")"
       "845882a30127045839010fdc780023d8be7c9ff3a6bdc0d8d3b263bd0cc12448c40948ef"
       "bf42e557890352095f1cf6fd2b7d1a28e3c3cb029f48cf34ff890a28d176676164647265"
       "73735839010fdc780023d8be7c9ff3a6bdc0d8d3b263bd0cc12448c40948efbf42e55789"
       "0352095f1cf6fd2b7d1a28e3c3cb029f48cf34ff890a28d176a166686173686564f4476d"
       "657373616765584082b878be1769641643040d851379d8dacf398377133edd1a5022751b"
       "d24bc5d769aa720d83faf653953865b3c104c766da9273f164e831cdf76bc1370c4f5d0"
-      "c");
+      "c"
+      R"("})");
 
   EXPECT_EQ(signature, expected_signature);
   EXPECT_FALSE(error);
@@ -444,17 +413,8 @@ TEST_F(CardanoApiImplTest, SignData_Approved) {
 
 TEST_F(CardanoApiImplTest, SignData_Rejected) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   auto address = keyring_service()->GetCardanoAddress(
       added_account->account_id,
@@ -484,15 +444,8 @@ TEST_F(CardanoApiImplTest, SignData_Rejected) {
 TEST_F(CardanoApiImplTest,
        SignData_PermissionRevokedWhileQueued_RejectedBeforeSigning) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   auto address = keyring_service()->GetCardanoAddress(
       added_account->account_id,
@@ -537,15 +490,9 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenNoPermission) {
   CreateWallet();
   UnlockWallet();
   auto added_account = AddAccount();
+  ASSERT_TRUE(added_account);
 
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>();
-          });
+  SetNoAllowedAccounts(added_account->account_id);
 
   {
     base::test::TestFuture<int32_t, mojom::CardanoProviderErrorBundlePtr>
@@ -553,6 +500,7 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenNoPermission) {
     provider()->GetNetworkId(future.GetCallback());
     auto [networkId, error] = future.Take();
     EXPECT_EQ(0, networkId);
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->code, -3);
     EXPECT_FALSE(error->pagination_error_payload);
   }
@@ -564,6 +512,7 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenNoPermission) {
     provider()->GetUsedAddresses(future.GetCallback());
     auto [addrs, error] = future.Take();
     EXPECT_FALSE(addrs);
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->code, -3);
     EXPECT_FALSE(error->pagination_error_payload);
   }
@@ -575,6 +524,7 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenNoPermission) {
     provider()->GetUnusedAddresses(future.GetCallback());
     auto [addrs, error] = future.Take();
     EXPECT_FALSE(addrs);
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->code, -3);
     EXPECT_FALSE(error->pagination_error_payload);
   }
@@ -586,6 +536,7 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenNoPermission) {
     provider()->GetChangeAddress(future.GetCallback());
     auto [addr, error] = future.Take();
     EXPECT_FALSE(addr);
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->code, -3);
     EXPECT_FALSE(error->pagination_error_payload);
   }
@@ -597,6 +548,7 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenNoPermission) {
     provider()->GetRewardAddresses(future.GetCallback());
     auto [addrs, error] = future.Take();
     EXPECT_FALSE(addrs);
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->code, -3);
     EXPECT_FALSE(error->pagination_error_payload);
   }
@@ -609,6 +561,7 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenNoPermission) {
     provider()->GetBalance(future.GetCallback());
     auto [balance, error] = future.Take();
     EXPECT_FALSE(balance);
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->code, -3);
     EXPECT_FALSE(error->pagination_error_payload);
   }
@@ -620,6 +573,7 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenNoPermission) {
     provider()->GetUtxos(std::nullopt, nullptr, future.GetCallback());
     auto [utxos, error] = future.Take();
     EXPECT_FALSE(utxos);
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->code, -3);
     EXPECT_FALSE(error->pagination_error_payload);
   }
@@ -631,6 +585,7 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenNoPermission) {
     provider()->SubmitTx("", future.GetCallback());
     auto [tx_hash, error] = future.Take();
     EXPECT_FALSE(tx_hash);
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->code, -3);
     EXPECT_FALSE(error->pagination_error_payload);
   }
@@ -642,6 +597,7 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenNoPermission) {
     provider()->SignData("", "", future.GetCallback());
     auto [data, error] = future.Take();
     EXPECT_FALSE(data);
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->code, -3);
     EXPECT_FALSE(error->pagination_error_payload);
   }
@@ -653,6 +609,7 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenNoPermission) {
     provider()->GetCollateral("", future.GetCallback());
     auto [result, error] = future.Take();
     EXPECT_FALSE(result);
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->code, -3);
     EXPECT_FALSE(error->pagination_error_payload);
   }
@@ -662,20 +619,24 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
   CreateWallet();
   UnlockWallet();
   auto added_account = AddAccount();
+  ASSERT_TRUE(added_account);
+  // A second real account, so the delegate can report it (and not
+  // `added_account`, the one CardanoApiImpl was constructed for) as the only
+  // one allowed, i.e. a real subset of the queried accounts.
+  auto new_account = AddAccount();
+  ASSERT_TRUE(new_account);
 
-  auto new_account = MakeIndexBasedAccountId(mojom::CoinType::ADA,
-                                             mojom::KeyringId::kCardanoMainnet,
-                                             mojom::AccountKind::kDerived, 1);
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {GetAccountPermissionIdentifier(new_account)});
-          });
+  // The matcher guarantees `accounts` is exactly `{added_account,
+  // new_account}` in that order, so `accounts[1]` is `new_account`: only it
+  // is reported as allowed.
+  ON_CALL(*delegate(), GetAllowedAccounts(testing::ElementsAre(
+                           EqualsMojo(added_account->account_id),
+                           EqualsMojo(new_account->account_id))))
+      .WillByDefault([](const std::vector<mojom::AccountIdPtr>& accounts) {
+        std::vector<mojom::AccountIdPtr> result;
+        result.push_back(accounts[1].Clone());
+        return result;
+      });
 
   {
     base::test::TestFuture<int32_t, mojom::CardanoProviderErrorBundlePtr>
@@ -683,7 +644,8 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
     provider()->GetNetworkId(future.GetCallback());
     auto [networkId, error] = future.Take();
     EXPECT_EQ(0, networkId);
-    EXPECT_EQ(error->code, -3);
+    ASSERT_TRUE(error);
+    EXPECT_EQ(error->code, -4);
     EXPECT_FALSE(error->pagination_error_payload);
   }
 
@@ -694,7 +656,8 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
     provider()->GetUsedAddresses(future.GetCallback());
     auto [addrs, error] = future.Take();
     EXPECT_FALSE(addrs);
-    EXPECT_EQ(error->code, -3);
+    ASSERT_TRUE(error);
+    EXPECT_EQ(error->code, -4);
     EXPECT_FALSE(error->pagination_error_payload);
   }
 
@@ -705,7 +668,8 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
     provider()->GetUnusedAddresses(future.GetCallback());
     auto [addrs, error] = future.Take();
     EXPECT_FALSE(addrs);
-    EXPECT_EQ(error->code, -3);
+    ASSERT_TRUE(error);
+    EXPECT_EQ(error->code, -4);
     EXPECT_FALSE(error->pagination_error_payload);
   }
 
@@ -716,7 +680,8 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
     provider()->GetChangeAddress(future.GetCallback());
     auto [addr, error] = future.Take();
     EXPECT_FALSE(addr);
-    EXPECT_EQ(error->code, -3);
+    ASSERT_TRUE(error);
+    EXPECT_EQ(error->code, -4);
     EXPECT_FALSE(error->pagination_error_payload);
   }
 
@@ -727,7 +692,8 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
     provider()->GetRewardAddresses(future.GetCallback());
     auto [addrs, error] = future.Take();
     EXPECT_FALSE(addrs);
-    EXPECT_EQ(error->code, -3);
+    ASSERT_TRUE(error);
+    EXPECT_EQ(error->code, -4);
     EXPECT_FALSE(error->pagination_error_payload);
   }
 
@@ -739,7 +705,8 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
     provider()->GetBalance(future.GetCallback());
     auto [balance, error] = future.Take();
     EXPECT_FALSE(balance);
-    EXPECT_EQ(error->code, -3);
+    ASSERT_TRUE(error);
+    EXPECT_EQ(error->code, -4);
     EXPECT_FALSE(error->pagination_error_payload);
   }
 
@@ -750,7 +717,8 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
     provider()->GetUtxos(std::nullopt, nullptr, future.GetCallback());
     auto [utxos, error] = future.Take();
     EXPECT_FALSE(utxos);
-    EXPECT_EQ(error->code, -3);
+    ASSERT_TRUE(error);
+    EXPECT_EQ(error->code, -4);
     EXPECT_FALSE(error->pagination_error_payload);
   }
 
@@ -761,7 +729,8 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
     provider()->SignTx("", false, future.GetCallback());
     auto [tx, error] = future.Take();
     EXPECT_FALSE(tx);
-    EXPECT_EQ(error->code, -3);
+    ASSERT_TRUE(error);
+    EXPECT_EQ(error->code, -4);
     EXPECT_FALSE(error->pagination_error_payload);
   }
 
@@ -772,7 +741,8 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
     provider()->SubmitTx("", future.GetCallback());
     auto [tx_hash, error] = future.Take();
     EXPECT_FALSE(tx_hash);
-    EXPECT_EQ(error->code, -3);
+    ASSERT_TRUE(error);
+    EXPECT_EQ(error->code, -4);
     EXPECT_FALSE(error->pagination_error_payload);
   }
 
@@ -783,7 +753,8 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
     provider()->SignData("", "", future.GetCallback());
     auto [data, error] = future.Take();
     EXPECT_FALSE(data);
-    EXPECT_EQ(error->code, -3);
+    ASSERT_TRUE(error);
+    EXPECT_EQ(error->code, -4);
     EXPECT_FALSE(error->pagination_error_payload);
   }
 
@@ -794,7 +765,8 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
     provider()->GetCollateral("", future.GetCallback());
     auto [result, error] = future.Take();
     EXPECT_FALSE(result);
-    EXPECT_EQ(error->code, -3);
+    ASSERT_TRUE(error);
+    EXPECT_EQ(error->code, -4);
     EXPECT_FALSE(error->pagination_error_payload);
   }
 }
@@ -802,18 +774,9 @@ TEST_F(CardanoApiImplTest, MethodReturnsError_WhenAccountChanged) {
 TEST_F(CardanoApiImplTest, MethodReturnsSuccess_WhenHasPermission) {
   CreateWallet();
   UnlockWallet();
-  auto added_account = AddAccount();
-  EXPECT_TRUE(added_account);
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
   {
     base::test::TestFuture<int32_t, mojom::CardanoProviderErrorBundlePtr>
         future;
@@ -855,6 +818,7 @@ TEST_F(CardanoApiImplTest, MethodReturnsSuccess_WhenHasPermission) {
         future;
     provider()->GetRewardAddresses(future.GetCallback());
     auto [addrs, error] = future.Take();
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->error_message, "Not implemented");
   }
 
@@ -883,6 +847,7 @@ TEST_F(CardanoApiImplTest, MethodReturnsSuccess_WhenHasPermission) {
         future;
     provider()->GetCollateral("", future.GetCallback());
     auto [result, error] = future.Take();
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->error_message, "Not implemented");
   }
 }
@@ -890,8 +855,8 @@ TEST_F(CardanoApiImplTest, MethodReturnsSuccess_WhenHasPermission) {
 TEST_F(CardanoApiImplTest, GetBalance) {
   CreateWallet();
   UnlockWallet();
-  auto added_account = AddAccount();
-  EXPECT_TRUE(added_account);
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   auto address = brave_wallet_service()
                      ->GetCardanoWalletService()
@@ -914,15 +879,6 @@ TEST_F(CardanoApiImplTest, GetBalance) {
                                {GetMockTokenId("baz"), UINT64_MAX / 2},
                                {GetMockTokenId("qux"), 7u}});
 
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
   {
     base::test::TestFuture<const std::optional<std::string>&,
                            mojom::CardanoProviderErrorBundlePtr>
@@ -930,6 +886,7 @@ TEST_F(CardanoApiImplTest, GetBalance) {
     provider()->GetBalance(future.GetCallback());
     auto [balance, error] = future.Take();
     EXPECT_FALSE(error);
+    ASSERT_TRUE(balance.has_value());
     EXPECT_EQ(
         balance.value(),
         base::HexEncodeLower(
@@ -946,20 +903,11 @@ TEST_F(CardanoApiImplTest, GetBalance) {
 TEST_F(CardanoApiImplTest, GetBalance_Error) {
   CreateWallet();
   UnlockWallet();
-  auto added_account = AddAccount();
-  EXPECT_TRUE(added_account);
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   test_rpc_service()->set_fail_address_utxo_request(true);
 
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
   {
     base::test::TestFuture<const std::optional<std::string>&,
                            mojom::CardanoProviderErrorBundlePtr>
@@ -973,20 +921,11 @@ TEST_F(CardanoApiImplTest, GetBalance_Error) {
 TEST_F(CardanoApiImplTest, GetUtxos_Error) {
   CreateWallet();
   UnlockWallet();
-  auto added_account = AddAccount();
-  EXPECT_TRUE(added_account);
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   test_rpc_service()->set_fail_address_utxo_request(true);
 
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
   {
     base::test::TestFuture<const std::optional<std::vector<std::string>>&,
                            mojom::CardanoProviderErrorBundlePtr>
@@ -1000,8 +939,8 @@ TEST_F(CardanoApiImplTest, GetUtxos_Error) {
 TEST_F(CardanoApiImplTest, GetUtxos) {
   CreateWallet();
   UnlockWallet();
-  auto added_account = AddAccount();
-  EXPECT_TRUE(added_account);
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   auto address = brave_wallet_service()
                      ->GetCardanoWalletService()
@@ -1027,16 +966,6 @@ TEST_F(CardanoApiImplTest, GetUtxos) {
   auto utxos_as_vec = EncodedUtxosToVector(test_rpc_service()->utxo_map());
   auto utxos_span = base::span(utxos_as_vec);
 
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
-
   // No args
   {
     base::test::TestFuture<const std::optional<std::vector<std::string>>&,
@@ -1045,6 +974,7 @@ TEST_F(CardanoApiImplTest, GetUtxos) {
     provider()->GetUtxos(std::nullopt, nullptr, future.GetCallback());
     auto [utxos, error] = future.Take();
 
+    ASSERT_TRUE(utxos.has_value());
     EXPECT_EQ(utxos.value(), utxos_span);
 
     EXPECT_FALSE(error);
@@ -1061,7 +991,7 @@ TEST_F(CardanoApiImplTest, GetUtxos) {
                                  .value()),
         nullptr, future.GetCallback());
     auto [utxos, error] = future.Take();
-    EXPECT_TRUE(utxos);
+    ASSERT_TRUE(utxos);
     EXPECT_EQ(utxos.value(), utxos_span.first(3u));
     EXPECT_FALSE(error);
   }
@@ -1094,7 +1024,7 @@ TEST_F(CardanoApiImplTest, GetUtxos) {
                 .value()),
         nullptr, future.GetCallback());
     auto [utxos, error] = future.Take();
-    EXPECT_TRUE(utxos);
+    ASSERT_TRUE(utxos);
     EXPECT_EQ(utxos.value(), utxos_span.subspan(1u, 2u));
     EXPECT_FALSE(error);
   }
@@ -1112,7 +1042,7 @@ TEST_F(CardanoApiImplTest, GetUtxos) {
                                  .value()),
         nullptr, future.GetCallback());
     auto [utxos, error] = future.Take();
-    EXPECT_TRUE(utxos);
+    ASSERT_TRUE(utxos);
     EXPECT_EQ(utxos.value(), base::ToVector({utxos_as_vec[1], utxos_as_vec[2],
                                              utxos_as_vec[4]}));
     EXPECT_FALSE(error);
@@ -1146,7 +1076,7 @@ TEST_F(CardanoApiImplTest, GetUtxos) {
                                  .value()),
         mojom::CardanoProviderPagination::New(1, 2), future.GetCallback());
     auto [utxos, error] = future.Take();
-    EXPECT_TRUE(utxos);
+    ASSERT_TRUE(utxos);
     EXPECT_EQ(utxos.value(), utxos_span.subspan(2u, 1u));
     EXPECT_FALSE(error);
   }
@@ -1160,7 +1090,7 @@ TEST_F(CardanoApiImplTest, GetUtxos) {
                          mojom::CardanoProviderPagination::New(3, 1),
                          future.GetCallback());
     auto [utxos, error] = future.Take();
-    EXPECT_TRUE(utxos);
+    ASSERT_TRUE(utxos);
     EXPECT_EQ(utxos.value(), utxos_span.subspan(3u, 1u));
     EXPECT_FALSE(error);
   }
@@ -1174,7 +1104,7 @@ TEST_F(CardanoApiImplTest, GetUtxos) {
                          mojom::CardanoProviderPagination::New(3, 1),
                          future.GetCallback());
     auto [utxos, error] = future.Take();
-    EXPECT_TRUE(utxos);
+    ASSERT_TRUE(utxos);
     EXPECT_EQ(utxos.value(), utxos_span.subspan(3u, 1u));
     EXPECT_FALSE(error);
   }
@@ -1189,7 +1119,8 @@ TEST_F(CardanoApiImplTest, GetUtxos) {
                          future.GetCallback());
     auto [utxos, error] = future.Take();
     EXPECT_FALSE(utxos);
-    EXPECT_TRUE(error);
+    ASSERT_TRUE(error);
+    ASSERT_TRUE(error->pagination_error_payload);
     EXPECT_EQ(error->pagination_error_payload->payload, 5);
   }
 
@@ -1203,7 +1134,8 @@ TEST_F(CardanoApiImplTest, GetUtxos) {
                          future.GetCallback());
     auto [utxos, error] = future.Take();
     EXPECT_FALSE(utxos);
-    EXPECT_TRUE(error);
+    ASSERT_TRUE(error);
+    ASSERT_TRUE(error->pagination_error_payload);
     // 5 utxos, 3 page limit, so 2 pages.
     EXPECT_EQ(error->pagination_error_payload->payload, 2);
   }
@@ -1238,8 +1170,8 @@ TEST_F(CardanoApiImplTest, GetUtxos) {
 TEST_F(CardanoApiImplTest, GetUtxos_NumericOverflow) {
   CreateWallet();
   UnlockWallet();
-  auto added_account = AddAccount();
-  EXPECT_TRUE(added_account);
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   test_rpc_service()->AddUtxo(brave_wallet_service()
                                   ->GetCardanoWalletService()
@@ -1252,32 +1184,29 @@ TEST_F(CardanoApiImplTest, GetUtxos_NumericOverflow) {
                                   ->address_string,
                               UINT64_MAX - 200);
 
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  // Requesting more lovelace than any single utxo holds forces both to be
+  // summed. (UINT64_MAX - 100) + (UINT64_MAX - 200) overflows uint64_t, which
+  // must be caught rather than wrapping around, same as a genuinely
+  // insufficient balance ("Amount exceeds" in the `GetUtxos` test above).
+  base::test::TestFuture<const std::optional<std::vector<std::string>>&,
+                         mojom::CardanoProviderErrorBundlePtr>
+      future;
+  provider()->GetUtxos(
+      base::HexEncodeLower(CardanoTxDecoder::EncodeCoinValue(
+                               cardano_rpc::CoinValue(UINT64_MAX, {}))
+                               .value()),
+      nullptr, future.GetCallback());
+  auto [utxos, error] = future.Take();
+
+  EXPECT_FALSE(utxos);
+  EXPECT_FALSE(error);
 }
 
 TEST_F(CardanoApiImplTest, SubmitTx_Fails) {
   CreateWallet();
   UnlockWallet();
-  auto added_account = AddAccount();
-  EXPECT_TRUE(added_account);
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   test_rpc_service()->FailNextTransactionSubmission();
   {
@@ -1287,7 +1216,7 @@ TEST_F(CardanoApiImplTest, SubmitTx_Fails) {
     provider()->SubmitTx("aaaa", future.GetCallback());
     auto [tx_hash, error] = future.Take();
     EXPECT_FALSE(tx_hash);
-    EXPECT_TRUE(error);
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->code, 2);
   }
 }
@@ -1295,24 +1224,16 @@ TEST_F(CardanoApiImplTest, SubmitTx_Fails) {
 TEST_F(CardanoApiImplTest, SubmitTx) {
   CreateWallet();
   UnlockWallet();
-  auto added_account = AddAccount();
-  EXPECT_TRUE(added_account);
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
   {
     base::test::TestFuture<const std::optional<std::string>&,
                            mojom::CardanoProviderErrorBundlePtr>
         future;
     provider()->SubmitTx("aaaa", future.GetCallback());
     auto [tx_hash, error] = future.Take();
+    ASSERT_TRUE(tx_hash.has_value());
     EXPECT_EQ(kMockCardanoTxid, *tx_hash);
     EXPECT_FALSE(error);
   }
@@ -1321,18 +1242,8 @@ TEST_F(CardanoApiImplTest, SubmitTx) {
 TEST_F(CardanoApiImplTest, SubmitTx_FailsNotHex) {
   CreateWallet();
   UnlockWallet();
-  auto added_account = AddAccount();
-  EXPECT_TRUE(added_account);
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   {
     base::test::TestFuture<const std::optional<std::string>&,
@@ -1341,24 +1252,15 @@ TEST_F(CardanoApiImplTest, SubmitTx_FailsNotHex) {
     provider()->SubmitTx("rrrr", future.GetCallback());
     auto [tx_hash, error] = future.Take();
     EXPECT_FALSE(tx_hash);
-    EXPECT_TRUE(error);
+    ASSERT_TRUE(error);
     EXPECT_EQ(error->code, 2);
   }
 }
 
 TEST_F(CardanoApiImplTest, SignTx_WrongTransactionFormat) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   auto address = keyring_service()->GetCardanoAddress(
       added_account->account_id,
@@ -1379,17 +1281,8 @@ TEST_F(CardanoApiImplTest, SignTx_WrongTransactionFormat) {
 
 TEST_F(CardanoApiImplTest, SignTx_Declined) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   CardanoTransaction unsigned_tx;
   SetupUnsignedReferenceTransaction(added_account, unsigned_tx);
@@ -1419,17 +1312,8 @@ TEST_F(CardanoApiImplTest, SignTx_Declined) {
 TEST_F(CardanoApiImplTest,
        SignTx_PermissionRevokedWhileQueued_RejectedBeforeSigning) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   CardanoTransaction unsigned_tx;
   SetupUnsignedReferenceTransaction(added_account, unsigned_tx);
@@ -1472,17 +1356,8 @@ TEST_F(CardanoApiImplTest,
 
 TEST_F(CardanoApiImplTest, SignTx_DeclinedByPartialSignError) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   CardanoTransaction tx;
   SetupUnsignedReferenceTransaction(added_account, tx);
@@ -1509,6 +1384,7 @@ TEST_F(CardanoApiImplTest, SignTx_DeclinedByPartialSignError) {
             mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, 0),
             tx_bytes);
 
+    ASSERT_TRUE(sign_result);
     tx.AddWitness(CardanoTransaction::TxWitness(sign_result->pubkey,
                                                 sign_result->signature));
   }
@@ -1528,17 +1404,8 @@ TEST_F(CardanoApiImplTest, SignTx_DeclinedByPartialSignError) {
 
 TEST_F(CardanoApiImplTest, SignTx) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   CardanoTransaction unsigned_tx;
   SetupUnsignedReferenceTransaction(added_account, unsigned_tx);
@@ -1548,22 +1415,14 @@ TEST_F(CardanoApiImplTest, SignTx) {
 
   auto tx_hash = *CardanoTransactionSerializer().GetTxHash(unsigned_tx);
   std::vector<CardanoSignMessageResult> sign_results;
-  sign_results.emplace_back(
-      brave_wallet_service()
-          ->keyring_service()
-          ->SignMessageByCardanoKeyring(
-              added_account->account_id,
-              mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, 0),
-              tx_hash)
-          .value());
-  sign_results.emplace_back(
-      brave_wallet_service()
-          ->keyring_service()
-          ->SignMessageByCardanoKeyring(
-              added_account->account_id,
-              mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, 1),
-              tx_hash)
-          .value());
+  for (uint32_t index : {0u, 1u}) {
+    auto sign_result = keyring_service()->SignMessageByCardanoKeyring(
+        added_account->account_id,
+        mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, index),
+        tx_hash);
+    ASSERT_TRUE(sign_result);
+    sign_results.push_back(*sign_result);
+  }
 
   CardanoTxDecoder::SerializableTxWitness witness;
   for (const auto& sign_result : sign_results) {
@@ -1581,6 +1440,7 @@ TEST_F(CardanoApiImplTest, SignTx) {
                      future.GetCallback());
 
   mojom::SignCardanoTransactionRequestPtr request = waiter.WaitAndProcess(true);
+  ASSERT_TRUE(request);
 
   auto addr1 = keyring_service()
                    ->GetCardanoAddress(added_account->account_id,
@@ -1593,29 +1453,21 @@ TEST_F(CardanoApiImplTest, SignTx) {
                                            mojom::CardanoKeyRole::kExternal, 1))
                    ->address_string;
 
-  EXPECT_EQ(request->origin_info->origin_spec, "https://brave.com");
+  EXPECT_EQ(request->dapp_origin_info->origin_spec, "https://brave.com");
   EXPECT_EQ(request->raw_tx_data, base::HexEncode(unsigned_tx_bytes));
 
   auto& api_signed_tx = future.Get<0>();
   auto& error = future.Get<1>();
 
+  ASSERT_TRUE(api_signed_tx.has_value());
   EXPECT_EQ(api_signed_tx.value(), base::HexEncode(witness_bytes));
   EXPECT_FALSE(error);
 }
 
 TEST_F(CardanoApiImplTest, SignTx_ExistingExternalSignature) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   CardanoTransaction unsigned_tx;
   SetupUnsignedReferenceTransaction(added_account, unsigned_tx);
@@ -1629,22 +1481,14 @@ TEST_F(CardanoApiImplTest, SignTx_ExistingExternalSignature) {
 
   auto tx_hash = *CardanoTransactionSerializer().GetTxHash(unsigned_tx);
   std::vector<CardanoSignMessageResult> sign_results;
-  sign_results.emplace_back(
-      brave_wallet_service()
-          ->keyring_service()
-          ->SignMessageByCardanoKeyring(
-              added_account->account_id,
-              mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, 0),
-              tx_hash)
-          .value());
-  sign_results.emplace_back(
-      brave_wallet_service()
-          ->keyring_service()
-          ->SignMessageByCardanoKeyring(
-              added_account->account_id,
-              mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, 1),
-              tx_hash)
-          .value());
+  for (uint32_t index : {0u, 1u}) {
+    auto sign_result = keyring_service()->SignMessageByCardanoKeyring(
+        added_account->account_id,
+        mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, index),
+        tx_hash);
+    ASSERT_TRUE(sign_result);
+    sign_results.push_back(*sign_result);
+  }
 
   CardanoTxDecoder::SerializableTxWitness witness;
   for (const auto& sign_result : sign_results) {
@@ -1665,23 +1509,15 @@ TEST_F(CardanoApiImplTest, SignTx_ExistingExternalSignature) {
   auto& api_signed_tx = future.Get<0>();
   auto& error = future.Get<1>();
 
+  ASSERT_TRUE(api_signed_tx.has_value());
   EXPECT_EQ(api_signed_tx.value(), base::HexEncode(witness_bytes));
   EXPECT_FALSE(error);
 }
 
 TEST_F(CardanoApiImplTest, SignTx_NoDuplicateSignatures) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   CardanoTransaction unsigned_tx;
   SetupUnsignedReferenceTransaction(added_account, unsigned_tx);
@@ -1695,22 +1531,14 @@ TEST_F(CardanoApiImplTest, SignTx_NoDuplicateSignatures) {
 
   auto tx_hash = *CardanoTransactionSerializer().GetTxHash(unsigned_tx);
   std::vector<CardanoSignMessageResult> sign_results;
-  sign_results.emplace_back(
-      brave_wallet_service()
-          ->keyring_service()
-          ->SignMessageByCardanoKeyring(
-              added_account->account_id,
-              mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, 0),
-              tx_hash)
-          .value());
-  sign_results.emplace_back(
-      brave_wallet_service()
-          ->keyring_service()
-          ->SignMessageByCardanoKeyring(
-              added_account->account_id,
-              mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, 1),
-              tx_hash)
-          .value());
+  for (uint32_t index : {0u, 1u}) {
+    auto sign_result = keyring_service()->SignMessageByCardanoKeyring(
+        added_account->account_id,
+        mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, index),
+        tx_hash);
+    ASSERT_TRUE(sign_result);
+    sign_results.push_back(*sign_result);
+  }
 
   // Add first signature to transaction.
   unsigned_tx.AddWitness(CardanoTransaction::TxWitness(
@@ -1736,23 +1564,15 @@ TEST_F(CardanoApiImplTest, SignTx_NoDuplicateSignatures) {
   auto& api_signed_tx = future.Get<0>();
   auto& error = future.Get<1>();
 
+  ASSERT_TRUE(api_signed_tx.has_value());
   EXPECT_EQ(api_signed_tx.value(), base::HexEncode(witness_bytes));
   EXPECT_FALSE(error);
 }
 
 TEST_F(CardanoApiImplTest, SignTx_PartialSign) {
   CreateWallet();
-  auto added_account = AddAccount();
-
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(
-          [&](mojom::CoinType coin, const std::vector<std::string>& accounts) {
-            EXPECT_EQ(coin, mojom::CoinType::ADA);
-            EXPECT_EQ(accounts.size(), 1u);
-            EXPECT_EQ(accounts[0], added_account->account_id->unique_key);
-            return std::vector<std::string>(
-                {added_account->account_id->unique_key});
-          });
+  auto added_account = AddAndAllowAccount();
+  ASSERT_TRUE(added_account);
 
   CardanoTransaction unsigned_tx;
   SetupUnsignedReferenceTransaction(added_account, unsigned_tx);
@@ -1769,22 +1589,14 @@ TEST_F(CardanoApiImplTest, SignTx_PartialSign) {
 
   auto tx_hash = *CardanoTransactionSerializer().GetTxHash(unsigned_tx);
   std::vector<CardanoSignMessageResult> sign_results;
-  sign_results.emplace_back(
-      brave_wallet_service()
-          ->keyring_service()
-          ->SignMessageByCardanoKeyring(
-              added_account->account_id,
-              mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, 0),
-              tx_hash)
-          .value());
-  sign_results.emplace_back(
-      brave_wallet_service()
-          ->keyring_service()
-          ->SignMessageByCardanoKeyring(
-              added_account->account_id,
-              mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, 1),
-              tx_hash)
-          .value());
+  for (uint32_t index : {0u, 1u}) {
+    auto sign_result = keyring_service()->SignMessageByCardanoKeyring(
+        added_account->account_id,
+        mojom::CardanoKeyId::New(mojom::CardanoKeyRole::kExternal, index),
+        tx_hash);
+    ASSERT_TRUE(sign_result);
+    sign_results.push_back(*sign_result);
+  }
 
   CardanoTxDecoder::SerializableTxWitness witness;
   for (const auto& sign_result : sign_results) {
@@ -1801,6 +1613,7 @@ TEST_F(CardanoApiImplTest, SignTx_PartialSign) {
   provider()->SignTx(base::HexEncode(unsigned_tx_bytes), true,
                      future.GetCallback());
   auto request = waiter.WaitAndProcess(true);
+  ASSERT_TRUE(request);
 
   auto addr1 = keyring_service()
                    ->GetCardanoAddress(added_account->account_id,
@@ -1813,12 +1626,13 @@ TEST_F(CardanoApiImplTest, SignTx_PartialSign) {
                                            mojom::CardanoKeyRole::kExternal, 1))
                    ->address_string;
 
-  EXPECT_EQ(request->origin_info->origin_spec, "https://brave.com");
+  EXPECT_EQ(request->dapp_origin_info->origin_spec, "https://brave.com");
   EXPECT_EQ(request->raw_tx_data, base::HexEncode(unsigned_tx_bytes));
 
   auto& api_signed_tx = future.Get<0>();
   auto& error = future.Get<1>();
 
+  ASSERT_TRUE(api_signed_tx.has_value());
   EXPECT_EQ(api_signed_tx.value(), base::HexEncode(witness_bytes));
   EXPECT_FALSE(error);
 }

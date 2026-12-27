@@ -17,12 +17,16 @@
 
 class PrefService;
 
+namespace local_ai {
+struct OnDeviceSpeechLocale;
+}  // namespace local_ai
+
 namespace speech {
 
 // The global `SodaInstaller`, replaced so that `SpeechRecognition.install()`
-// installs Brave's own model rather than SODA. Availability is answered
-// elsewhere, by `GetBraveOnDeviceSpeechAvailability`, so nothing here is
-// consulted for it.
+// installs the Brave model that the user enabled rather than SODA. Availability
+// is answered elsewhere, by `GetBraveOnDeviceSpeechAvailability`, so nothing
+// here is consulted for it.
 //
 // `OnDeviceSpeechRecognitionImpl::Install` reads this class to decide whether
 // to act and whether the work is already done, then parks a reply settled by
@@ -64,11 +68,14 @@ class BraveSodaInstaller final
 
  private:
   // local_ai::OnDeviceSpeechModelsState::Observer:
-  void OnSpeechModelDirChanged(const base::FilePath& model_dir) override;
+  void OnSpeechModelDirChanged(local_ai::OnDeviceSpeechModel model,
+                               const base::FilePath& model_dir) override;
 
   // Called when the install `InstallLanguage` asked for finishes. `success` is
   // whether a model ended up installed.
-  void OnSpeechModelInstallFinished(bool success);
+  void OnSpeechModelInstallFinished(
+      const local_ai::OnDeviceSpeechLocale& locale,
+      bool success);
 
   base::WeakPtrFactory<BraveSodaInstaller> weak_factory_{this};
 };

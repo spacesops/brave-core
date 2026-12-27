@@ -1,5 +1,5 @@
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SearchIndexProviderRegistry.java b/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SearchIndexProviderRegistry.java
-index efa9e6573d54ba2d0f22229acd5dd0c2fa992672..c2e86c1ac1d4afa8013f1523cb4a5d33cdea3ec5 100644
+index c4613ba9fde6c2cce3c1e86487c6115cdacd4fc4..d90dee09d6e4a01cce469c86234531c1c3b2e1d1 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SearchIndexProviderRegistry.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SearchIndexProviderRegistry.java
 @@ -7,7 +7,6 @@ package org.chromium.chrome.browser.settings.search;
@@ -11,7 +11,7 @@ index efa9e6573d54ba2d0f22229acd5dd0c2fa992672..c2e86c1ac1d4afa8013f1523cb4a5d33
  import org.chromium.chrome.browser.appearance.settings.TabPositionSettingsFragment;
  import org.chromium.chrome.browser.autofill.settings.AndroidPaymentAppsFragment;
 @@ -30,12 +29,10 @@ import org.chromium.chrome.browser.download.settings.DownloadSettings;
- import org.chromium.chrome.browser.glic.GlicSettings;
+ import org.chromium.chrome.browser.glic.settings.GlicSettings;
  import org.chromium.chrome.browser.homepage.settings.HomepageSettings;
  import org.chromium.chrome.browser.image_descriptions.ImageDescriptionsSettings;
 -import org.chromium.chrome.browser.language.settings.LanguageSettings;
@@ -28,10 +28,10 @@ index efa9e6573d54ba2d0f22229acd5dd0c2fa992672..c2e86c1ac1d4afa8013f1523cb4a5d33
  import org.chromium.chrome.browser.search_engines.settings.SearchEngineSettings;
  import org.chromium.chrome.browser.search_engines.settings.SiteSearchSettings;
 -import org.chromium.chrome.browser.settings.MainSettings;
+ import org.chromium.chrome.browser.settings.startup.OnStartupSettingsFragment;
  import org.chromium.chrome.browser.ssl.HttpsFirstModeSettingsFragment;
  import org.chromium.chrome.browser.sync.settings.AccountManagementFragment;
- import org.chromium.chrome.browser.sync.settings.GoogleServicesSettings;
-@@ -84,7 +80,7 @@ public final class SearchIndexProviderRegistry {
+@@ -86,7 +82,7 @@ public final class SearchIndexProviderRegistry {
                      // MainSettings always comes at the top. This fixes the order of the header
                      // groups in which they will be shown in the search results since the index
                      // uses LinkedHashMap internally.
@@ -40,7 +40,7 @@ index efa9e6573d54ba2d0f22229acd5dd0c2fa992672..c2e86c1ac1d4afa8013f1523cb4a5d33
                      AboutChromeSettings.SEARCH_INDEX_DATA_PROVIDER,
                      AdaptiveToolbarSettingsFragment.SEARCH_INDEX_DATA_PROVIDER,
                      AutofillOptionsFragment.SEARCH_INDEX_DATA_PROVIDER,
-@@ -114,7 +110,6 @@ public final class SearchIndexProviderRegistry {
+@@ -118,7 +114,6 @@ public final class SearchIndexProviderRegistry {
                      SafetyHubFragment.SEARCH_INDEX_DATA_PROVIDER,
                      AccountManagementFragment.SEARCH_INDEX_DATA_PROVIDER,
                      AndroidPaymentAppsFragment.SEARCH_INDEX_DATA_PROVIDER,
@@ -48,7 +48,7 @@ index efa9e6573d54ba2d0f22229acd5dd0c2fa992672..c2e86c1ac1d4afa8013f1523cb4a5d33
                      BookmarkBarSettingsFragment.SEARCH_INDEX_DATA_PROVIDER,
                      TabPositionSettingsFragment.SEARCH_INDEX_DATA_PROVIDER,
                      AutofillAndPasswordsFragment.SEARCH_INDEX_DATA_PROVIDER,
-@@ -130,10 +125,8 @@ public final class SearchIndexProviderRegistry {
+@@ -134,10 +129,8 @@ public final class SearchIndexProviderRegistry {
                      FinancialAccountsManagementFragment.SEARCH_INDEX_DATA_PROVIDER,
                      GoogleServicesSettings.SEARCH_INDEX_DATA_PROVIDER,
                      HttpsFirstModeSettingsFragment.SEARCH_INDEX_DATA_PROVIDER,
@@ -59,7 +59,7 @@ index efa9e6573d54ba2d0f22229acd5dd0c2fa992672..c2e86c1ac1d4afa8013f1523cb4a5d33
                      SafetyCheckSettingsFragment.SEARCH_INDEX_DATA_PROVIDER,
                      TabsSettings.SEARCH_INDEX_DATA_PROVIDER,
                      ManageSyncSettings.SEARCH_INDEX_DATA_PROVIDER,
-@@ -141,5 +134,38 @@ public final class SearchIndexProviderRegistry {
+@@ -145,5 +138,41 @@ public final class SearchIndexProviderRegistry {
                      DownloadSettings.SEARCH_INDEX_DATA_PROVIDER,
                      DeveloperSettings.SEARCH_INDEX_DATA_PROVIDER,
                      TracingSettings.SEARCH_INDEX_DATA_PROVIDER,
@@ -69,7 +69,9 @@ index efa9e6573d54ba2d0f22229acd5dd0c2fa992672..c2e86c1ac1d4afa8013f1523cb4a5d33
 +                    org.chromium.components.browser_ui.site_settings.BraveSiteSettingsPreferencesBase.SEARCH_INDEX_DATA_PROVIDER,
 +                    org.chromium.chrome.browser.password_manager.settings.PasswordSettings.SEARCH_INDEX_DATA_PROVIDER,
 +                    org.chromium.chrome.browser.playlist.settings.BravePlaylistPreferences.SEARCH_INDEX_DATA_PROVIDER,
++                    org.chromium.chrome.browser.privacy.settings.BraveBrowserLockSettingsFragment.SEARCH_INDEX_DATA_PROVIDER,
 +                    org.chromium.chrome.browser.privacy.settings.BravePrivacySettings.SEARCH_INDEX_DATA_PROVIDER,
++                    org.chromium.chrome.browser.settings.BraveAppIconPreferences.SEARCH_INDEX_DATA_PROVIDER,
 +                    org.chromium.chrome.browser.settings.BraveLeoDefaultModelPreferences.SEARCH_INDEX_DATA_PROVIDER,
 +                    org.chromium.chrome.browser.settings.BraveLeoPreferences.SEARCH_INDEX_DATA_PROVIDER,
 +                    org.chromium.chrome.browser.settings.BraveLicensePreferences.SEARCH_INDEX_DATA_PROVIDER,
@@ -97,5 +99,6 @@ index efa9e6573d54ba2d0f22229acd5dd0c2fa992672..c2e86c1ac1d4afa8013f1523cb4a5d33
 +                    org.chromium.brave.browser.custom_search_engines.settings.AddCustomSearchEnginePreferenceFragment.SEARCH_INDEX_DATA_PROVIDER,
 +                    org.chromium.chrome.browser.settings.AppearancePreferences.SEARCH_INDEX_DATA_PROVIDER,
 +                    org.chromium.chrome.browser.language.settings.BraveLanguageSettings.SEARCH_INDEX_DATA_PROVIDER,
++                    org.chromium.chrome.browser.settings.BraveExtensionsPreferences.SEARCH_INDEX_DATA_PROVIDER,
 +                    org.chromium.chrome.browser.sync.settings.BraveManageSyncSettings.SEARCH_INDEX_DATA_PROVIDER);
  }

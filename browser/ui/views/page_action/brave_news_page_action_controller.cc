@@ -27,13 +27,22 @@
 
 namespace page_actions {
 
+DEFINE_USER_DATA(BraveNewsPageActionController);
+
+// static
+BraveNewsPageActionController* BraveNewsPageActionController::From(
+    tabs::TabInterface* tab) {
+  return tab ? Get(tab->GetUnownedUserDataHost()) : nullptr;
+}
+
 BraveNewsPageActionController::BraveNewsPageActionController(
     tabs::TabInterface& tab,
     page_actions::PageActionController& page_action_controller)
     : tab_(tab),
       page_action_controller_(
           static_cast<page_actions::PageActionControllerImpl&>(
-              page_action_controller)) {
+              page_action_controller)),
+      scoped_unowned_user_data_(tab.GetUnownedUserDataHost(), *this) {
   Profile* const profile = tab_->GetBrowserWindowInterface()->GetProfile();
   should_show_.Init(
       brave_news::prefs::kShouldShowToolbarButton, profile->GetPrefs(),
@@ -112,7 +121,7 @@ void BraveNewsPageActionController::OnPrefChanged() {
 void BraveNewsPageActionController::AttachToTabHelper(
     content::WebContents* contents) {
   BraveNewsTabHelper* const tab_helper =
-      contents ? BraveNewsTabHelper::FromWebContents(contents) : nullptr;
+      contents ? BraveNewsTabHelper::From(&tab_.get()) : nullptr;
 
   if (contents && tab_helper) {
     if (!page_feeds_observer_.IsObservingSource(tab_helper)) {
@@ -135,7 +144,7 @@ void BraveNewsPageActionController::AttachToTabHelper(
 void BraveNewsPageActionController::UpdatePageAction(
     content::WebContents* contents) {
   BraveNewsTabHelper* const tab_helper =
-      contents ? BraveNewsTabHelper::FromWebContents(contents) : nullptr;
+      contents ? BraveNewsTabHelper::From(&tab_.get()) : nullptr;
 
   if (!tab_helper || !should_show_.GetValue() || !news_enabled_.GetValue() ||
       !opted_in_.GetValue()) {

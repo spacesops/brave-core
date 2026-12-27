@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/gtest_prod_util.h"
@@ -104,7 +105,17 @@ class KeyringService : public mojom::KeyringService {
   bool RestoreWalletSync(const std::string& mnemonic,
                          const std::string& password,
                          bool is_legacy_eth_seed_format);
+  void VerifyMnemonicForRecovery(
+      const std::string& mnemonic,
+      bool is_legacy_eth_seed_format,
+      VerifyMnemonicForRecoveryCallback callback) override;
+  void RecoverWallet(const std::string& mnemonic,
+                     const std::string& new_password,
+                     bool is_legacy_eth_seed_format,
+                     bool allow_imported_account_removal,
+                     RecoverWalletCallback callback) override;
   void Unlock(const std::string& password, UnlockCallback callback) override;
+  bool UnlockSync(const std::string& password);
   void Lock() override;
   void IsLocked(IsLockedCallback callback) override;
   void AddAccount(mojom::CoinType coin,
@@ -208,16 +219,6 @@ class KeyringService : public mojom::KeyringService {
   std::optional<std::string> RecoverAddressByDefaultKeyring(
       base::span<const uint8_t> message,
       base::span<const uint8_t> eth_signature);
-  bool GetPublicKeyFromX25519_XSalsa20_Poly1305ByDefaultKeyring(
-      const mojom::AccountIdPtr& account_id,
-      std::string* key);
-  std::optional<std::vector<uint8_t>>
-  DecryptCipherFromX25519_XSalsa20_Poly1305ByDefaultKeyring(
-      const mojom::AccountIdPtr& account_id,
-      const std::string& version,
-      base::span<const uint8_t> nonce,
-      base::span<const uint8_t> ephemeral_public_key,
-      base::span<const uint8_t> ciphertext);
 
   void AddAccountsWithDefaultName(const mojom::CoinType& coin_type,
                                   mojom::KeyringId keyring_id,
@@ -345,6 +346,8 @@ class KeyringService : public mojom::KeyringService {
 
   const std::vector<mojom::AccountInfoPtr>& GetAllAccountInfos();
   mojom::AccountInfoPtr FindAccount(const mojom::AccountIdPtr& account_id);
+  // Returns null when no account has `unique_key`.
+  mojom::AccountInfoPtr FindAccountByUniqueKey(std::string_view unique_key);
   mojom::AccountInfoPtr GetSelectedWalletAccount();
   mojom::AccountInfoPtr GetSelectedEthereumDappAccount();
   mojom::AccountInfoPtr GetSelectedSolanaDappAccount();
@@ -416,6 +419,7 @@ class KeyringService : public mojom::KeyringService {
   friend class SolanaTransactionUnitTest;
   friend class PolkadotWalletServiceUnitTest;
   friend class PolkadotTxManagerUnitTest;
+  friend class PolkadotApiImplUnitTest;
 
   void ResetAllAccountInfosCache();
   mojom::AccountInfoPtr AddHDAccountForKeyring(mojom::KeyringId keyring_id,
@@ -458,6 +462,19 @@ class KeyringService : public mojom::KeyringService {
                             const std::string& password,
                             bool is_legacy_eth_seed_format,
                             bool from_restore);
+  std::optional<std::string> GetDefaultEthAccountFromSeed(
+      const KeyringSeed& keyring_seed) const;
+  mojom::RecoverWalletResult VerifyMnemonicForRecoverySync(
+      std::string_view mnemonic,
+      bool is_legacy_eth_seed_format);
+  mojom::RecoverWalletResult RecoverWalletSync(
+      const std::string& mnemonic,
+      const std::string& new_password,
+      bool is_legacy_eth_seed_format,
+      bool allow_imported_account_removal);
+  bool ReEncryptWallet(const std::string& mnemonic,
+                       const std::string& new_password,
+                       bool is_legacy_eth_seed_format);
   void CreateKeyringInternal(mojom::KeyringId keyring_id,
                              const KeyringSeed& keyring_seed);
   bool IsKeyringEnabled(mojom::KeyringId keyring_id) const;

@@ -1,8 +1,8 @@
 diff --git a/components/permissions/permission_uma_util.cc b/components/permissions/permission_uma_util.cc
-index fbd9bb4012b97347a46877639b883491d43476d8..a7770b9e1f05ac6f5c3f6f7633b012adc649549b 100644
+index 094efcfdde08ce729d419b99516f6ed09ed2e01b..885f89ba0a9516092190469db9fb1e68f2b36c0b 100644
 --- a/components/permissions/permission_uma_util.cc
 +++ b/components/permissions/permission_uma_util.cc
-@@ -704,6 +704,7 @@ std::string GetPermissionStringForUma(
+@@ -700,6 +700,7 @@ std::string GetPermissionStringForUma(
      case ContentSettingsType::LOOPBACK_NETWORK:
        return "LoopbackNetwork";
      default:

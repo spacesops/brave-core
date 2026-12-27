@@ -5,26 +5,24 @@
 
 #include "brave/browser/ui/sidebar/sidebar_utils.h"
 
+#include <algorithm>
 #include <optional>
+#include <vector>
 
 #include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
-#include "base/notreached.h"
+#include "brave/browser/ui/sidebar/built_in_item_catalog.h"
 #include "brave/browser/ui/sidebar/sidebar_controller.h"
 #include "brave/browser/ui/sidebar/sidebar_model.h"
 #include "brave/browser/ui/sidebar/sidebar_service_factory.h"
 #include "brave/browser/ui/sidebar/sidebar_web_panel_controller.h"
-#include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
-#include "brave/components/brave_news/common/buildflags/buildflags.h"
 #include "brave/components/brave_origin/buildflags/buildflags.h"
 #include "brave/components/brave_talk/buildflags/buildflags.h"
 #include "brave/components/brave_wallet/common/buildflags/buildflags.h"
 #include "brave/components/constants/brave_switches.h"
 #include "brave/components/constants/webui_url_constants.h"
-#include "brave/components/playlist/core/common/buildflags/buildflags.h"
-#include "brave/components/sidebar/browser/constants.h"
 #include "brave/components/sidebar/browser/pref_names.h"
 #include "brave/components/sidebar/common/features.h"
 #include "chrome/browser/browser_process.h"
@@ -35,15 +33,18 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.h"
-#include "chrome/browser/ui/webui/ntp/new_tab_ui.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/url_constants.h"
+
+#if BUILDFLAG(ENABLE_BRAVE_TALK)
+#include "brave/components/brave_talk/constants.h"
+#endif
 
 #if BUILDFLAG(ENABLE_BRAVE_WALLET)
 #include "brave/components/brave_wallet/common/features.h"
@@ -71,7 +72,7 @@ bool IsActiveTabNTP(content::WebContents* active_web_contents) {
     return false;
   }
   const GURL url = entry->GetURL();
-  return NewTabUI::IsNewTab(url) || NewTabPageUI::IsNewTabPageOrigin(url) ||
+  return search::IsNewTabOrigin(url) || search::IsNewTabPageOrigin(url) ||
          search::NavEntryIsInstantNTP(active_web_contents, entry);
 }
 
@@ -117,8 +118,8 @@ GURL ConvertURLToBuiltInItemURL(const GURL& url) {
   }
 
 #if BUILDFLAG(ENABLE_BRAVE_TALK)
-  if (url.host() == kBraveTalkHost) {
-    return GURL(kBraveTalkURL);
+  if (url.host() == brave_talk::kBraveTalkHost) {
+    return GURL(brave_talk::kBraveTalkURL);
   }
 #endif
 
@@ -180,70 +181,37 @@ bool IsWebPanelRelatedFocusChange(
   return tab_strip_model->GetActiveTab()->GetContents() == panel_contents;
 }
 
-SidePanelEntryId SidePanelIdFromSideBarItemType(BuiltInItemType type) {
-  switch (type) {
-    case BuiltInItemType::kReadingList:
-      return SidePanelEntryId::kReadingList;
-    case BuiltInItemType::kBookmarks:
-      return SidePanelEntryId::kBookmarks;
-#if BUILDFLAG(ENABLE_PLAYLIST)
-    case BuiltInItemType::kPlaylist:
-      return SidePanelEntryId::kPlaylist;
-#endif
-#if BUILDFLAG(ENABLE_AI_CHAT)
-    case BuiltInItemType::kChatUI:
-      return SidePanelEntryId::kChatUI;
-#endif
-#if BUILDFLAG(ENABLE_BRAVE_NEWS)
-    case BuiltInItemType::kBraveNews:
-      return SidePanelEntryId::kBraveNews;
-#endif
-#if BUILDFLAG(ENABLE_BRAVE_WALLET)
-    case BuiltInItemType::kWallet:
-      return SidePanelEntryId::kWallet;
-#endif
-#if BUILDFLAG(ENABLE_BRAVE_TALK)
-    case BuiltInItemType::kBraveTalk:
-      break;
-#endif
-    case BuiltInItemType::kHistory:
-      break;
-    case BuiltInItemType::kNone:
-      break;
-  }
+const gfx::VectorIcon& GetBuiltInItemIcon(BuiltInItemType type) {
+  const auto* descriptor = FindBuiltInItemDescriptor(type);
+  CHECK(descriptor) << "No built-in item row for type "
+                    << static_cast<int>(type);
+  return descriptor->icon;
+}
 
-  NOTREACHED() << "Asked for a panel Id from a sidebar item which could "
-                  "not have a panel Id.";
+SidePanelEntryId SidePanelIdFromSideBarItemType(BuiltInItemType type) {
+  const auto* descriptor = FindBuiltInItemDescriptor(type);
+  // A row exists for every type this build ships, and a static_assert beside
+  // the catalog pins side_panel_id to PanelType::kSidePanel, so the only way
+  // here is asking a non-panel item - kBraveTalk, kNone, or a type whose
+  // feature is compiled out.
+  CHECK(descriptor && descriptor->side_panel_id)
+      << "Asked for a panel Id from a sidebar item which could not have one: "
+      << static_cast<int>(type);
+  return *descriptor->side_panel_id;
 }
 
 std::optional<BuiltInItemType> BuiltInItemTypeFromSidePanelId(
     SidePanelEntryId id) {
-  switch (id) {
-    case SidePanelEntryId::kReadingList:
-      return BuiltInItemType::kReadingList;
-    case SidePanelEntryId::kBookmarks:
-      return BuiltInItemType::kBookmarks;
-#if BUILDFLAG(ENABLE_PLAYLIST)
-    case SidePanelEntryId::kPlaylist:
-      return BuiltInItemType::kPlaylist;
-#endif
-#if BUILDFLAG(ENABLE_BRAVE_WALLET)
-    case SidePanelEntryId::kWallet:
-      return BuiltInItemType::kWallet;
-#endif
-#if BUILDFLAG(ENABLE_AI_CHAT)
-    case SidePanelEntryId::kChatUI:
-      return BuiltInItemType::kChatUI;
-#endif
-#if BUILDFLAG(ENABLE_BRAVE_NEWS)
-    case SidePanelEntryId::kBraveNews:
-      return BuiltInItemType::kBraveNews;
-#endif
-    default:
-      break;
+  // The reverse of SidePanelIdFromSideBarItemType() over the same rows, so the
+  // two directions cannot disagree. Most SidePanelEntryIds are Chromium's and
+  // belong to no sidebar item, hence the optional.
+  const auto catalog = GetBuiltInItemCatalog();
+  const auto iter = std::ranges::find(catalog, std::optional(id),
+                                      &BuiltInItemDescriptor::side_panel_id);
+  if (iter == catalog.end()) {
+    return std::nullopt;
   }
-
-  return std::nullopt;
+  return iter->type;
 }
 
 SidePanelEntryId SidePanelIdFromSideBarItem(const SidebarItem& item) {
@@ -273,39 +241,11 @@ std::optional<SidebarItem> AddItemForSidePanelIdIfNeeded(Profile* profile,
 
 void SetLastUsedSidePanel(PrefService* prefs,
                           std::optional<SidePanelEntryId> id) {
-  BuiltInItemType type = BuiltInItemType::kNone;
-  if (id) {
-    switch (*id) {
-      case SidePanelEntryId::kReadingList:
-        type = BuiltInItemType::kReadingList;
-        break;
-      case SidePanelEntryId::kBookmarks:
-        type = BuiltInItemType::kBookmarks;
-        break;
-#if BUILDFLAG(ENABLE_PLAYLIST)
-      case SidePanelEntryId::kPlaylist:
-        type = BuiltInItemType::kPlaylist;
-        break;
-#endif
-#if BUILDFLAG(ENABLE_BRAVE_WALLET)
-      case SidePanelEntryId::kWallet:
-        type = BuiltInItemType::kWallet;
-        break;
-#endif
-#if BUILDFLAG(ENABLE_AI_CHAT)
-      case SidePanelEntryId::kChatUI:
-        type = BuiltInItemType::kChatUI;
-        break;
-#endif
-#if BUILDFLAG(ENABLE_BRAVE_NEWS)
-      case SidePanelEntryId::kBraveNews:
-        type = BuiltInItemType::kBraveNews;
-        break;
-#endif
-      default:
-        break;
-    }
-  }
+  // kNone covers both "no panel" and a Chromium panel that no sidebar item
+  // owns, which the pref has always stored alike.
+  const auto type =
+      id ? BuiltInItemTypeFromSidePanelId(*id).value_or(BuiltInItemType::kNone)
+         : BuiltInItemType::kNone;
 
   prefs->SetInteger(kLastUsedBuiltInItemType, static_cast<int>(type));
 }
@@ -331,47 +271,28 @@ std::optional<SidePanelEntryId> GetLastUsedSidePanel(
   return SidePanelIdFromSideBarItemType(type);
 }
 
-bool IsDisabledItemForPrivate(SidebarItem::BuiltInItemType type) {
-  switch (type) {
-#if BUILDFLAG(ENABLE_AI_CHAT)
-    case SidebarItem::BuiltInItemType::kChatUI:
-      return true;
-#endif
-#if BUILDFLAG(ENABLE_PLAYLIST)
-    case SidebarItem::BuiltInItemType::kPlaylist:
-      return true;
-#endif
-#if BUILDFLAG(ENABLE_BRAVE_NEWS)
-    case SidebarItem::BuiltInItemType::kBraveNews:
-      return true;
-#endif
-    default:
-      break;
-  }
-  return false;
-}
+std::optional<SidebarItem> GetDefaultPanelItem(
+    base::span<const SidebarItem> items) {
+  // Which panel opens when the sidebar is opened without a specific target.
+  // Deliberately not the default display order - this ranks panels by how
+  // likely the user wants them, and we don't cache the previously active one.
+  constexpr SidebarItem::BuiltInItemType kPreferredPanelOrder[] = {
+      SidebarItem::BuiltInItemType::kChatUI,
+      SidebarItem::BuiltInItemType::kBraveNews,
+      SidebarItem::BuiltInItemType::kReadingList,
+      SidebarItem::BuiltInItemType::kBookmarks,
+      SidebarItem::BuiltInItemType::kPlaylist,
+  };
 
-bool IsDisabledItemForGuest(SidebarItem::BuiltInItemType type) {
-  switch (type) {
-    case SidebarItem::BuiltInItemType::kBookmarks:
-    case SidebarItem::BuiltInItemType::kReadingList:
-      return true;
-#if BUILDFLAG(ENABLE_AI_CHAT)
-    case SidebarItem::BuiltInItemType::kChatUI:
-      return true;
-#endif
-#if BUILDFLAG(ENABLE_PLAYLIST)
-    case SidebarItem::BuiltInItemType::kPlaylist:
-      return true;
-#endif
-#if BUILDFLAG(ENABLE_BRAVE_NEWS)
-    case SidebarItem::BuiltInItemType::kBraveNews:
-      return true;
-#endif
-    default:
-      break;
+  for (const auto& type : kPreferredPanelOrder) {
+    auto iter =
+        std::ranges::find(items, type, &SidebarItem::built_in_item_type);
+    if (iter != items.end()) {
+      DCHECK(iter->is_side_panel_type());
+      return *iter;
+    }
   }
-  return false;
+  return std::nullopt;
 }
 
 SidebarService::ShowSidebarOption GetDefaultShowSidebarOption(
@@ -406,18 +327,58 @@ views::BubbleBorder::Arrow GetBubbleArrowForSidebar(PrefService* prefs) {
                   : views::BubbleBorder::LEFT_TOP;
 }
 
-void CloseAllWebPanels() {
+void CloseAllWebPanelsForShutdown() {
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [](BrowserWindowInterface* browser) {
-        MaybeCloseWebPanel(browser);
+        MaybeCloseWebPanelForShutdown(browser);
         return true;
       });
 }
 
-void MaybeCloseWebPanel(BrowserWindowInterface* browser) {
+void MaybeCloseWebPanelForShutdown(BrowserWindowInterface* browser) {
   if (auto* sidebar_controller = sidebar::SidebarController::From(browser)) {
-    sidebar_controller->CloseWebPanel();
+    sidebar_controller->CloseWebPanelForShutdown();
   }
+}
+
+bool IsWebPanelTab(BrowserWindowInterface* browser,
+                   const content::WebContents* contents) {
+  if (auto* sidebar_controller = sidebar::SidebarController::From(browser)) {
+    return sidebar_controller->IsWebPanelTab(contents);
+  }
+  return false;
+}
+
+bool IsWebPanelTab(tabs::TabInterface* tab) {
+  if (!tab) {
+    return false;
+  }
+
+  // A detached tab has no window, and a panel never outlives its own window.
+  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
+  return browser && IsWebPanelTab(browser, tab->GetContents());
+}
+
+bool IsWebPanelTabActive(BrowserWindowInterface* browser) {
+  TabStripModel* tab_strip_model = browser->GetTabStripModel();
+  if (!tab_strip_model) {
+    // Browser always has one; only MockBrowserWindowInterface doesn't, and
+    // upstream's context menu unit tests reach here through it.
+    CHECK_IS_TEST();
+    return false;
+  }
+
+  // An empty strip has no active contents, and IsWebPanelTab() would match a
+  // null query against the null panel_contents_ of a panel-less controller.
+  content::WebContents* active_contents =
+      tab_strip_model->GetActiveWebContents();
+  return active_contents && IsWebPanelTab(browser, active_contents);
+}
+
+bool IsWebPanelOnlyTab(BrowserWindowInterface* browser) {
+  auto* tab_strip_model = browser->GetTabStripModel();
+  return tab_strip_model->count() == 1 &&
+         IsWebPanelTab(browser, tab_strip_model->GetWebContentsAt(0));
 }
 
 }  // namespace sidebar

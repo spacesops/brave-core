@@ -1,9 +1,10 @@
 diff --git a/build/android/pylib/gtest/gtest_test_instance.py b/build/android/pylib/gtest/gtest_test_instance.py
-index 578186ab76aa601e326722a95d7de7de9a17f56b..c6d7ecdc46891cd60d5c312e3db3c10b8ab0b876 100644
+index 3089d5ccb1b520196f92f51e8ccfab26434128c8..6d95b1f2e18289c7c0bd1e6c2b98013cded67427 100644
 --- a/build/android/pylib/gtest/gtest_test_instance.py
 +++ b/build/android/pylib/gtest/gtest_test_instance.py
-@@ -843,3 +843,4 @@ class GtestTestInstance(test_instance.TestInstance):
+@@ -820,3 +820,5 @@ class GtestTestInstance(test_instance.TestInstance):
          if self._deobfuscator:
              self._deobfuscator.Close()
              self._deobfuscator = None
++import pathlib, sys; sys.path.append(str(next(p / 'brave/script' for p in pathlib.Path(__file__).resolve().parents if (p / 'brave/script').is_dir())))
 +from brave_chromium_utils import inline_chromium_src_override; inline_chromium_src_override(globals(), locals())

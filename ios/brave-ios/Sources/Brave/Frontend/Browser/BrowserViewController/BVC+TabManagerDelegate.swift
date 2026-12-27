@@ -40,6 +40,7 @@ extension BrowserViewController: TabManagerDelegate {
     tab.faviconTabHelper = .init(tab: tab)
     tab.userActivityHelper = .init(tab: tab)
     tab.print = .init(tab: tab, baseViewController: self)
+    tab.shareableDocumentHelper = .init(tab: tab)
     tab.externalAppURLHelper = .init(tab: tab, browserViewController: self)
     tab.forcePaste = .init(tab: tab)
     tab.aiChatWebUIHelper = .init(
@@ -48,9 +49,11 @@ extension BrowserViewController: TabManagerDelegate {
       braveTalkJavascript: braveTalkJitsiCoordinator,
       profileController: profileController
     )
-    tab.aiChatWebUIHelper?.attachPrivacySensitiveTabHelpers = { detachedTab, _ in
+    tab.aiChatWebUIHelper?.attachPrivacySensitiveTabHelpers = { [weak self] detachedTab, _ in
+      guard let self else { return }
       detachedTab.detachedPrivacyHelper = .init(
-        tab: detachedTab
+        tab: detachedTab,
+        shieldStats: self.shieldStats
       )
     }
     tab.aiChatWebUIHelper?.handler = { [weak self] tab, action in
@@ -88,6 +91,26 @@ extension BrowserViewController: TabManagerDelegate {
       },
       scanAddressQRCodeHandler: { [weak self] completion in
         self?.scanAddressQRCode(completion: completion)
+      },
+      openTabHandler: { [weak self] url in
+        guard let self else { return }
+        self.tabManager.addTabAndSelect(
+          URLRequest(url: url),
+          afterTab: self.tabManager.selectedTab,
+          isPrivate: false  // wallet webui only in regular tab
+        )
+      }
+    )
+    tab.braveRecapWebUIHelper = .init(
+      tab: tab,
+      openTabHandler: { [weak self, weak tab] url in
+        // Brave Recap WebUI only works in regular tab
+        guard let self, let tab, !tab.isPrivate else { return }
+        self.tabManager.addTabAndSelect(
+          URLRequest(url: url),
+          afterTab: self.tabManager.selectedTab,
+          isPrivate: tab.isPrivate
+        )
       }
     )
     let braveShieldsHelper: BraveShieldsTabHelper = .init(
@@ -114,7 +137,7 @@ extension BrowserViewController: TabManagerDelegate {
     }
     tab.cosmeticFilteringTabHelper = .init(tab: tab)
     tab.logins = .init(tab: tab, passwordAPI: profileController.passwordAPI)
-    tab.protectionStats = .init(tab: tab)
+    tab.protectionStats = .init(tab: tab, shieldStats: shieldStats)
     tab.nightMode = .init(tab: tab)
     // reader mode
     tab.readerMode = .init(tab: tab, readerModeCache: ReaderModeScriptHandler.cache(for: tab))
@@ -133,8 +156,17 @@ extension BrowserViewController: TabManagerDelegate {
     }
 
     if FeatureList.kUseProfileWebViewConfiguration.enabled {
-      tab.requestBlockingTabHelper = .init(tab: tab)
+      tab.requestBlockingTabHelper = .init(tab: tab, shieldStats: shieldStats)
       tab.cosmeticFilteringTabHelper = .init(tab: tab)
+      if FeatureList.kBraveShieldsElementPicker.enabled,
+        // Block Elements unavailable in private mode.
+        !tab.isPrivate
+      {
+        tab.elementPickerTabHelper = .init(tab: tab)
+        tab.elementPickerTabHelper?.onManageCustomFilters = { [weak self] in
+          self?.showCustomFilterListEditor()
+        }
+      }
       tab.scriptletsTabHelper = .init(tab: tab)
     }
 
@@ -172,7 +204,9 @@ extension BrowserViewController: TabManagerDelegate {
         syncAPI: profileController.syncAPI,
         sendTabAPI: profileController.sendTabAPI,
         historyAPI: profileController.historyAPI,
+        defaultHostContentSettings: profileController.defaultHostContentSettings,
         httpsUpgradeExceptionsService: braveCore.httpsUpgradeExceptionsService,
+        shieldStats: shieldStats,
         onOpenInNewTab: { [weak self] request, isPrivateMode in
           guard let self else { return }
           self.tabManager.addTabAndSelect(
@@ -232,6 +266,8 @@ extension BrowserViewController: TabManagerDelegate {
       self.present(quickViewController, animated: true)
     }
     tab.blockedDomainTabHelper = .init(tab: tab)
+
+    tab.historyTabHelper = .init(tab: tab, historyAPI: profileController.historyAPI)
   }
 
   func tabManager(
@@ -385,9 +421,7 @@ extension BrowserViewController: TabManagerDelegate {
 
     SnackBarTabHelper.from(tab: tab)?.delegate = self
 
-    tab.wallet?.walletKeyringService = BraveWallet.KeyringServiceFactory.get(
-      privateMode: tab.isPrivate
-    )
+    tab.wallet?.walletKeyringService = BraveWallet.KeyringServiceFactory.get(profile: tab.profile)
     updateTabsBarVisibility()
   }
 

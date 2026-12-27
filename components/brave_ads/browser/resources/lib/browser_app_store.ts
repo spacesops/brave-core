@@ -69,8 +69,9 @@ export function createAppStore(): AppStore {
     try {
       const { response } = await API.getAdsInternals()
       const {
-        creativeSetConversions = [],
+        campaignConversions = [],
         adEvents = [],
+        orderExtractions = [],
         confirmationQueue = [],
         paymentTokens = [],
         nextPaymentTokenRedemptionAt = null,
@@ -90,8 +91,9 @@ export function createAppStore(): AppStore {
         adHistoryRetentionPeriodDays = 30,
       } = JSON.parse(response)
       store.update({
-        conversionUrlPatterns: creativeSetConversions,
+        conversionUrlPatterns: campaignConversions,
         adEvents,
+        orderExtractions,
         confirmationQueue,
         paymentTokens,
         nextPaymentTokenRedemptionAt,
@@ -300,6 +302,10 @@ export function createAppStore(): AppStore {
 
       setTransactionsDateRangeFilter(filter) {
         store.update({ transactionsDateRangeFilter: filter })
+      },
+
+      setConversionsDateRangeFilter(filter) {
+        store.update({ conversionsDateRangeFilter: filter })
       },
 
       setTestConditionMatcherForm(form) {

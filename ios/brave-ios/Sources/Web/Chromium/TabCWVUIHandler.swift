@@ -109,7 +109,7 @@ class TabCWVUIHandler: NSObject, BraveWebViewUIDelegate {
   func webView(
     _ webView: CWVWebView,
     runJavaScriptAlertPanelWithMessage message: String,
-    pageURL url: URL,
+    pageURL url: URL?,
     completionHandler: @escaping () -> Void
   ) {
     guard let tab else {
@@ -125,7 +125,7 @@ class TabCWVUIHandler: NSObject, BraveWebViewUIDelegate {
   func webView(
     _ webView: CWVWebView,
     runJavaScriptConfirmPanelWithMessage message: String,
-    pageURL url: URL,
+    pageURL url: URL?,
     completionHandler: @escaping (Bool) -> Void
   ) {
     guard let tab, let delegate = tab.delegate else {
@@ -146,7 +146,7 @@ class TabCWVUIHandler: NSObject, BraveWebViewUIDelegate {
     _ webView: CWVWebView,
     runJavaScriptTextInputPanelWithPrompt prompt: String,
     defaultText: String,
-    pageURL url: URL,
+    pageURL url: URL?,
     completionHandler: @escaping (String?) -> Void
   ) {
     guard let tab, let delegate = tab.delegate else {
@@ -171,7 +171,7 @@ class TabCWVUIHandler: NSObject, BraveWebViewUIDelegate {
 
   func webView(_ webView: CWVWebView, didLoad favIcons: [CWVFavicon]) {
     guard let tab else { return }
-    let canditates = favIcons.map(WebFaviconCandidate.init)
+    let canditates = favIcons.compactMap(WebFaviconCandidate.init)
     for observer in tab.observers {
       observer.tab(tab, didUpdateFaviconURLCandidates: canditates)
     }
@@ -186,8 +186,9 @@ class TabCWVUIHandler: NSObject, BraveWebViewUIDelegate {
 }
 
 extension WebFaviconCandidate {
-  init(_ favicon: CWVFavicon) {
-    self.init(url: favicon.url, sizes: favicon.sizes.map(\.cgSizeValue))
+  init?(_ favicon: CWVFavicon) {
+    guard let url = favicon.url else { return nil }
+    self.init(url: url, sizes: favicon.sizes.map(\.cgSizeValue))
   }
 }
 

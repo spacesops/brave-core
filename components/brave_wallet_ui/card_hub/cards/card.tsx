@@ -4,7 +4,7 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import * as React from 'react'
-import Icon from '@brave/leo/react/icon'
+import Icon from '@brave/nala/react/icon'
 
 // Utils
 import { getLocale } from '$web-common/locale'
@@ -26,10 +26,11 @@ interface Props {
   onClick?: () => void
   onHide?: () => void
   locked?: boolean
+  frozen?: boolean
 }
 
 export const Card = (props: Props) => {
-  const { children, onClick, onHide, locked } = props
+  const { children, onClick, onHide, locked, frozen } = props
 
   // Refs
   const cardRef = React.useRef<HTMLDivElement>(null)
@@ -96,7 +97,7 @@ export const Card = (props: Props) => {
       onMouseLeave={resetTilt}
       onClick={onClick}
     >
-      <CardFace>
+      <CardFace $frozen={frozen}>
         {children}
         {onHide && (
           <HideButton

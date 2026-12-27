@@ -1,8 +1,17 @@
 diff --git a/components/sync/base/features.h b/components/sync/base/features.h
-index 16161e273ac7a87b2b34f08741a73c319e61c945..948d3ae127b2176d59442a2ca2a8a7ad6670a75e 100644
+index 54abf5dd1544b9aa3018e1720a9a1f1c3a282478..62f576892bcd08cc7d73912b256fd5050c3d92fe 100644
 --- a/components/sync/base/features.h
 +++ b/components/sync/base/features.h
-@@ -114,7 +114,7 @@ DECLARE_SYNC_AUTOFILL_AI_FEATURE(kSyncAutofillValuable);
+@@ -55,7 +55,7 @@ BASE_DECLARE_FEATURE(kSyncNotebook);
+ BASE_DECLARE_FEATURE(kSyncJourney);
+ 
+ // Enables syncing entity suppression records for Autofill AI.
+-BASE_DECLARE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kSyncAutofillEntitySuppression);
++BASE_DECLARE_FEATURE(kSyncAutofillEntitySuppression);
+ 
+ #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_IOS)
+ // Flag that controls Uno fast-follow features which are:
+@@ -100,7 +100,7 @@ DECLARE_SYNC_AUTOFILL_AI_FEATURE(kSyncAutofillValuable);
  #endif
  
  // Enables syncing of usage metadata from Google Wallet passes.

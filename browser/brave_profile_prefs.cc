@@ -14,6 +14,7 @@
 #include "brave/browser/search_engines/search_engine_tracker.h"
 #include "brave/browser/translate/brave_translate_prefs_migration.h"
 #include "brave/browser/ui/bookmark/brave_bookmark_prefs.h"
+#include "brave/browser/ui/focus_mode/focus_mode_prefs.h"
 #include "brave/browser/ui/omnibox/brave_omnibox_client_impl.h"
 #include "brave/common/pref_names.h"
 #include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
@@ -25,6 +26,7 @@
 #include "brave/components/brave_origin/pref_names.h"
 #include "brave/components/brave_perf_predictor/browser/p3a_bandwidth_savings_tracker.h"
 #include "brave/components/brave_perf_predictor/browser/perf_predictor_tab_helper.h"
+#include "brave/components/brave_recap/common/pref_names.h"
 #include "brave/components/brave_rewards/core/pref_names.h"
 #include "brave/components/brave_rewards/core/pref_registry.h"
 #include "brave/components/brave_search/browser/brave_search_default_host.h"
@@ -70,7 +72,6 @@
 #include "components/embedder_support/pref_names.h"
 #include "components/gcm_driver/gcm_buildflags.h"
 #include "components/history/core/common/pref_names.h"
-#include "components/ntp_tiles/tile_type.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/policy/core/common/policy_pref_names.h"
@@ -116,6 +117,10 @@
 #include "brave/components/brave_wayback_machine/pref_names.h"
 #endif
 
+#if BUILDFLAG(ENABLE_BRAVE_VPN)
+#include "brave/components/brave_vpn/common/pref_names.h"
+#endif
+
 #if !BUILDFLAG(USE_GCM_FROM_PLATFORM)
 #include "brave/browser/gcm_driver/brave_gcm_utils.h"
 #endif
@@ -132,7 +137,6 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "components/feed/core/common/pref_names.h"
 #include "components/feed/core/shared_prefs/pref_names.h"
-#include "components/ntp_tiles/pref_names.h"
 #include "components/translate/core/browser/translate_pref_names.h"
 #endif
 
@@ -186,9 +190,6 @@ namespace {
 
 void OverrideDefaultPrefValues(user_prefs::PrefRegistrySyncable* registry) {
 #if BUILDFLAG(IS_ANDROID)
-  // Clear default popular sites
-  registry->SetDefaultPrefValue(ntp_tiles::prefs::kPopularSitesJsonPref,
-                                base::Value(base::Value::Type::LIST));
   // Disable NTP suggestions.
   // On Android we want to have the enable_feed_v2 parameter enabled so the
   // upstream feed prefs are registered (Brave News uses its own
@@ -418,6 +419,15 @@ void RegisterProfilePrefsForMigration(
 
   // Added 10/2026.
   registry->RegisterBooleanPref(kMRUCyclingEnabled, false);
+
+#if BUILDFLAG(ENABLE_TOR)
+  tor::TorProfileService::RegisterProfilePrefsForMigration(registry);
+#endif
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Added 2026-11
+  registry->RegisterBooleanPref(prefs::kBraveVerticalTabsEnabled, false);
+#endif
 }
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
@@ -429,6 +439,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
       registry);
   // autofill
   registry->RegisterBooleanPref(kBraveAutofillPrivateWindows, true);
+  registry->RegisterBooleanPref(kBravePasswordManagerFillEnabled, true);
   // appearance
   registry->RegisterBooleanPref(kShowBookmarksButton, true);
 
@@ -498,6 +509,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(kNewTabPageShowClock, false);
   registry->RegisterStringPref(kNewTabPageClockFormat, "");
   registry->RegisterBooleanPref(kNewTabPageShowStats, true);
+  registry->RegisterIntegerPref(
+      brave_recap::prefs::kNewTabPageRecapPromoDismissedVersion, 0);
   registry->RegisterBooleanPref(kNewTabPageShowRewards, true);
 
 #if BUILDFLAG(ENABLE_BRAVE_TALK)
@@ -507,7 +520,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
 #endif
 
 #if BUILDFLAG(ENABLE_BRAVE_VPN)
-  registry->RegisterBooleanPref(kNewTabPageShowBraveVPN, true);
+  registry->RegisterBooleanPref(brave_vpn::prefs::kNewTabPageShowBraveVPN,
+                                true);
 #endif
 
 // Private New Tab Page
@@ -564,7 +578,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   BraveOmniboxClientImpl::RegisterProfilePrefs(registry);
 
   registry->RegisterBooleanPref(kEnableWindowClosingConfirm, true);
-  registry->RegisterBooleanPref(kEnableClosingLastTab, true);
+  registry->RegisterBooleanPref(brave_tabs::kEnableClosingLastTab, true);
   registry->RegisterBooleanPref(kShowFullscreenReminder, true);
   registry->RegisterBooleanPref(
       kWebViewRoundedCorners,
@@ -572,6 +586,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(kBraveSubtleAppMenuLogo, false);
 
   brave_tabs::RegisterBraveProfilePrefs(registry);
+  focus_mode::RegisterProfilePrefs(registry);
 
   brave_welcome_page::prefs::RegisterProfilePrefs(registry);
 #endif  // !BUILDFLAG(IS_ANDROID)

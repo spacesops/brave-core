@@ -1,8 +1,17 @@
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-index af106d0a96ec69cd4ed511e2158888c47e19e578..477d11dc44e0058daaba170f6bf72448e3680329 100644
+index 6ac6f52e9adf6919302b6649c9cca8660fbdd7a7..9495414ecd4dc9dff22fc6ec77c5f0eb0ebaaa0d 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -982,6 +982,14 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -459,7 +459,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+     public static final String MAIN_LAUNCHER_ACTIVITY_NAME = "com.google.android.apps.chrome.Main";
+ 
+     public static final Set<String> TABBED_MODE_COMPONENT_NAMES =
+-            Set.of(
++            org.chromium.chrome.browser.app_icon.BraveAppIconManager.setOfWithBraveLauncherAliases(
+                     ChromeTabbedActivity.class.getName(),
+                     ChromeTabbedActivity2.class.getName(),
+                     MAIN_LAUNCHER_ACTIVITY_NAME);
+@@ -1009,6 +1009,14 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
  
                          private void closeIfNoTabsAndHomepageEnabled(
                                  boolean isPendingClosure, boolean shouldRemoveWindowWithZeroTabs) {
@@ -17,7 +26,7 @@ index af106d0a96ec69cd4ed511e2158888c47e19e578..477d11dc44e0058daaba170f6bf72448
                              if (getTabModelSelector().getTotalTabCount() == 0) {
                                  if (shouldRemoveWindowWithZeroTabs) {
                                      mMultiInstanceManager.closeChromeWindowIfEmpty(mWindowId);
-@@ -3933,6 +3941,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -4118,6 +4126,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                  new TabModelSelectorObserver() {
                      @Override
                      public void onTabStateInitialized() {
@@ -29,3 +38,13 @@ index af106d0a96ec69cd4ed511e2158888c47e19e578..477d11dc44e0058daaba170f6bf72448
                          if (mMultiInstanceManager != null) {
                              mMultiInstanceManager.onTabStateInitialized();
                          }
+@@ -5653,6 +5666,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+     public void onSaveInstanceState(Bundle outState) {
+         try (TraceEvent e = TraceEvent.scoped("ChromeTabbedActivity.onSaveInstanceState")) {
+             super.onSaveInstanceState(outState);
++            if (mIsRecreating) {
++                CipherLazyHolder.sCipherInstance.getCipher(javax.crypto.Cipher.ENCRYPT_MODE);
++            }
+             CipherLazyHolder.sCipherInstance.saveToBundle(outState);
+             saveToBaseBundle(outState);
+         }

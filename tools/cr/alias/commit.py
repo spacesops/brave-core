@@ -22,6 +22,17 @@ Usage
     --tagged    Comma-separated tags            → $tags
     --issue     Comma-separated issue numbers   → $issue
     --culprit   Comma-separated commit hashes   → $culprit
+    --culprit-in-range
+                Refuses a culprit outside the branch's Chromium range
+                                                → $culprit_in_range
+    --force-commit-hook
+                Runs the hook where it would bail out → $force_commit_hook
+    --format    Wraps the body at 72 columns, and refuses a longer subject
+                                                → $format_message
+
+  The hook leaves the message alone during a rebase or cherry-pick, and for
+  `fixup!`/`amend!` commits. Where that would drop what was asked for, the
+  commit is refused unless `--force-commit-hook` is given.
 
   All other arguments are forwarded verbatim to git commit.
 """
@@ -68,21 +79,98 @@ def _check_hook_ready() -> None:
         )
 
 
+@dataclass(frozen=True)
+class _HookBailout:
+    """Where the commit-msg hook leaves the message alone, and so would drop
+    what the commit asks of it."""
+
+    # The git state files of an operation the hook leaves alone.
+    _OPERATIONS: ClassVar[dict[str, str]] = {
+        'rebase-merge': 'a rebase is in progress',
+        'rebase-apply': 'a rebase is in progress',
+        'CHERRY_PICK_HEAD': 'a cherry-pick is in progress',
+    }
+    _SQUASH_MARKERS: ClassVar[tuple[str, ...]] = ('fixup!', 'amend!')
+
+    reason: str
+
+    @staticmethod
+    def find(git_args: list[str], asks_hook: bool) -> _HookBailout | None:
+        """The bail-out this commit would hit, or None.
+
+        `asks_hook` is whether the commit passes tags, issues or culprits,
+        which a `fixup!`/`amend!` commit would drop; ordinary fixups are left
+        alone, since skipping them is what the hook is for.
+        """
+        for state, reason in _HookBailout._OPERATIONS.items():
+            path = subprocess.run(
+                ['git', 'rev-parse', '--git-path', state],
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stdout.strip()
+            if path and os.path.exists(path):
+                return _HookBailout(reason)
+        if asks_hook and _HookBailout._is_squash_marker(git_args):
+            return _HookBailout('the commit is a fixup!/amend! commit')
+        return None
+
+    @staticmethod
+    def _is_squash_marker(git_args: list[str]) -> bool:
+        parser = _LenientArgumentParser(add_help=False)
+        parser.add_argument('--fixup')
+        parser.add_argument('--squash')
+        parser.add_argument('-m', '--message', action='append', default=[])
+        try:
+            parsed, _ = parser.parse_known_args(git_args)
+        except ValueError:
+            return False
+        if parsed.fixup or parsed.squash:
+            return True
+        return bool(parsed.message) and parsed.message[0].startswith(
+            _HookBailout._SQUASH_MARKERS
+        )
+
+    def error(self) -> UserValidationError:
+        return UserValidationError(
+            f'git_cr: {self.reason}, so the commit-msg hook would leave the '
+            'message alone.\n'
+            'Pass --force-commit-hook to run it anyway.'
+        )
+
+
 def _run_commit(
     tagged: str | None,
     issue: str | None,
     culprit: str | None,
     git_args: list[str],
+    force_hook: bool = False,
+    culprit_in_range: bool = False,
+    format_message: bool = False,
 ) -> int:
     """Execute git commit with hook environment variables injected."""
     _check_hook_ready()
+    if (
+        not force_hook
+        and '--no-verify' not in git_args
+        and '-n' not in git_args
+    ):
+        asks_hook = bool(tagged or issue or culprit)
+        if bailout := _HookBailout.find(git_args, asks_hook):
+            raise bailout.error()
     env = os.environ.copy()
+    if force_hook:
+        env['force_commit_hook'] = '1'
     if tagged:
         env['tags'] = tagged
     if issue:
         env['issue'] = issue
     if culprit:
         env['culprit'] = culprit
+    if culprit_in_range:
+        env['culprit_in_range'] = '1'
+    if format_message:
+        env['format_message'] = '1'
     return subprocess.run(
         ['git', 'commit'] + git_args, check=False, env=env
     ).returncode
@@ -219,5 +307,32 @@ def cmd_commit(args: list[str]) -> int:
         metavar='HASH[,HASH...]',
         help='Chromium commit hashes injected as $culprit',
     )
+    parser.add_argument(
+        '--culprit-in-range',
+        action='store_true',
+        help="On a cr<N> branch, refuse a Chromium culprit outside the "
+        "branch's range: after the base's Chromium tag, up to HEAD's",
+    )
+    parser.add_argument(
+        '--force-commit-hook',
+        action='store_true',
+        help='Run the commit-msg hook where it would leave the message alone: '
+        'during a rebase or cherry-pick, and for fixup!/amend! commits',
+    )
+    parser.add_argument(
+        '--format',
+        action='store_true',
+        help='Wrap the body at 72 columns as a CL description, leaving the '
+        'subject and the "Chromium changes:" block alone, and refuse a '
+        'subject longer than 72 columns, tags included',
+    )
     parsed, extra = parser.parse_known_args(args)
-    return _run_commit(parsed.tagged, parsed.issue, parsed.culprit, extra)
+    return _run_commit(
+        parsed.tagged,
+        parsed.issue,
+        parsed.culprit,
+        extra,
+        force_hook=parsed.force_commit_hook,
+        culprit_in_range=parsed.culprit_in_range,
+        format_message=parsed.format,
+    )

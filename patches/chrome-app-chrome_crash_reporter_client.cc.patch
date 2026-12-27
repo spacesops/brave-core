@@ -1,8 +1,8 @@
 diff --git a/chrome/app/chrome_crash_reporter_client.cc b/chrome/app/chrome_crash_reporter_client.cc
-index fb679c183b368391bc90fcb429e365f17f5b893c..958017307957a163f69274886ba06c557aafc9e6 100644
+index bbf25eea801db4991d26e0e4f30839672efb9a28..31d2829162f272f2e2be1986b534027802710139 100644
 --- a/chrome/app/chrome_crash_reporter_client.cc
 +++ b/chrome/app/chrome_crash_reporter_client.cc
-@@ -180,7 +180,7 @@ bool ChromeCrashReporterClient::IsRunningUnattended() {
+@@ -196,7 +196,7 @@ bool ChromeCrashReporterClient::IsRunningUnattended() {
  }
  
  bool ChromeCrashReporterClient::GetCollectStatsConsent() {

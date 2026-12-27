@@ -1,13 +1,13 @@
 diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/menu_item_view.cc
-index 89ffaf3d3776d270795360f37c5869ae94587242..08a2bed60d21151219ed18ba3568aacf91195269 100644
+index b437b04ba1caeed224ec1fda4828eb0892aa1d80..83f2d2a036291a403cd4baf675815ef4e02a9de1 100644
 --- a/ui/views/controls/menu/menu_item_view.cc
 +++ b/ui/views/controls/menu/menu_item_view.cc
-@@ -1766,7 +1766,7 @@ void MenuItemView::UpdateSelectionBasedState(bool paint_as_selected) {
+@@ -2014,7 +2014,7 @@ void MenuItemView::UpdateSelectionBasedState(bool paint_as_selected) {
          features::IsRoundedIconsEnabled()
              ? vector_icons::kKeyboardArrowRightFlippableIcon
              : vector_icons::kSubmenuArrowChromeRefreshOldIcon,
--        colors.icon_color));
-+        colors.icon_color, 16));
+-        arrow_color));
++        arrow_color, 16));
    }
    MenuDelegate* delegate = GetDelegate();
    if (type_ == Type::kCheckbox && delegate &&

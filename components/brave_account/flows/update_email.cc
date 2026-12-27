@@ -10,8 +10,8 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "brave/components/brave_account/brave_account_service_constants.h"
-#include "brave/components/brave_account/endpoint_client/with_headers.h"
 #include "brave/components/brave_account/flows/make_request.h"
+#include "brave/components/endpoint_client/with_headers.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
 namespace brave_account {
@@ -56,7 +56,7 @@ void UpdateEmail::SendRequest(RequestHandle current_request) {
   // attempt) before issuing the new one.
   current_request = SendCallerOwnedRequest<AuthValidate>(
       std::move(request),
-      base::BindOnce(&UpdateEmail::OnResponse, weak_factory_.GetWeakPtr()));
+      base::BindOnce(&UpdateEmail::OnResponse, base::Unretained(this)));
 
   // Replace normal cadence with the watchdog timer.
   ScheduleRequest(kWatchdogInterval, std::move(current_request));

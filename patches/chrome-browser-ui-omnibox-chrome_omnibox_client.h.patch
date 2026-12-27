@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ui/omnibox/chrome_omnibox_client.h b/chrome/browser/ui/omnibox/chrome_omnibox_client.h
-index 875bccb282bfd1713a84e5cec8397d9becd77089..e98bf352af270e89ef4dbd21f37336e11739157a 100644
+index 8a501a6f62241858c7a3880a2a391066be9d1297..77353e8464efa12878c7ab174225fbd63c666e9b 100644
 --- a/chrome/browser/ui/omnibox/chrome_omnibox_client.h
 +++ b/chrome/browser/ui/omnibox/chrome_omnibox_client.h
-@@ -34,7 +34,7 @@ namespace omnibox {
+@@ -35,7 +35,7 @@ namespace omnibox {
  class OmniboxPopupCloser;
  }  // namespace omnibox
  

@@ -154,7 +154,6 @@ void AddBraveTabThemeColorMixer(ui::ColorProvider* provider,
         kColorBraveSplitViewTileBackgroundHorizontal};
     mixer[kColorBraveSplitViewTileBackgroundBorder] = {
         SkColorSetARGB(0x34, 0xFF, 0xFF, 0xFF)};
-    mixer[kColorBraveSplitViewTileDivider] = {kColorTabDividerFrameActive};
     mixer[kColorBraveVerticalTabActiveBackground] = {
         kColorTabBackgroundInactiveFrameActive};
     mixer[kColorBraveVerticalTabHoveredBackground] = {
@@ -169,8 +168,6 @@ void AddBraveTabThemeColorMixer(ui::ColorProvider* provider,
         &GetSplitViewTileBackgroundColor, key,
         nala::kColorDesktopbrowserTabbarSplitViewBackgroundVertical)};
     mixer[kColorBraveSplitViewTileBackgroundBorder] = {SK_ColorTRANSPARENT};
-    mixer[kColorBraveSplitViewTileDivider] = {
-        nala::kColorDesktopbrowserTabbarSplitViewDivider};
     mixer[kColorBraveVerticalTabActiveBackground] = {
         base::BindRepeating(&GetActiveVerticalTabBackgroundColor, key)};
     mixer[kColorTabBackgroundInactiveHoverFrameActive] = {base::BindRepeating(
@@ -221,6 +218,12 @@ void AddBraveTabThemeColorMixer(ui::ColorProvider* provider,
       ui::ColorTransform(apply_opacity_for_inactive_tab_foreground);
   postprocessing_mixer[kColorTabForegroundInactiveFrameInactive] =
       ui::ColorTransform(apply_opacity_for_inactive_tab_foreground);
+  // Upstream's hover IDs reference the ones above, but references skip
+  // postprocessing mixers, so repeat the adjustment.
+  postprocessing_mixer[kColorTabForegroundInactiveHoverFrameActive] =
+      ui::ColorTransform(apply_opacity_for_inactive_tab_foreground);
+  postprocessing_mixer[kColorTabForegroundInactiveHoverFrameInactive] =
+      ui::ColorTransform(apply_opacity_for_inactive_tab_foreground);
 
 #if defined(TOOLKIT_VIEWS)
   if (!base::FeatureList::IsEnabled(
@@ -250,6 +253,10 @@ void AddBraveTabThemeColorMixer(ui::ColorProvider* provider,
   postprocessing_mixer[kColorTabForegroundInactiveFrameActive] =
       darker_theme::ApplyDarknessFromColor(nala::kColorPrimitiveNeutral60);
   postprocessing_mixer[kColorTabForegroundInactiveFrameInactive] =
+      darker_theme::ApplyDarknessFromColor(nala::kColorPrimitiveNeutral60);
+  postprocessing_mixer[kColorTabForegroundInactiveHoverFrameActive] =
+      darker_theme::ApplyDarknessFromColor(nala::kColorPrimitiveNeutral60);
+  postprocessing_mixer[kColorTabForegroundInactiveHoverFrameInactive] =
       darker_theme::ApplyDarknessFromColor(nala::kColorPrimitiveNeutral60);
 
   // Tab hovered background
@@ -321,8 +328,6 @@ void AddBraveTabPrivateThemeColorMixer(ui::ColorProvider* provider,
       nala::kColorPrimitivePrivateWindow10};
   mixer[kColorBraveSplitViewTileBackgroundVertical] = {
       nala::kColorPrimitivePrivateWindow5};
-  mixer[kColorBraveSplitViewTileDivider] = {
-      nala::kColorPrimitivePrivateWindow20};
   mixer[kColorBraveSplitViewTileBackgroundBorder] = {SK_ColorTRANSPARENT};
 }
 
@@ -339,7 +344,6 @@ void AddBraveTabTorThemeColorMixer(ui::ColorProvider* provider,
       nala::kColorPrimitiveTorWindow10};
   mixer[kColorBraveSplitViewTileBackgroundVertical] = {
       nala::kColorPrimitiveTorWindow5};
-  mixer[kColorBraveSplitViewTileDivider] = {nala::kColorPrimitiveTorWindow20};
   mixer[kColorBraveSplitViewTileBackgroundBorder] = {SK_ColorTRANSPARENT};
 }
 

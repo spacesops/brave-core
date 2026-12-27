@@ -7,6 +7,7 @@ import { assert } from '//resources/js/assert.js'
 import { html, nothing } from '//resources/lit/v3_0/lit.rollup.js'
 import { loadTimeData } from '//resources/js/load_time_data.js'
 
+import './brave_account_features.js'
 import { BraveAccountDetailsElement } from './brave_account_details.js'
 import { ROW_BUTTON_SIZE } from './brave_account_row_base.js'
 import { BraveAccountSettingsStrings } from './brave_components_webui_strings.js'
@@ -80,7 +81,7 @@ export function getHtml(this: BraveAccountDetailsElement) {
               ? html`<leo-button
                   kind="plain"
                   size=${ROW_BUTTON_SIZE}
-                  ?isDisabled=${this.isResendingConfirmationEmail}
+                  ?isDisabled="${this.isResendingConfirmationEmail}"
                   @click=${this.onResendConfirmationEmailLinkClicked}
                 >
                   ${loadTimeData.getString(
@@ -118,7 +119,7 @@ export function getHtml(this: BraveAccountDetailsElement) {
           </div>
         </if>
         <div class="details">
-          <div class="detail">
+          <div class="detail card">
             <div class="label">
               ${loadTimeData.getString(
                 BraveAccountSettingsStrings.SETTINGS_BRAVE_ACCOUNT_EMAIL_ADDRESS_LABEL,
@@ -130,7 +131,7 @@ export function getHtml(this: BraveAccountDetailsElement) {
               .value=${this.truncatedEmail}
             ></leo-input>
           </div>
-          <div class="detail">
+          <div class="detail card">
             <div class="label">
               ${loadTimeData.getString(
                 BraveAccountSettingsStrings.SETTINGS_BRAVE_ACCOUNT_PASSWORD_LABEL,
@@ -146,6 +147,7 @@ export function getHtml(this: BraveAccountDetailsElement) {
               )}
             </leo-button>
           </div>
+          <brave-account-features></brave-account-features>
           <div class="account-actions">
             <leo-button
               kind="plain"

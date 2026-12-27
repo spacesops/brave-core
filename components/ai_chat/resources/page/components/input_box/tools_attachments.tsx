@@ -4,14 +4,18 @@
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import * as React from 'react'
-import Button from '@brave/leo/react/button'
-import Icon from '@brave/leo/react/icon'
-import Tooltip from '@brave/leo/react/tooltip'
+import Button from '@brave/nala/react/button'
+import Icon from '@brave/nala/react/icon'
+import Tooltip from '@brave/nala/react/tooltip'
+import classnames from '$web-common/classnames'
 import { formatLocale, getLocale } from '$web-common/locale'
 import * as Mojom from '../../../common/mojom'
 import { useConversation } from '../../state/conversation_context'
 import WebsiteToolsModal from '../website_tools_modal'
 import styles from './tools_attachments.module.scss'
+
+const WEBSITE_TOOLS_LEARN_MORE_URL =
+  'https://support.brave.app/hc/en-us/articles/50132604817165'
 
 interface Props {
   toolsContent: Mojom.AssociatedContent[]
@@ -30,6 +34,27 @@ function ToolPill(props: {
   const { getContentToolsData: tools } = conversation.api.useGetContentTools(
     props.content.uuid,
   )
+  const pillContent = (
+    <>
+      <img
+        className={styles.toolPillFavicon}
+        src={`//favicon2?size=64&pageUrl=${encodeURIComponent(props.content.url.url)}&allowGoogleServerFallback=0`}
+      />
+      <span className={styles.toolPillTitle}>{props.content.title}</span>
+      {tools.length > 0 && (
+        <span
+          className={styles.toolPillCount}
+          role='img'
+          aria-label={formatLocale(S.CHAT_UI_WEBSITE_TOOLS_LIST_LABEL, {
+            $1: tools.length.toString(),
+          })}
+        >
+          <Icon name='tool-box' />
+          {tools.length}
+        </span>
+      )}
+    </>
+  )
 
   return (
     <div className={styles.toolPill}>
@@ -39,26 +64,10 @@ function ToolPill(props: {
       >
         <button
           type='button'
-          className={styles.toolPillOpen}
+          className={classnames(styles.toolPillContent, styles.toolPillOpen)}
           onClick={props.onOpen}
         >
-          <img
-            className={styles.toolPillFavicon}
-            src={`//favicon2?size=64&pageUrl=${encodeURIComponent(props.content.url.url)}&allowGoogleServerFallback=0`}
-          />
-          <span className={styles.toolPillTitle}>{props.content.title}</span>
-          {tools.length > 0 && (
-            <span
-              className={styles.toolPillCount}
-              role='img'
-              aria-label={formatLocale(S.CHAT_UI_WEBSITE_TOOLS_LIST_LABEL, {
-                $1: tools.length.toString(),
-              })}
-            >
-              <Icon name='tool-box' />
-              {tools.length}
-            </span>
-          )}
+          {pillContent}
         </button>
         <div slot='content'>{props.content.title}</div>
       </Tooltip>
@@ -104,7 +113,14 @@ export default function ToolsAttachments(props: Props) {
             slot='content'
             className={styles.toolsTooltipContent}
           >
-            {getLocale(S.CHAT_UI_TOOLS_ATTACHMENT_TOOLTIP_INFO)}
+            <p>{getLocale(S.CHAT_UI_TOOLS_ATTACHMENT_TOOLTIP_INFO)}</p>
+            <a
+              href={WEBSITE_TOOLS_LEARN_MORE_URL}
+              target='_blank'
+              className={styles.learnMoreLink}
+            >
+              {getLocale(S.CHAT_UI_LEARN_MORE)}
+            </a>
           </div>
         </Tooltip>
       </div>

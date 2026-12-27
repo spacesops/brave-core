@@ -339,6 +339,17 @@ TEST(BlockchainListParseUnitTest, ParseChainList) {
   EXPECT_EQ(18, chain2->decimals);
   EXPECT_EQ(0u, chain2->icon_urls.size());
   EXPECT_EQ(chain2->coin, mojom::CoinType::ETH);
+
+  // Invalid top-level input is rejected.
+  ChainList invalid_result;
+  EXPECT_FALSE(ParseChainList("", &invalid_result));
+  EXPECT_FALSE(ParseChainList("{}", &invalid_result));
+  EXPECT_TRUE(invalid_result.empty());
+
+  // Invalid entries are skipped.
+  EXPECT_TRUE(
+      ParseChainList(R"([3, {}, {"name": "No Chain Id"}])", &invalid_result));
+  EXPECT_TRUE(invalid_result.empty());
 }
 
 TEST(BlockchainListParseUnitTest, ParseCoingeckoIdsMap) {
@@ -372,6 +383,11 @@ TEST(BlockchainListParseUnitTest, ParseCoingeckoIdsMap) {
             "0x1-tools-ai-multi-tool");
 
   EXPECT_FALSE(coingecko_ids_map->contains({"0x2", "0xdeadbeef"}));
+
+  EXPECT_FALSE(ParseCoingeckoIdsMap(""));
+  EXPECT_FALSE(ParseCoingeckoIdsMap("[]"));
+  EXPECT_FALSE(ParseCoingeckoIdsMap(R"({"0x1": 3})"));
+  EXPECT_FALSE(ParseCoingeckoIdsMap(R"({"0x1": {"0xabc": 3}})"));
 }
 
 TEST(BlockchainListParseUnitTest, ParseRestrictedAddressesList) {
@@ -388,11 +404,61 @@ TEST(BlockchainListParseUnitTest, ParseRestrictedAddressesList) {
       ParseRestrictedAddressesList(json);
   ASSERT_TRUE(restricted_addresses_list);
 
-  EXPECT_EQ((*restricted_addresses_list).size(), 4U);
+  ASSERT_EQ(restricted_addresses_list->size(), 4U);
   EXPECT_EQ((*restricted_addresses_list)[0],
             "0xb9ef770b6a5e12e45983c5d80545258aa38f3b78");
   EXPECT_EQ((*restricted_addresses_list)[1],
-            "0xe41d2489571d322189246dafa5ebde1f4699f498");
+            "0xE41D2489571D322189246DAFA5EBDE1F4699F498");
+
+  EXPECT_FALSE(ParseRestrictedAddressesList(""));
+  EXPECT_FALSE(ParseRestrictedAddressesList("[]"));
+  EXPECT_FALSE(ParseRestrictedAddressesList(R"({"addresses": 3})"));
+}
+
+TEST(BlockchainListParseUnitTest, ParsePolkadotRpcUrls) {
+  const std::string json = R"({
+    "polkadot_acala": ["https://acala-rpc-0.aca-api.network"],
+    "polkadot_bifrost": ["https://hk.p.bifrost-rpc.liebi.com"],
+    "polkadot_hydration": ["https://hydration-rpc.n.dwellir.com"],
+    "polkadot_neuroweb": ["https://parachain-rpc.origin-trail.network"],
+    "polkadot_jamton": ["https://rpc.jamton.network"],
+    "kusama_asset_hub": [
+      "https://rpc-asset-hub-kusama.luckyfriday.io",
+      "https://kusama-asset-hub-rpc.polkadot.io"
+    ]
+  })";
+
+  auto rpc_urls = ParsePolkadotRpcUrls(json);
+  ASSERT_TRUE(rpc_urls);
+
+  EXPECT_EQ(rpc_urls->size(), 6U);
+  EXPECT_THAT(rpc_urls->at(mojom::kPolkadotAcala),
+              ElementsAreArray({GURL("https://acala-rpc-0.aca-api.network")}));
+  EXPECT_THAT(rpc_urls->at(mojom::kPolkadotBifrost),
+              ElementsAreArray({GURL("https://hk.p.bifrost-rpc.liebi.com")}));
+  EXPECT_THAT(rpc_urls->at(mojom::kPolkadotHydration),
+              ElementsAreArray({GURL("https://hydration-rpc.n.dwellir.com")}));
+  EXPECT_THAT(
+      rpc_urls->at(mojom::kPolkadotNeuroWeb),
+      ElementsAreArray({GURL("https://parachain-rpc.origin-trail.network")}));
+  EXPECT_THAT(rpc_urls->at(mojom::kPolkadotJamton),
+              ElementsAreArray({GURL("https://rpc.jamton.network")}));
+  EXPECT_THAT(
+      rpc_urls->at(mojom::kPolkadotKusamaHub),
+      ElementsAreArray({GURL("https://rpc-asset-hub-kusama.luckyfriday.io"),
+                        GURL("https://kusama-asset-hub-rpc.polkadot.io")}));
+
+  EXPECT_FALSE(rpc_urls->contains(mojom::kPolkadotMainnet));
+
+  auto result = ParsePolkadotRpcUrls("{}");
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(result->empty());
+
+  EXPECT_FALSE(ParsePolkadotRpcUrls(""));
+  EXPECT_FALSE(ParsePolkadotRpcUrls("[]"));
+  EXPECT_FALSE(ParsePolkadotRpcUrls(R"({"polkadot_acala": "https://a.com"})"));
+  EXPECT_FALSE(ParsePolkadotRpcUrls(R"({"polkadot_acala": [42]})"));
+  EXPECT_FALSE(ParsePolkadotRpcUrls(R"({"polkadot_acala": ["not a url"]})"));
 }
 
 }  // namespace brave_wallet

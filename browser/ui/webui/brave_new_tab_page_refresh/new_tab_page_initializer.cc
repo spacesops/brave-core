@@ -9,10 +9,8 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/check_is_test.h"
 #include "base/feature_list.h"
 #include "base/strings/strcat.h"
-#include "brave/browser/brave_browser_process.h"
 #include "brave/browser/new_tab/new_tab_shows_options.h"
 #include "brave/browser/ntp_background/brave_ntp_custom_background_service_factory.h"
 #include "brave/browser/resources/brave_new_tab_page_refresh/grit/brave_new_tab_page_refresh_generated_map.h"
@@ -21,6 +19,7 @@
 #include "brave/browser/ui/webui/brave_webui_source.h"
 #include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
 #include "brave/components/brave_news/common/buildflags/buildflags.h"
+#include "brave/components/brave_recap/common/features.h"
 #include "brave/components/brave_rewards/core/buildflags/buildflags.h"
 #include "brave/components/brave_search_conversion/pref_names.h"
 #include "brave/components/brave_talk/buildflags/buildflags.h"
@@ -28,11 +27,7 @@
 #include "brave/components/constants/pref_names.h"
 #include "brave/components/constants/webui_url_constants.h"
 #include "brave/components/ntp_background_images/browser/features.h"
-#include "brave/components/ntp_background_images/browser/ntp_background_images_source.h"
 #include "brave/components/ntp_background_images/browser/ntp_custom_images_source.h"
-#include "brave/components/ntp_background_images/browser/sponsored_content/new_tab_takeover/dynamic/ntp_dynamic_new_tab_takeover_source.h"
-#include "brave/components/ntp_background_images/browser/sponsored_content/new_tab_takeover/static/ntp_static_new_tab_takeover_source.h"
-#include "brave/components/ntp_background_images/browser/sponsored_content/site/ntp_sponsored_site_image_source.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/regional_capabilities/regional_capabilities_service_factory.h"
@@ -75,6 +70,7 @@
 
 #if BUILDFLAG(ENABLE_BRAVE_VPN)
 #include "brave/components/brave_vpn/common/brave_vpn_utils.h"
+#include "brave/components/brave_vpn/common/pref_names.h"
 #endif
 
 #if BUILDFLAG(ENABLE_BRAVE_TALK)
@@ -114,15 +110,18 @@ NewTabPageInitializer::~NewTabPageInitializer() = default;
 void NewTabPageInitializer::Initialize() {
   source_ = content::WebUIDataSource::CreateAndAdd(GetProfile(),
                                                    chrome::kChromeUINewTabHost);
+  web_ui_->OverrideTitle(l10n_util::GetStringUTF16(IDS_NEW_TAB_TITLE));
+  AddBackgroundColorToSource(source_, web_ui_->GetWebContents());
 
-  if (brave::ShouldNewTabShowBlankpage(GetProfile())) {
+  if (GetProfile()->IsOffTheRecord() ||
+      brave::ShouldNewTabShowBlankpage(GetProfile())) {
     source_->SetDefaultResource(IDR_BRAVE_BLANK_NEW_TAB_HTML);
-  } else {
-    webui::SetupWebUIDataSource(source_, kBraveNewTabPageRefreshGenerated,
-                                IDR_BRAVE_NEW_TAB_PAGE_HTML);
+    return;
   }
 
-  AddBackgroundColorToSource(source_, web_ui_->GetWebContents());
+  webui::SetupWebUIDataSource(source_, kBraveNewTabPageRefreshGenerated,
+                              IDR_BRAVE_NEW_TAB_PAGE_HTML);
+
   AddCSPOverrides();
   AddLoadTimeValues();
   AddStrings();
@@ -132,11 +131,8 @@ void NewTabPageInitializer::Initialize() {
   AddFaviconDataSource();
   AddCustomImageDataSource();
   AddSanitizedImageDataSource();
-  AddBackgroundImageDataSource();
-  AddSponsoredContentDataSources();
 
   web_ui_->AddRequestableScheme(content::kChromeUIUntrustedScheme);
-  web_ui_->OverrideTitle(l10n_util::GetStringUTF16(IDS_NEW_TAB_TITLE));
 
   content::URLDataSource::Add(GetProfile(),
                               std::make_unique<ThemeSource>(GetProfile()));
@@ -152,7 +148,7 @@ void NewTabPageInitializer::MigrateProfilePrefs(PrefService* prefs) {
     prefs->SetBoolean(brave_talk::prefs::kNewTabPageShowBraveTalk, false);
 #endif
 #if BUILDFLAG(ENABLE_BRAVE_VPN)
-    prefs->SetBoolean(kNewTabPageShowBraveVPN, false);
+    prefs->SetBoolean(brave_vpn::prefs::kNewTabPageShowBraveVPN, false);
 #endif
   }
   prefs->ClearPref(kNewTabPageHideAllWidgets);
@@ -214,6 +210,10 @@ void NewTabPageInitializer::AddLoadTimeValues() {
       base::FeatureList::IsEnabled(
           ntp_background_images::features::kCenterNttCtaButton));
 
+  source_->AddBoolean(
+      "recapFeatureEnabled",
+      base::FeatureList::IsEnabled(brave_recap::features::kBraveRecap));
+
   source_->AddString(
       "ntpSearchDefaultHost",
       GetSearchDefaultHost(
@@ -268,6 +268,7 @@ void NewTabPageInitializer::AddLoadTimeValues() {
   // Required by Brave AI Chat UI.
   source_->AddBoolean("isMobile", false);
   source_->AddBoolean("isHistoryEnabled", false);
+  source_->AddBoolean("isThreadsEnabled", false);
   source_->AddBoolean("isAIChatAgentProfileFeatureEnabled",
                       ai_chat::features::IsAIChatAgentProfileEnabled());
   source_->AddBoolean("isAIChatAgentProfile", profile->IsAIChatAgent());
@@ -336,43 +337,6 @@ void NewTabPageInitializer::AddSanitizedImageDataSource() {
   content::URLDataSource::Add(profile,
                               std::make_unique<BraveSanitizedImageSource>(
                                   profile, /*serve_untrusted=*/false));
-}
-
-void NewTabPageInitializer::AddBackgroundImageDataSource() {
-  auto* background_images_service =
-      g_brave_browser_process->ntp_background_images_service();
-  if (!background_images_service) {
-    CHECK_IS_TEST();
-    return;
-  }
-
-  content::URLDataSource::Add(
-      GetProfile(),
-      std::make_unique<ntp_background_images::NTPBackgroundImagesSource>(
-          background_images_service));
-}
-
-void NewTabPageInitializer::AddSponsoredContentDataSources() {
-  auto* background_images_service =
-      g_brave_browser_process->ntp_background_images_service();
-  if (!background_images_service) {
-    CHECK_IS_TEST();
-    return;
-  }
-
-  auto* profile = GetProfile();
-  content::URLDataSource::Add(
-      profile,
-      std::make_unique<ntp_background_images::NTPStaticNewTabTakeoverSource>(
-          background_images_service));
-  content::URLDataSource::Add(
-      profile,
-      std::make_unique<ntp_background_images::NTPDynamicNewTabTakeoverSource>(
-          background_images_service));
-  content::URLDataSource::Add(
-      profile,
-      std::make_unique<ntp_background_images::NTPSponsoredSiteImageSource>(
-          background_images_service));
 }
 
 }  // namespace brave_new_tab_page_refresh

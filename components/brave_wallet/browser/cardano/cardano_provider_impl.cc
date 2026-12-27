@@ -8,11 +8,13 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/notreached.h"
 #include "brave/components/brave_wallet/browser/brave_wallet_provider_delegate.h"
 #include "brave/components/brave_wallet/browser/brave_wallet_service.h"
 #include "brave/components/brave_wallet/browser/cardano/cardano_api_impl.h"
 #include "brave/components/brave_wallet/browser/cardano/cardano_dapp_utils.h"
+#include "brave/components/brave_wallet/common/common_utils.h"
 #include "components/grit/brave_components_strings.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -30,10 +32,12 @@ constexpr int kAPIErrorRefused = -3;
 CardanoProviderImpl::CardanoProviderImpl(
     BraveWalletService& brave_wallet_service,
     BraveWalletProviderDelegateFactory delegate_factory,
-    const url::Origin& origin)
+    const url::Origin& dapp_origin)
     : brave_wallet_service_(brave_wallet_service),
       delegate_factory_(std::move(delegate_factory)),
-      origin_(origin) {
+      dapp_origin_(dapp_origin) {
+  CHECK(IsValidDappOrigin(dapp_origin_));
+
   brave_wallet_service_->keyring_service()->AddObserver(
       keyring_observer_receiver_.BindNewPipeAndPassRemote());
   delegate_ = delegate_factory_.Run();
@@ -44,7 +48,7 @@ CardanoProviderImpl::~CardanoProviderImpl() = default;
 
 // mojom::CardanoProvider
 void CardanoProviderImpl::IsEnabled(IsEnabledCallback callback) {
-  std::vector<std::string> allowed_accounts;
+  std::vector<mojom::AccountIdPtr> allowed_accounts;
   auto result = EvaluatePermissionsState(allowed_accounts);
   std::move(callback).Run(result == PermissionCheckResult::kHasAllowedAccounts);
 }
@@ -52,12 +56,11 @@ void CardanoProviderImpl::IsEnabled(IsEnabledCallback callback) {
 void CardanoProviderImpl::Enable(EnableCallback callback) {
   delegate_->WalletInteractionDetected();
 
-  RequestCardanoPermissions(std::move(callback), origin_);
+  RequestCardanoPermissions(std::move(callback));
 }
 
-void CardanoProviderImpl::RequestCardanoPermissions(EnableCallback callback,
-                                                    const url::Origin& origin) {
-  std::vector<std::string> allowed_accounts;
+void CardanoProviderImpl::RequestCardanoPermissions(EnableCallback callback) {
+  std::vector<mojom::AccountIdPtr> allowed_accounts;
   auto state = EvaluatePermissionsState(allowed_accounts);
 
   switch (state) {
@@ -88,7 +91,7 @@ void CardanoProviderImpl::RequestCardanoPermissions(EnableCallback callback,
 
     case PermissionCheckResult::kNoAccounts:
       if (!wallet_page_shown_) {
-        delegate_->ShowAccountCreation(mojom::CoinType::ADA, origin_);
+        delegate_->ShowAccountCreation(mojom::CoinType::ADA, dapp_origin_);
         wallet_page_shown_ = true;
       }
       std::move(callback).Run(
@@ -112,39 +115,29 @@ void CardanoProviderImpl::RequestCardanoPermissions(EnableCallback callback,
         return;
       }
       pending_request_cardano_permissions_callback_ = std::move(callback);
-      pending_request_cardano_permissions_origin_ = origin;
 
       brave_wallet_service_->keyring_service()->RequestUnlock();
-      delegate_->ShowPanel(origin_);
+      delegate_->ShowPanel(dapp_origin_);
       return;
 
-    case PermissionCheckResult::kGetAllowedAccountsFailed:
-      return std::move(callback).Run(
-          mojo::NullRemote(),
-          mojom::CardanoProviderErrorBundle::New(
-              kAPIErrorInternalError,
-              l10n_util::GetStringUTF8(IDS_WALLET_USER_REJECTED_REQUEST),
-              nullptr));
-
     case PermissionCheckResult::kHasAllowedAccounts:
-      return OnRequestCardanoPermissions(std::move(callback), origin,
+      return OnRequestCardanoPermissions(std::move(callback),
                                          mojom::RequestPermissionsError::kNone,
-                                         allowed_accounts);
+                                         std::move(allowed_accounts));
 
     case PermissionCheckResult::kNeedsPermissionRequest:
-      auto cardano_account_ids = GetCardanoAccountPermissionIdentifiers(
-          brave_wallet_service_->keyring_service());
+      auto cardano_account_ids =
+          GetCardanoAccountIds(brave_wallet_service_->keyring_service());
       return delegate_->RequestPermissions(
-          mojom::CoinType::ADA, cardano_account_ids, origin,
+          cardano_account_ids, dapp_origin_,
           base::BindOnce(&CardanoProviderImpl::OnRequestCardanoPermissions,
-                         weak_ptr_factory_.GetWeakPtr(), std::move(callback),
-                         origin));
+                         weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
   }
 }
 
 CardanoProviderImpl::PermissionCheckResult
 CardanoProviderImpl::EvaluatePermissionsState(
-    std::vector<std::string>& allowed_accounts) {
+    std::vector<mojom::AccountIdPtr>& allowed_accounts) {
   if (!delegate_->IsTabVisible()) {
     return PermissionCheckResult::kTabInactive;
   }
@@ -157,8 +150,8 @@ CardanoProviderImpl::EvaluatePermissionsState(
     return PermissionCheckResult::kWalletNotCreated;
   }
 
-  auto cardano_account_ids = GetCardanoAccountPermissionIdentifiers(
-      brave_wallet_service_->keyring_service());
+  auto cardano_account_ids =
+      GetCardanoAccountIds(brave_wallet_service_->keyring_service());
 
   if (cardano_account_ids.empty()) {
     return PermissionCheckResult::kNoAccounts;
@@ -168,27 +161,19 @@ CardanoProviderImpl::EvaluatePermissionsState(
     return PermissionCheckResult::kWalletLocked;
   }
 
-  auto allowed_accounts_value =
-      delegate_->GetAllowedAccounts(mojom::CoinType::ADA, cardano_account_ids);
+  allowed_accounts = delegate_->GetAllowedAccounts(cardano_account_ids);
 
-  if (!allowed_accounts_value) {
-    return PermissionCheckResult::kGetAllowedAccountsFailed;
-  }
-
-  if (allowed_accounts_value->empty()) {
+  if (allowed_accounts.empty()) {
     return PermissionCheckResult::kNeedsPermissionRequest;
   }
-
-  allowed_accounts = *allowed_accounts_value;
 
   return PermissionCheckResult::kHasAllowedAccounts;
 }
 
 void CardanoProviderImpl::OnRequestCardanoPermissions(
     EnableCallback callback,
-    const url::Origin& origin,
     mojom::RequestPermissionsError error,
-    const std::optional<std::vector<std::string>>& allowed_accounts) {
+    std::vector<mojom::AccountIdPtr> allowed_accounts) {
   bool success = error == mojom::RequestPermissionsError::kNone;
 
   if (!success) {
@@ -236,7 +221,7 @@ void CardanoProviderImpl::OnRequestCardanoPermissions(
   cardano_api_receivers_.Add(
       std::make_unique<CardanoApiImpl>(brave_wallet_service_.get(),
                                        delegate_factory_.Run(),
-                                       account_id.Clone(), origin_),
+                                       account_id.Clone(), dapp_origin_),
       cardano_api_remote.InitWithNewPipeAndPassReceiver());
 
   std::move(callback).Run(std::move(cardano_api_remote), nullptr);
@@ -251,8 +236,7 @@ void CardanoProviderImpl::Locked() {}
 void CardanoProviderImpl::Unlocked() {
   if (pending_request_cardano_permissions_callback_) {
     RequestCardanoPermissions(
-        std::move(pending_request_cardano_permissions_callback_),
-        std::move(pending_request_cardano_permissions_origin_));
+        std::move(pending_request_cardano_permissions_callback_));
   }
 }
 

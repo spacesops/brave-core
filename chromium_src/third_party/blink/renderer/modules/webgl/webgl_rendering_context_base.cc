@@ -9,7 +9,6 @@
 
 #include "brave/third_party/blink/renderer/bindings/core/webgl/webgl_farbled_extension_handler.h"
 #include "brave/third_party/blink/renderer/core/farbling/brave_session_cache.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/bindings/modules/v8/webgl_any.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -27,12 +26,13 @@ enum class WebGLDebugRendererInfoType {
   RENDERER,
 };
 
-bool AllowFingerprintingForHost(blink::CanvasRenderingContextHost* host,
-                                const bool is_webgl2) {
+bool IsStrictFingerprintingEnabledForHost(
+    blink::CanvasRenderingContextHost* host,
+    const bool is_webgl2) {
   if (!host) {
-    return true;
+    return false;
   }
-  return brave::AllowFingerprinting(
+  return brave::IsStrictFingerprintingEnabled(
       host->GetTopExecutionContext(),
       is_webgl2 ? ContentSettingsType::BRAVE_WEBCOMPAT_WEBGL2
                 : ContentSettingsType::BRAVE_WEBCOMPAT_WEBGL);
@@ -56,10 +56,7 @@ blink::ScriptValue GetWebGLDebugInfoValue(
     case BraveFarblingLevel::OFF:
       return original_script_value;
     case BraveFarblingLevel::BALANCED:
-      return base::FeatureList::IsEnabled(
-                 blink::features::kWebGLBalancedFingerprintingProtection)
-                 ? blink::WebGLAny(script_state, blink::String("Brave"))
-                 : original_script_value;
+      return blink::WebGLAny(script_state, blink::String("Brave"));
     case BraveFarblingLevel::MAXIMUM:
       return blink::WebGLAny(
           script_state,
@@ -77,39 +74,39 @@ blink::ScriptValue GetWebGLDebugInfoValue(
 
 }  // namespace
 
-#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_RETURN      \
-  if (!AllowFingerprintingForHost(Host(), IsWebGL2())) \
+#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_RETURN               \
+  if (IsStrictFingerprintingEnabledForHost(Host(), IsWebGL2())) \
     return;
 
-#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_NULLPTR     \
-  if (!AllowFingerprintingForHost(Host(), IsWebGL2())) \
+#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_NULLPTR              \
+  if (IsStrictFingerprintingEnabledForHost(Host(), IsWebGL2())) \
     return nullptr;
 
-#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_NULLOPT     \
-  if (!AllowFingerprintingForHost(Host(), IsWebGL2())) \
+#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_NULLOPT              \
+  if (IsStrictFingerprintingEnabledForHost(Host(), IsWebGL2())) \
     return std::nullopt;
 
-#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_ZERO        \
-  if (!AllowFingerprintingForHost(Host(), IsWebGL2())) \
+#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_ZERO                 \
+  if (IsStrictFingerprintingEnabledForHost(Host(), IsWebGL2())) \
     return 0;
 
-#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_MINUS_ONE   \
-  if (!AllowFingerprintingForHost(Host(), IsWebGL2())) \
+#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_MINUS_ONE            \
+  if (IsStrictFingerprintingEnabledForHost(Host(), IsWebGL2())) \
     return -1;
 
-#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_SCRIPT_VALUE \
-  if (!AllowFingerprintingForHost(Host(), IsWebGL2()))  \
+#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_SCRIPT_VALUE         \
+  if (IsStrictFingerprintingEnabledForHost(Host(), IsWebGL2())) \
     return ScriptValue::CreateNull(v8::Isolate::GetCurrent());
 
-#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_STRING      \
-  if (!AllowFingerprintingForHost(Host(), IsWebGL2())) \
+#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_STRING               \
+  if (IsStrictFingerprintingEnabledForHost(Host(), IsWebGL2())) \
     return String();
 
-#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_GETSHADERINFOLOG \
-  if (!AllowFingerprintingForHost(Host(), IsWebGL2())) {    \
-    range[0] = 0;                                           \
-    range[1] = 0;                                           \
-    precision = 0;                                          \
+#define BRAVE_WEBGL_RENDERING_CONTEXT_BASE_GETSHADERINFOLOG       \
+  if (IsStrictFingerprintingEnabledForHost(Host(), IsWebGL2())) { \
+    range[0] = 0;                                                 \
+    range[1] = 0;                                                 \
+    precision = 0;                                                \
   }
 
 #define BRAVE_WEBGL_GET_PARAMETER_UNMASKED_RENDERER                 \
@@ -172,10 +169,8 @@ WebGLRenderingContextBase::getSupportedExtensions() {
                    BraveFarblingLevel::OFF)
              : BraveFarblingLevel::OFF;
 
-  // Balanced case + feature flag: Farble the extension set.
-  if (level == BraveFarblingLevel::BALANCED &&
-      base::FeatureList::IsEnabled(
-          features::kWebGLBalancedFingerprintingProtection)) {
+  // Balanced case: Farble the extension set.
+  if (level == BraveFarblingLevel::BALANCED) {
     WebGLFarbledExtensionHandler* handler = CreateOrGetFarblingExtensionHandler(
         Host()->GetTopExecutionContext(), IsWebGL2());
     real_extensions.value().push_back(handler->GetExtensionName());
@@ -217,9 +212,7 @@ ScriptObject WebGLRenderingContextBase::getExtension(ScriptState* script_state,
   }
 
   // Special case if the |name| was farbled.
-  if (level == BraveFarblingLevel::BALANCED &&
-      base::FeatureList::IsEnabled(
-          features::kWebGLBalancedFingerprintingProtection)) {
+  if (level == BraveFarblingLevel::BALANCED) {
     WebGLFarbledExtensionHandler* handler = CreateOrGetFarblingExtensionHandler(
         Host()->GetTopExecutionContext(), IsWebGL2());
     // Client is asking for the farbled script value. EqualIgnoringAsciiCase to

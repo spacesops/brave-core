@@ -8,18 +8,15 @@
 #include <memory>
 #include <utility>
 
-#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/run_loop.h"
-#include "base/task/sequenced_task_runner.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "brave/components/brave_account/brave_account_state_prefs.h"
-#include "brave/components/brave_account/endpoint_client/json_test_endpoint_bodies.h"
-#include "brave/components/brave_account/endpoint_client/request_types.h"
-#include "brave/components/brave_account/endpoint_client/response.h"
-#include "brave/components/brave_account/endpoint_client/test_support.h"
 #include "brave/components/brave_account/prefs.h"
+#include "brave/components/endpoint_client/json_test_endpoint_bodies.h"
+#include "brave/components/endpoint_client/request_types.h"
+#include "brave/components/endpoint_client/response.h"
+#include "brave/components/endpoint_client/test_support.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/os_crypt/async/common/encryptor.h"
 #include "components/prefs/testing_pref_service.h"
@@ -35,7 +32,8 @@ namespace brave_account {
 namespace {
 
 struct TestEndpoint {
-  using Request = endpoint_client::POST<endpoint_client::JSONRequestBody>;
+  using Request =
+      endpoint_client::Post<endpoint_client::JSONNonEmptyRequestBody>;
   using Response = endpoint_client::Response<endpoint_client::JSONSuccessBody,
                                              endpoint_client::JSONErrorBody>;
   static GURL URL() { return GURL("https://example.com/api/query"); }
@@ -43,14 +41,13 @@ struct TestEndpoint {
 
 class TestFlow : public FlowBase {
  public:
-  TestFlow(AccountStatePrefs& account_state_prefs,
-           scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-           const os_crypt_async::Encryptor& encryptor)
-      : FlowBase(account_state_prefs,
-                 std::move(url_loader_factory),
-                 encryptor) {}
-
+  using FlowBase::FlowBase;
   using FlowBase::SendFlowOwnedRequest;
+
+  void OnResponse(base::OnceCallback<void(TestEndpoint::Response)> callback,
+                  TestEndpoint::Response response) {
+    std::move(callback).Run(std::move(response));
+  }
 };
 
 class FlowBaseTest : public testing::Test {
@@ -62,18 +59,6 @@ class FlowBaseTest : public testing::Test {
     flow_ = std::make_unique<TestFlow>(
         *account_state_prefs_, test_url_loader_factory_.GetSafeWeakWrapper(),
         *encryptor_);
-  }
-
-  void TearDown() override {
-    // Cancelling a request frees its `SimpleURLLoader` via `DeleteSoon()`
-    // (see `~RequestHandleDeleter`), and `~TaskEnvironment` drops pending
-    // tasks instead of running them - so without draining here, LSAN reports
-    // the loader as leaked. The deletion task is already queued on this
-    // sequence, so a quit closure posted behind it runs strictly after it.
-    base::RunLoop run_loop;
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, run_loop.QuitClosure());
-    run_loop.Run();
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -95,8 +80,8 @@ TEST_F(FlowBaseTest, FlowOwnedRequest_DeliversResponse) {
                                                      .net_error = net::OK,
                                                  });
   base::test::TestFuture<TestEndpoint::Response> future;
-  flow_->SendFlowOwnedRequest<TestEndpoint>(TestEndpoint::Request(),
-                                            future.GetCallback());
+  flow_->SendFlowOwnedRequest<TestEndpoint>(
+      TestEndpoint::Request(), &TestFlow::OnResponse, future.GetCallback());
   EXPECT_TRUE(future.Wait());
 }
 
@@ -105,13 +90,9 @@ TEST_F(FlowBaseTest, FlowOwnedRequest_DeliversResponse) {
 // destroyed, and the user callback must never run.
 TEST_F(FlowBaseTest, FlowOwnedRequest_DestructionCancelsPendingRequest) {
   base::test::TestFuture<TestEndpoint::Response> future;
-  flow_->SendFlowOwnedRequest<TestEndpoint>(TestEndpoint::Request(),
-                                            future.GetCallback());
+  flow_->SendFlowOwnedRequest<TestEndpoint>(
+      TestEndpoint::Request(), &TestFlow::OnResponse, future.GetCallback());
   flow_.reset();
-  base::RunLoop run_loop;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
   EXPECT_FALSE(future.IsReady());
 }
 

@@ -1,11 +1,11 @@
 diff --git a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabListEditorManager.java b/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabListEditorManager.java
-index 5a0d216ade8854fa7ca3faa59853ebe35270b473..4133fb6c3b0106f28c896a59f9524cc7c94a3504 100644
+index ef99736b6c4e644124f840f644961acdbc654860..3b7023ff64372abc5c364dc7e510f0a2954718ce 100644
 --- a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabListEditorManager.java
 +++ b/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabListEditorManager.java
-@@ -59,7 +59,7 @@ public class TabListEditorManager {
-     private final Supplier<@Nullable TabGroupUiActionHandler> mTabGroupUiActionHandlerSupplier;
+@@ -62,7 +62,7 @@ public class TabListEditorManager {
  
      private @Nullable TabListEditorCoordinator mTabListEditorCoordinator;
+     private @Nullable TabListDataProvider mDataProvider;
 -    private @Nullable List<TabListEditorAction> mTabListEditorActions;
 +    protected @Nullable List<TabListEditorAction> mTabListEditorActions;
  

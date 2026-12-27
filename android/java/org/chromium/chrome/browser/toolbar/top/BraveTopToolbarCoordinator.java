@@ -6,12 +6,12 @@
 package org.chromium.chrome.browser.toolbar.top;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.view.View;
 import android.view.View.OnLongClickListener;
 
 import androidx.annotation.ColorInt;
 
+import org.chromium.base.Callback;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
@@ -22,9 +22,11 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
 import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsVisibilityDelegate;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
+import org.chromium.chrome.browser.download.DownloadToolbarButtonState;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.omnibox.OmniboxStub;
+import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObscuringHandler;
@@ -120,7 +122,10 @@ public class BraveTopToolbarCoordinator extends TopToolbarCoordinator {
             ModalDialogManager modalDialogManager,
             SnackbarManager snackbarManager,
             Runnable onSigninTapped,
-            boolean suppressTabStripAtStart) {
+            NonNullObservableSupplier<DownloadToolbarButtonState> downloadButtonStateSupplier,
+            Callback<Boolean> onDownloadButtonClicked,
+            boolean suppressTabStripAtStart,
+            OmniboxResourceProvider omniboxResourceProvider) {
         super(
                 controlContainer,
                 toolbarLayout,
@@ -167,7 +172,10 @@ public class BraveTopToolbarCoordinator extends TopToolbarCoordinator {
                 modalDialogManager,
                 snackbarManager,
                 onSigninTapped,
-                suppressTabStripAtStart);
+                downloadButtonStateSupplier,
+                onDownloadButtonClicked,
+                suppressTabStripAtStart,
+                omniboxResourceProvider);
 
         mBraveToolbarLayout = toolbarLayout;
         mBraveMenuButtonCoordinator = browsingModeMenuButtonCoordinator;
@@ -220,11 +228,6 @@ public class BraveTopToolbarCoordinator extends TopToolbarCoordinator {
                 toolbarPhone.mToolbarBackgroundColorForNtp =
                         BottomBarUtils.getBottomBarBackgroundColor(
                                 toolbarContext, /* isIncognito= */ false);
-                // The default light location bar color is too close to the bottom bar's.
-                if (!BraveDynamicColors.isDynamicColorsEnabled()
-                        && !ColorUtils.inNightMode(toolbarContext)) {
-                    toolbarPhone.mLocationBarBackgroundColorForNtp = Color.WHITE;
-                }
             }
         }
     }

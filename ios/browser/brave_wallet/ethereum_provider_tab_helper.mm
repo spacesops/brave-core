@@ -22,6 +22,7 @@
 #include "base/values.h"
 #include "brave/components/brave_wallet/browser/brave_wallet_utils.h"
 #include "brave/components/brave_wallet/browser/ethereum_provider_impl.h"
+#include "brave/components/brave_wallet/common/common_utils.h"
 #include "brave/components/brave_wallet/common/web_ui_constants.h"
 #include "brave/ios/browser/api/brave_wallet/brave_wallet_provider_delegate_ios+private.h"
 #include "brave/ios/browser/brave_wallet/brave_wallet_service_factory.h"
@@ -132,7 +133,7 @@ void EthereumProviderTabHelper::MaybeCreateForWebState(
   BraveWalletService* brave_wallet_service =
       BraveWalletServiceFactory::GetServiceForState(profile);
   HostContentSettingsMap* settings_map =
-      ios::HostContentSettingsMapFactory::GetForProfile(profile);
+      ios::HostContentSettingsMapFactory::GetForProfile(profile).get();
   if (!brave_wallet_service || !settings_map) {
     return;
   }
@@ -201,9 +202,9 @@ void EthereumProviderTabHelper::OnChainChangedGetChainId(
 
   // Temporary fix for #5404: the dapp is not updated on chain change without a
   // reload, so - like MetaMask - reload the tab on chain changes.
-  const GURL visible_url = web_state_->GetVisibleURL();
-  const bool is_wallet_webui_page = visible_url.scheme() == kChromeUIScheme &&
-                                    visible_url.host() == kWalletPageHost;
+  const GURL committed_url = web_state_->GetLastCommittedURL();
+  const bool is_wallet_webui_page = committed_url.scheme() == kChromeUIScheme &&
+                                    committed_url.host() == kWalletPageHost;
   if (web_state_ && !is_wallet_webui_page) {
     web_state_->GetNavigationManager()->Reload(web::ReloadType::NORMAL,
                                                /*check_for_repost=*/false);
@@ -252,16 +253,16 @@ void EthereumProviderTabHelper::OnGetChainIdForProperties(
           {"if (window.ethereum) { window.ethereum.networkVersion = ",
            ValueOrUndefined(std::move(network_version)), " }"})));
 
-  // `selectedAddress` is the first allowed account (quoted), or bare
-  // `undefined` when the keyring is locked / there are no allowed accounts.
-  // `GetAllowedAccounts(false)` already returns nullopt when the keyring is
-  // locked.
+  // `selectedAddress` is the first allowed account (quoted, lowercased), or
+  // bare `undefined` when the keyring is locked / there are no allowed
+  // accounts. `GetAllowedAccounts(false)` already returns an empty list when
+  // the keyring is locked.
   base::Value selected_address;
-  std::optional<std::vector<std::string>> allowed_accounts =
+  auto allowed_accounts =
       provider_->GetAllowedAccounts(/*include_accounts_when_locked=*/false);
-  if (allowed_accounts && !allowed_accounts->empty()) {
-    selected_address =
-        base::Value(base::StrCat({"\"", allowed_accounts->front(), "\""}));
+  if (!allowed_accounts.empty()) {
+    selected_address = base::Value(base::StrCat(
+        {"\"", base::ToLowerASCII(allowed_accounts.front()->address), "\""}));
   }
   ExecuteJavaScript(
       web_state_,
@@ -282,11 +283,15 @@ void EthereumProviderTabHelper::CreateProvider() {
     return;
   }
 
+  url::Origin origin = url::Origin::Create(web_state_->GetLastCommittedURL());
+  if (!IsValidDappOrigin(origin)) {
+    return;
+  }
+
   provider_ = std::make_unique<EthereumProviderImpl>(
       host_content_settings_map_, brave_wallet_service_,
       std::make_unique<BraveWalletProviderDelegateBridge>(bridge_),
-      profile->GetPrefs(),
-      url::Origin::Create(web_state_->GetLastCommittedURL()));
+      profile->GetPrefs(), origin);
 
   // Register this tab helper as the provider's events listener so the provider
   // can emit `chainChanged` / `accountsChanged` / `message` events to the page.

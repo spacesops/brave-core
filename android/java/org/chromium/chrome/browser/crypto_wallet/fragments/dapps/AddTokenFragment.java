@@ -19,8 +19,8 @@ import android.widget.TextView;
 
 import org.chromium.base.Log;
 import org.chromium.brave_wallet.mojom.AddSuggestTokenRequest;
+import org.chromium.brave_wallet.mojom.DappOriginInfo;
 import org.chromium.brave_wallet.mojom.NetworkInfo;
-import org.chromium.brave_wallet.mojom.OriginInfo;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.app.domain.WalletModel;
@@ -28,6 +28,7 @@ import org.chromium.chrome.browser.crypto_wallet.BlockchainRegistryFactory;
 import org.chromium.chrome.browser.crypto_wallet.activities.BraveWalletBaseActivity;
 import org.chromium.chrome.browser.crypto_wallet.util.JavaUtils;
 import org.chromium.chrome.browser.crypto_wallet.util.Utils;
+import org.chromium.chrome.browser.custom_layout.DelayedButton;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -36,7 +37,7 @@ public class AddTokenFragment extends BaseDAppsFragment {
     private static final String TAG = "AddTokenFragment";
     private AddSuggestTokenRequest mCurrentAddSuggestTokenRequest;
     private Button mBtCancel;
-    private Button mBtAdd;
+    private DelayedButton mBtAdd;
     private TextView mNetworkName;
     private TextView mWebSite;
     private TextView mTokenName;
@@ -94,6 +95,7 @@ public class AddTokenFragment extends BaseDAppsFragment {
                                 return;
                             }
                             mCurrentAddSuggestTokenRequest = requests[0];
+                            mBtAdd.restartDelay();
                             NetworkInfo selectedNetwork =
                                     mWalletModel
                                             .getNetworkModel()
@@ -124,13 +126,13 @@ public class AddTokenFragment extends BaseDAppsFragment {
                                             }
                                         });
                             }
-                            fillOriginInfo(mCurrentAddSuggestTokenRequest.origin);
+                            fillOriginInfo(mCurrentAddSuggestTokenRequest.dappOriginInfo);
                             initToken();
                             updateNetwork(selectedNetwork);
                         });
     }
 
-    private void fillOriginInfo(OriginInfo originInfo) {
+    private void fillOriginInfo(DappOriginInfo originInfo) {
         if (originInfo != null && URLUtil.isValidUrl(originInfo.originSpec)) {
             mWebSite.setText(Utils.geteTldSpanned(originInfo));
         }

@@ -28,8 +28,9 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @protocol AIChatUIHandlerBridge;
-@protocol BraveAccountDialogOpenerBridge;
+@protocol BraveAccountScreenOpenerBridge;
 @protocol WalletPageHandlerBridge;
+@protocol BraveRecapPageHandlerBridge;
 @protocol AIChatAssociatedContentPageFetcher;
 @protocol ProfileBridge;
 @protocol LoginsTabHelperBridge;
@@ -40,6 +41,7 @@ NS_ASSUME_NONNULL_BEGIN
 @protocol PrintHandler;
 @protocol RequestBlockingTabHelperBridge;
 @protocol CosmeticFilteringTabHelperBridge;
+@protocol ElementPickerTabHelperBridge;
 @protocol ScriptletsTabHelperBridge;
 @protocol BraveWalletProviderDelegate;
 
@@ -78,6 +80,10 @@ CWV_EXPORT
 - (nullable NSString*)webView:(CWVWebView*)webView
     userAgentForUserAgentType:(CWVUserAgentType)userAgentType
                       request:(NSURLRequest*)request;
+/// Asks the delegate for a replacement request to use for a main frame
+/// navigation's main resource load. Only used on iOS 27+.
+- (nullable NSURLRequest*)webView:(CWVWebView*)webView
+       alternateRequestForRequest:(NSURLRequest*)request;
 /// Notifies the delegate that basic authentication is required to access the
 /// requested resource
 - (void)webView:(CWVWebView*)webView
@@ -91,12 +97,15 @@ CWV_EXPORT
 - (void)webViewDidRedirectNavigation:(CWVWebView*)webView;
 // An alternative to -[id<CWVNavigationDelegate>
 // webView:decidePolicyForNavigationAction:decisionHandler:] which provides
-// additional request info found in WebPolicyDecider
+// additional request info found in WebPolicyDecider. Passing a non-nil error
+// with `CWVNavigationActionPolicyCancel` displays an error page for that error
+// in place of the navigation's URL.
 - (void)webView:(CWVWebView*)webView
     decidePolicyForBraveNavigationAction:
         (BraveNavigationAction*)navigationAction
-                         decisionHandler:(void (^)(CWVNavigationActionPolicy))
-                                             decisionHandler;
+                         decisionHandler:
+                             (void (^)(CWVNavigationActionPolicy,
+                                       NSError* _Nullable))decisionHandler;
 /// Noifies the delegate that a navigation did commit on the same document
 /// (reference fragment navigations, pushState/replaceState, same document
 /// history navigation)
@@ -190,9 +199,9 @@ CWV_EXPORT
 /// Set before loading brave://account; read back by the page through
 /// `brave_account::mojom::DialogController::GetDialogMode()`.
 @property(nonatomic) BraveAccountDialogMode braveAccountDialogMode;
-/// A bridge for opening the Brave Account dialog over the WebUI page.
-@property(nonatomic, weak, nullable) id<BraveAccountDialogOpenerBridge>
-    braveAccountDialogOpener;
+/// A bridge for opening the screens the WebUI page asks for.
+@property(nonatomic, weak, nullable) id<BraveAccountScreenOpenerBridge>
+    braveAccountScreenOpener;
 @end
 
 CWV_EXPORT
@@ -203,6 +212,13 @@ CWV_EXPORT
 /// A bridge for handling wallet provider actions
 @property(nonatomic, weak, nullable) id<BraveWalletProviderDelegate>
     walletProviderDelegate;
+@end
+
+CWV_EXPORT
+@interface BraveWebView (BraveRecap)
+/// A bridge for handling brave://recap WebUI page actions
+@property(nonatomic, weak, nullable) id<BraveRecapPageHandlerBridge>
+    braveRecapPageHandler;
 @end
 
 CWV_EXPORT
@@ -229,18 +245,6 @@ CWV_EXPORT
 @interface BraveWebView (Logins)
 /// A bridge for handling Logins script messages
 - (void)setLoginsHelper:(id<LoginsTabHelperBridge>)loginsHelper;
-@end
-
-CWV_EXPORT
-@interface BraveWebView (DocumentFetch)
-/// Downloads the resource at `url` using an XHR in the page context and
-/// delivers the result to `completionHandler`. On success `data` contains the
-/// response body and `statusCode` is the HTTP status code. On failure (no main
-/// frame, network error, etc.) `statusCode` is 0 and `data` is nil.
-- (void)downloadDocumentAtURL:(NSURL*)url
-            completionHandler:
-                (void (^)(NSInteger statusCode,
-                          NSData* _Nullable data))completionHandler;
 @end
 
 CWV_EXPORT
@@ -315,6 +319,16 @@ CWV_EXPORT
 /// A bridge for Cosmetic Filtering javascript feature
 - (void)setCosmeticFilteringTabHelperBridge:
     (id<CosmeticFilteringTabHelperBridge>)bridge;
+@end
+
+CWV_EXPORT
+@interface BraveWebView (ElementPicker)
+/// A bridge for the Element Picker javascript feature
+- (void)setElementPickerTabHelperBridge:
+    (id<ElementPickerTabHelperBridge>)bridge;
+/// Injects and shows the element picker in this web view's main frame. If the
+/// picker is already showing it is un-minimized instead.
+- (void)showElementPicker;
 @end
 
 CWV_EXPORT

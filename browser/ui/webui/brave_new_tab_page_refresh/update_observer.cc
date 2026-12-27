@@ -12,8 +12,10 @@
 #include "brave/browser/ui/webui/brave_new_tab_page_refresh/top_sites_facade.h"
 #include "brave/components/brave_ads/buildflags/buildflags.h"
 #include "brave/components/brave_perf_predictor/common/pref_names.h"
+#include "brave/components/brave_recap/common/pref_names.h"
 #include "brave/components/brave_rewards/core/buildflags/buildflags.h"
 #include "brave/components/brave_search_conversion/pref_names.h"
+#include "brave/components/brave_shields/core/common/pref_names.h"
 #include "brave/components/brave_talk/buildflags/buildflags.h"
 #include "brave/components/brave_vpn/common/buildflags/buildflags.h"
 #include "brave/components/constants/pref_names.h"
@@ -31,6 +33,10 @@
 
 #if BUILDFLAG(ENABLE_BRAVE_TALK)
 #include "brave/components/brave_talk/pref_names.h"
+#endif
+
+#if BUILDFLAG(ENABLE_BRAVE_VPN)
+#include "brave/components/brave_vpn/common/pref_names.h"
 #endif
 
 namespace brave_new_tab_page_refresh {
@@ -63,8 +69,11 @@ UpdateObserver::UpdateObserver(PrefService& pref_service,
   AddPrefListener(kNewTabPageClockFormat, Source::kClock);
 
   AddPrefListener(kNewTabPageShowStats, Source::kShieldsStats);
-  AddPrefListener(kAdsBlocked, Source::kShieldsStats);
-  AddPrefListener(kTrackersBlocked, Source::kShieldsStats);
+  AddPrefListener(brave_recap::prefs::kNewTabPageRecapPromoDismissedVersion,
+                  Source::kShieldsStats);
+  AddPrefListener(brave_shields::prefs::kAdsBlocked, Source::kShieldsStats);
+  AddPrefListener(brave_shields::prefs::kTrackersBlocked,
+                  Source::kShieldsStats);
   AddPrefListener(brave_perf_predictor::prefs::kBandwidthSavedBytes,
                   Source::kShieldsStats);
 
@@ -78,7 +87,7 @@ UpdateObserver::UpdateObserver(PrefService& pref_service,
 #endif
 
 #if BUILDFLAG(ENABLE_BRAVE_VPN)
-  AddPrefListener(kNewTabPageShowBraveVPN, Source::kVPN);
+  AddPrefListener(brave_vpn::prefs::kNewTabPageShowBraveVPN, Source::kVPN);
 #endif
 
   if (top_sites_facade) {

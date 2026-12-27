@@ -6,6 +6,9 @@
 # You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 
+# Replaces every "Google" except "Google Play".
+GOOGLE_BRANDING_PATTERN = r'(Google)(?!\sPlay)'
+
 # Strings we want to replace but that we also replace automatically
 # for XTB files
 branding_replacements = [
@@ -19,7 +22,7 @@ branding_replacements = [
     ),
     (r'The\sChromium\sAuthors', r'Brave Software Inc'),
     (r'Google\sChrome', r'Brave'),
-    (r'(Google)(?!\sPlay)', r'Brave'),
+    (GOOGLE_BRANDING_PATTERN, r'Brave'),
     (r'Chromium', r'Brave'),
     (r'Chrome', r'Brave'),
     (r'क्रोमियम', r'Brave'),  # Chromium in Hindi
@@ -37,6 +40,9 @@ default_replacements = [
     (r'Incognito', r'Private'),
     (r'inco&gnito', r'&private'),
     (r'Inco&gnito', r'&Private'),
+    # TODO(https://github.com/brave/brave-browser/issues/60062): Remove once
+    # Brave Password Manager supports passkeys.
+    (r'Passwords · Passkeys', r'Passwords'),
 ]
 
 
@@ -76,6 +82,33 @@ fixup_replacements = [
 ]
 
 
+# Declined or mistyped brand forms that the language-agnostic rules above miss,
+# keyed by locale. Applied to XTB translations after the rules above.
+language_branding_replacements = {
+    'cs': [(r'\bChromu\b', r'Brave')],
+    # Skip chrome:// and chrome-untrusted:// URLs, paths such as /chrome and
+    # chrome.exe, but not a sentence-ending "chrome.".
+    'fa': [(r'(?<![/.\-])\bchrome\b(?![:\-/]|\.\w)', r'Brave')],
+    # Chromium's translation starts with a Cyrillic C.
+    'ky': [(r'\u0421hrome', r'Brave')],
+    'sl': [
+        (r'Brave Chroma\b', r'Brave'),
+        (r'\bChroma\b', r'Brave'),
+        (r'\bChromov\b', r'Braveov'),
+    ],
+}
+
+
+# Messages about Google services that Brave does not offer. Their translations
+# keep "Google", because a localized name such as "Google 월렛" would otherwise
+# become "Brave 월렛". The English fixups above cannot cover localized names.
+keep_google_message_names = {
+    'IDS_IPH_KEYBOARD_ACCESSORY_AUTOFILL_AI_VALUABLES_IPH',
+    'IDS_IPH_KEYBOARD_ACCESSORY_ENABLE_LOYALTY_CARDS',
+    'IDS_IPH_KEYBOARD_ACCESSORY_AT_MEMORY',
+}
+
+
 # Replacements for text nodes and neither for inside descriptions nor comments
 main_text_only_replacements = [
     # By converting it back first, it makes this idempotent
@@ -84,13 +117,23 @@ main_text_only_replacements = [
 ]
 
 
-# Replacements for strings in brave_strings.grd for situations where using a
+# Per-message replacements, keyed by GRD file name, for situations where using a
 # different GRD would be impractical. These need to be translated in Crowdin.
-brave_strings_grd_replacements = [
-    (
-        'IDS_LOCAL_NETWORK_ACCESS_PERMISSION_DESC',
-        r'''
+grd_message_replacements = {
+    'brave_strings.grd': [
+        (
+            'IDS_LOCAL_NETWORK_ACCESS_PERMISSION_DESC',
+            r'''
           This will allow you to share content from Brave to your local devices, such as a TV or speaker.
         ''',
-    ),
-]
+        ),
+    ],
+    'android_webapps_strings.grd': [
+        (
+            'IDS_PWA_UNI_INSTALL_OPTION_SHORTCUT',
+            r'''
+         Add to Home screen
+      ''',
+        ),
+    ],
+}

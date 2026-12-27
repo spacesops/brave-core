@@ -7,12 +7,15 @@
 
 #include <stddef.h>
 
+#include <vector>
+
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "brave/components/brave_wallet/common/features.h"
 #include "brave/components/brave_wallet/common/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/origin.h"
 
 using testing::ElementsAreArray;
 
@@ -645,7 +648,7 @@ TEST(CommonUtils, GetSupportedKeyringsForKnownNetwork) {
   static_assert(AllKeyringsTested<18>());
 }
 
-TEST(CommonUtils, MakeAccountId) {
+TEST(CommonUtilsDeathTest, MakeAccountId) {
   auto id = *MakeAccountId(mojom::CoinType::ETH, mojom::KeyringId::kDefault,
                            mojom::AccountKind::kDerived,
                            "0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48");
@@ -733,7 +736,7 @@ TEST(CommonUtils, MakeAccountId) {
   static_assert(AllKeyringsTested<18>());
 }
 
-TEST(CommonUtils, MakeIndexBasedAccountId) {
+TEST(CommonUtilsDeathTest, MakeIndexBasedAccountId) {
   // Coin differs
   for (const auto& coin : kAllCoins) {
     if (!IsDeprecatedAddressBasedCoin(coin)) {
@@ -803,7 +806,7 @@ TEST(CommonUtils, MakeIndexBasedAccountId_BTC) {
   static_assert(AllKeyringsTested<18>());
 }
 
-TEST(CommonUtils, MakeIndexBasedAccountId_ZEC) {
+TEST(CommonUtilsDeathTest, MakeIndexBasedAccountId_ZEC) {
   auto id = *MakeIndexBasedAccountId(mojom::CoinType::ZEC,
                                      mojom::KeyringId::kZCashMainnet,
                                      mojom::AccountKind::kDerived, 123);
@@ -836,7 +839,7 @@ TEST(CommonUtils, MakeIndexBasedAccountId_ZEC) {
       mojom::AccountKind::kHardware, 123));
 }
 
-TEST(CommonUtils, MakeIndexBasedAccountId_ADA) {
+TEST(CommonUtilsDeathTest, MakeIndexBasedAccountId_ADA) {
   auto id = *MakeIndexBasedAccountId(mojom::CoinType::ADA,
                                      mojom::KeyringId::kCardanoMainnet,
                                      mojom::AccountKind::kDerived, 123);
@@ -870,30 +873,40 @@ TEST(CommonUtils, MakeIndexBasedAccountId_ADA) {
 }
 
 TEST(CommonUtils, CoinSupportsDapps) {
-  for (auto coin : kAllCoins) {
-    if (coin == mojom::CoinType::ETH || coin == mojom::CoinType::SOL ||
-        coin == mojom::CoinType::ADA) {
-      EXPECT_TRUE(CoinSupportsDapps(coin));
-    } else {
-      EXPECT_FALSE(CoinSupportsDapps(coin));
+  auto supported_coins = [] {
+    std::vector<mojom::CoinType> coins;
+    for (auto coin : kAllCoins) {
+      if (CoinSupportsDapps(coin)) {
+        coins.push_back(coin);
+      }
     }
+    return coins;
+  };
+
+  using enum mojom::CoinType;
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(features::kBraveWalletPolkadotFeature);
+    EXPECT_THAT(supported_coins(),
+                testing::UnorderedElementsAre(ETH, SOL, ADA));
   }
 
   {
     base::test::ScopedFeatureList feature_list;
-    feature_list.InitWithFeaturesAndParameters(
-        {{features::kBraveWalletPolkadotFeature,
-          {{"polkadot_dapp_support", "true"}}}},
-        {});
+    feature_list.InitAndEnableFeatureWithParameters(
+        features::kBraveWalletPolkadotFeature,
+        {{"polkadot_dapp_support", "false"}});
+    EXPECT_THAT(supported_coins(),
+                testing::UnorderedElementsAre(ETH, SOL, ADA));
+  }
 
-    for (auto coin : kAllCoins) {
-      if (coin == mojom::CoinType::ETH || coin == mojom::CoinType::SOL ||
-          coin == mojom::CoinType::ADA || coin == mojom::CoinType::DOT) {
-        EXPECT_TRUE(CoinSupportsDapps(coin));
-      } else {
-        EXPECT_FALSE(CoinSupportsDapps(coin));
-      }
-    }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        features::kBraveWalletPolkadotFeature,
+        {{"polkadot_dapp_support", "true"}});
+    EXPECT_THAT(supported_coins(),
+                testing::UnorderedElementsAre(ETH, SOL, ADA, DOT));
   }
 }
 
@@ -973,6 +986,34 @@ TEST(CommonUtils, IsSnapFeatureEnabled) {
 #else
   EXPECT_FALSE(IsSnapFeatureEnabled());
 #endif
+}
+
+TEST(CommonUtils, IsValidDappOrigin) {
+  EXPECT_TRUE(IsValidDappOrigin(
+      url::Origin::CreateFromNormalizedTuple("https", "a.com", 443)));
+  EXPECT_TRUE(IsValidDappOrigin(
+      url::Origin::CreateFromNormalizedTuple("https", "a.com", 8443)));
+  EXPECT_TRUE(IsValidDappOrigin(
+      url::Origin::CreateFromNormalizedTuple("http", "a.com", 80)));
+  EXPECT_TRUE(IsValidDappOrigin(
+      url::Origin::CreateFromNormalizedTuple("http", "localhost", 80)));
+
+  // Opaque origins, including the one a sandboxed frame without
+  // allow-same-origin gets.
+  EXPECT_FALSE(IsValidDappOrigin(url::Origin()));
+  EXPECT_FALSE(IsValidDappOrigin(
+      url::Origin::CreateFromNormalizedTuple("https", "a.com", 443)
+          .DeriveNewOpaqueOrigin()));
+
+  // Non-HTTP(S) schemes.
+  EXPECT_FALSE(IsValidDappOrigin(
+      url::Origin::CreateFromNormalizedTuple("wss", "a.com", 443)));
+  EXPECT_FALSE(IsValidDappOrigin(
+      url::Origin::CreateFromNormalizedTuple("chrome", "wallet", 0)));
+  EXPECT_FALSE(IsValidDappOrigin(
+      url::Origin::CreateFromNormalizedTuple("chrome-extension", "abc", 0)));
+  EXPECT_FALSE(
+      IsValidDappOrigin(url::Origin::CreateFromNormalizedTuple("file", "", 0)));
 }
 
 }  // namespace brave_wallet

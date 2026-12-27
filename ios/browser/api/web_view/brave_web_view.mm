@@ -26,13 +26,15 @@
 #include "brave/ios/browser/api/web_view/brave_web_frame_internal.h"
 #include "brave/ios/browser/api/web_view/passwords/brave_web_view_password_manager_client.h"
 #include "brave/ios/browser/brave_account/brave_account_dialog_mode_holder.h"
-#include "brave/ios/browser/brave_account/brave_account_dialog_opener_bridge.h"
-#include "brave/ios/browser/brave_account/brave_account_dialog_opener_bridge_holder.h"
+#include "brave/ios/browser/brave_account/brave_account_screen_opener_bridge.h"
+#include "brave/ios/browser/brave_account/brave_account_screen_opener_bridge_holder.h"
 #include "brave/ios/browser/brave_ads/ads_tab_helper.h"
 #include "brave/ios/browser/brave_search/brave_search_ad_results_javascript_feature.h"
 #include "brave/ios/browser/brave_search/brave_search_make_default_tab_helper.h"
 #include "brave/ios/browser/brave_search/brave_search_make_default_tab_helper_bridge.h"
 #include "brave/ios/browser/brave_shields/cosmetic_filtering/cosmetic_filtering_tab_helper.h"
+#include "brave/ios/browser/brave_shields/element_picker/element_picker_javascript_feature.h"
+#include "brave/ios/browser/brave_shields/element_picker/element_picker_tab_helper.h"
 #include "brave/ios/browser/brave_shields/protection_stats_tab_helper.h"
 #include "brave/ios/browser/brave_shields/protection_stats_tab_helper_bridge.h"
 #include "brave/ios/browser/brave_shields/request_blocking/request_blocking_tab_helper.h"
@@ -43,8 +45,8 @@
 #include "brave/ios/browser/favicon/brave_ios_web_favicon_driver.h"
 #include "brave/ios/browser/serp_metrics/serp_metrics_tab_helper.h"
 #include "brave/ios/browser/ui/web_view/features.h"
+#include "brave/ios/browser/ui/webui/brave_recap/brave_recap_page_handler_bridge_holder.h"
 #include "brave/ios/browser/ui/webui/brave_wallet/wallet_page_handler_bridge_holder.h"
-#include "brave/ios/browser/web/document_fetch/document_fetch_javascript_feature.h"
 #include "brave/ios/browser/web/force_paste/force_paste_javascript_feature.h"
 #include "brave/ios/browser/web/logins/logins_tab_helper.h"
 #include "brave/ios/browser/web/logins/logins_tab_helper_bridge.h"
@@ -105,6 +107,7 @@
 #include "net/base/apple/url_conversions.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_status_code.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 
 #if BUILDFLAG(ENABLE_BRAVE_TALK)
 #include "brave/ios/browser/brave_talk/brave_talk_tab_helper.h"
@@ -131,6 +134,14 @@
 namespace {
 ResetConfigurationCallback gDidResetConfigurationCallback;
 
+web::WebStatePolicyDecider::PolicyDecision CancelDecision(NSError* error) {
+  if (error) {
+    return web::WebStatePolicyDecider::PolicyDecision::CancelAndDisplayError(
+        error);
+  }
+  return web::WebStatePolicyDecider::PolicyDecision::Cancel();
+}
+
 class BraveWebViewWebStatePolicyDecider : public web::WebStatePolicyDecider {
  public:
   BraveWebViewWebStatePolicyDecider(web::WebState* web_state,
@@ -156,12 +167,12 @@ class BraveWebViewWebStatePolicyDecider : public web::WebStatePolicyDecider {
       [delegate webView:web_view_
           decidePolicyForBraveNavigationAction:navigationAction
                                decisionHandler:^(
-                                   CWVNavigationActionPolicy policy) {
+                                   CWVNavigationActionPolicy policy,
+                                   NSError* error) {
                                  switch (policy) {
                                    case CWVNavigationActionPolicyCancel:
                                      std::move(block_callback)
-                                         .Run(web::WebStatePolicyDecider::
-                                                  PolicyDecision::Cancel());
+                                         .Run(CancelDecision(error));
                                      break;
                                    case CWVNavigationActionPolicyAllow:
                                      std::move(block_callback)
@@ -282,9 +293,11 @@ class FaviconDriverObserver : public favicon::FaviconDriverObserver {
     id<AIChatUIHandlerBridge, AIChatAssociatedContentPageFetcher>
         aiChatUIHandler;
 @property(nonatomic) BraveAccountDialogMode braveAccountDialogMode;
-@property(nonatomic, weak) id<BraveAccountDialogOpenerBridge>
-    braveAccountDialogOpener;
+@property(nonatomic, weak) id<BraveAccountScreenOpenerBridge>
+    braveAccountScreenOpener;
 @property(nonatomic, weak) id<WalletPageHandlerBridge> walletPageHandler;
+@property(nonatomic, weak) id<BraveRecapPageHandlerBridge>
+    braveRecapPageHandler;
 @property(nonatomic, weak) id<LoginsTabHelperBridge> loginsHelper;
 #if BUILDFLAG(ENABLE_BRAVE_TALK)
 @property(nonatomic, weak) id<BraveTalkTabHelperBridge> braveTalkHelper;
@@ -302,6 +315,8 @@ class FaviconDriverObserver : public favicon::FaviconDriverObserver {
     requestBlockingTabHelperBridge;
 @property(nonatomic, weak) id<CosmeticFilteringTabHelperBridge>
     cosmeticFilteringTabHelperBridge;
+@property(nonatomic, weak) id<ElementPickerTabHelperBridge>
+    elementPickerTabHelperBridge;
 @property(nonatomic, weak) id<ScriptletsTabHelperBridge>
     scriptletsTabHelperBridge;
 @property(nonatomic, weak) id<BraveWalletProviderDelegate>
@@ -413,15 +428,19 @@ class FaviconDriverObserver : public favicon::FaviconDriverObserver {
       ->SetDialogMode(static_cast<brave_account::mojom::DialogMode>(
           self.braveAccountDialogMode));
 
-  brave_account::BraveAccountDialogOpenerBridgeHolder::CreateForWebState(
+  brave_account::BraveAccountScreenOpenerBridgeHolder::CreateForWebState(
       self.webState);
-  brave_account::BraveAccountDialogOpenerBridgeHolder::FromWebState(
+  brave_account::BraveAccountScreenOpenerBridgeHolder::FromWebState(
       self.webState)
-      ->SetBridge(self.braveAccountDialogOpener);
+      ->SetBridge(self.braveAccountScreenOpener);
 
   brave_wallet::PageHandlerBridgeHolder::CreateForWebState(self.webState);
   brave_wallet::PageHandlerBridgeHolder::FromWebState(self.webState)
       ->SetBridge(self.walletPageHandler);
+
+  brave_recap::PageHandlerBridgeHolder::CreateForWebState(self.webState);
+  brave_recap::PageHandlerBridgeHolder::FromWebState(self.webState)
+      ->SetBridge(self.braveRecapPageHandler);
 
   ProfileIOS* profile =
       ProfileIOS::FromBrowserState(self.webState->GetBrowserState());
@@ -494,6 +513,12 @@ class FaviconDriverObserver : public favicon::FaviconDriverObserver {
     CosmeticFilteringTabHelper::CreateForWebState(self.webState);
     CosmeticFilteringTabHelper::FromWebState(self.webState)
         ->SetBridge(self.cosmeticFilteringTabHelperBridge);
+
+    if (!profile->IsOffTheRecord()) {
+      ElementPickerTabHelper::CreateForWebState(self.webState);
+      ElementPickerTabHelper::FromWebState(self.webState)
+          ->SetBridge(self.elementPickerTabHelperBridge);
+    }
 
     ScriptletsTabHelper::CreateForWebState(self.webState);
     ScriptletsTabHelper::FromWebState(self.webState)
@@ -628,8 +653,9 @@ class FaviconDriverObserver : public favicon::FaviconDriverObserver {
   // requested disposition, so handle the new tab dispositions here to match
   // Chrome.
   const bool inBackground =
-      params.disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB;
-  if ((params.disposition == WindowOpenDisposition::NEW_FOREGROUND_TAB ||
+      params.disposition == ui::mojom::WindowOpenDisposition::kNewBackgroundTab;
+  if ((params.disposition ==
+           ui::mojom::WindowOpenDisposition::kNewForegroundTab ||
        inBackground) &&
       [self.UIDelegate
           respondsToSelector:
@@ -756,14 +782,14 @@ class FaviconDriverObserver : public favicon::FaviconDriverObserver {
           static_cast<brave_account::mojom::DialogMode>(dialogMode));
 }
 
-- (void)setBraveAccountDialogOpener:
-    (id<BraveAccountDialogOpenerBridge>)braveAccountDialogOpener {
-  _braveAccountDialogOpener = braveAccountDialogOpener;
-  brave_account::BraveAccountDialogOpenerBridgeHolder::CreateForWebState(
+- (void)setBraveAccountScreenOpener:
+    (id<BraveAccountScreenOpenerBridge>)braveAccountScreenOpener {
+  _braveAccountScreenOpener = braveAccountScreenOpener;
+  brave_account::BraveAccountScreenOpenerBridgeHolder::CreateForWebState(
       self.webState);
-  brave_account::BraveAccountDialogOpenerBridgeHolder::FromWebState(
+  brave_account::BraveAccountScreenOpenerBridgeHolder::FromWebState(
       self.webState)
-      ->SetBridge(braveAccountDialogOpener);
+      ->SetBridge(braveAccountScreenOpener);
 }
 
 @end
@@ -792,6 +818,17 @@ class FaviconDriverObserver : public favicon::FaviconDriverObserver {
 
 @end
 
+@implementation BraveWebView (BraveRecap)
+
+- (void)setBraveRecapPageHandler:(id<BraveRecapPageHandlerBridge>)bridge {
+  _braveRecapPageHandler = bridge;
+  brave_recap::PageHandlerBridgeHolder::CreateForWebState(self.webState);
+  brave_recap::PageHandlerBridgeHolder::FromWebState(self.webState)
+      ->SetBridge(bridge);
+}
+
+@end
+
 @implementation BraveWebView (ForcePaste)
 
 - (void)forcePasteContents:(NSString*)contents {
@@ -816,7 +853,8 @@ class FaviconDriverObserver : public favicon::FaviconDriverObserver {
                       userInfo:@{NSURLErrorFailingURLErrorKey : URL}];
   GURL url = net::GURLWithNSURL(URL);
   NSString* html = GetErrorPage(url, error, /*is_post=*/false,
-                                webState->GetBrowserState()->IsOffTheRecord());
+                                webState->GetBrowserState()->IsOffTheRecord(),
+                                IsDinoEasterEggEnabled(webState));
   webState->LoadSimulatedRequest(url, html);
 }
 
@@ -845,27 +883,6 @@ class FaviconDriverObserver : public favicon::FaviconDriverObserver {
   if (tab_helper) {
     tab_helper->SetBridge(loginsHelper);
   }
-}
-
-@end
-
-@implementation BraveWebView (DocumentFetch)
-
-- (void)downloadDocumentAtURL:(NSURL*)url
-            completionHandler:
-                (void (^)(NSInteger statusCode,
-                          NSData* _Nullable data))completionHandler {
-  DocumentFetchJavaScriptFeature::GetInstance()->DownloadDocument(
-      self.webState, net::GURLWithNSURL(url),
-      base::BindOnce(^(int statusCode, const std::string& base64Data) {
-        NSData* data = nil;
-        if (!base64Data.empty()) {
-          data = [[NSData alloc]
-              initWithBase64EncodedString:base::SysUTF8ToNSString(base64Data)
-                                  options:0];
-        }
-        completionHandler(statusCode, data);
-      }));
 }
 
 @end
@@ -1026,6 +1043,23 @@ class FaviconDriverObserver : public favicon::FaviconDriverObserver {
           CosmeticFilteringTabHelper::FromWebState(self.webState)) {
     tab_helper->SetBridge(bridge);
   }
+}
+
+@end
+
+@implementation BraveWebView (ElementPicker)
+
+- (void)setElementPickerTabHelperBridge:
+    (id<ElementPickerTabHelperBridge>)bridge {
+  _elementPickerTabHelperBridge = bridge;
+  if (ElementPickerTabHelper* tab_helper =
+          ElementPickerTabHelper::FromWebState(self.webState)) {
+    tab_helper->SetBridge(bridge);
+  }
+}
+
+- (void)showElementPicker {
+  ElementPickerJavaScriptFeature::GetInstance()->ShowPicker(self.webState);
 }
 
 @end

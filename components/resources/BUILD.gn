@@ -65,6 +65,10 @@ brave_grit("static_resources") {
     ]
   }
 
+  if (enable_email_aliases) {
+    deps += [ "//brave/components/email_aliases/resources:email_aliases_ui" ]
+  }
+
   if (enable_extensions) {
     deps += [ "//brave/components/brave_extension/extension/brave_extension" ]
   }
@@ -81,6 +85,7 @@ brave_grit("static_resources") {
     "enable_ai_chat=$enable_ai_chat",
     "enable_brave_vpn=$enable_brave_vpn",
     "enable_brave_wallet=$enable_brave_wallet",
+    "enable_zcash_wasm_core=$enable_zcash_wasm_core",
     "enable_email_aliases=$enable_email_aliases",
     "enable_playlist_webui=$enable_playlist_webui",
     "enable_speedreader=$enable_speedreader",

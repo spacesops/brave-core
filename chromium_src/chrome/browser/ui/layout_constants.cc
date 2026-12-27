@@ -5,10 +5,10 @@
 
 #include "chrome/browser/ui/layout_constants.h"
 
-#include <algorithm>
 #include <optional>
 
 #include "brave/browser/ui/tabs/brave_tab_prefs.h"
+#include "brave/browser/ui/toolbars_small_icons.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "components/prefs/pref_service.h"
@@ -17,7 +17,6 @@
 
 namespace {
 
-using tabs::HorizontalTabsUpdateEnabled;
 using tabs::UseCompactHorizontalTabs;
 
 std::optional<gfx::Insets> GetBraveLayoutInsets(LayoutInset inset) {
@@ -26,15 +25,22 @@ std::optional<gfx::Insets> GetBraveLayoutInsets(LayoutInset inset) {
   switch (inset) {
     case LOCATION_BAR_PAGE_INFO_ICON_PADDING:
       return gfx::Insets::VH(compact ? 4 : 6, 6);
-    case LOCATION_BAR_PAGE_ACTION_ICON_PADDING:
-      // Trailing icons are 20px. Compact location_height is 26, so vertical
-      // padding must be 3 (20 + 2*3 = 26). Normal location_height is 28
-      // (20 + 2*4 = 28).
-      return gfx::Insets::VH(compact ? 3 : 4, 4);
+    case LOCATION_BAR_PAGE_ACTION_ICON_PADDING: {
+      // Pad the trailing icon to a 28 wide chip. Compact location_height is
+      // 26 and normal is 28 (20 + 2*3 = 26, 20 + 2*4 = 28; with small icons
+      // 18 + 2*4 = 26, 18 + 2*5 = 28).
+      const int icon_size =
+          GetLayoutConstant(LayoutConstant::kLocationBarTrailingIconSize);
+      return gfx::Insets::VH(((compact ? 26 : 28) - icon_size) / 2,
+                             (28 - icon_size) / 2);
+    }
     case TOOLBAR_BUTTON:
-      // Use 4 inset - (TOOLBAR_BUTTON_HEIGHT(28) - icon size(20)) / 2
-      // icon size - ToolbarButton::kDefaultIconSize
-      return gfx::Insets(touch_ui ? 12 : 4);
+      // Keeps the button at kToolbarButtonHeight: non-touch (28 - 20) / 2 = 4
+      // (5 with small icons), touch (48 - 24) / 2 = 12.
+      return gfx::Insets(
+          (GetLayoutConstant(LayoutConstant::kToolbarButtonHeight) -
+           GetLayoutConstant(LayoutConstant::kToolbarButtonIconSize)) /
+          2);
     case TOOLBAR_INTERIOR_MARGIN:
       if (touch_ui) {
         return gfx::Insets();
@@ -50,35 +56,19 @@ std::optional<gfx::Insets> GetBraveLayoutInsets(LayoutInset inset) {
 std::optional<int> GetBraveLayoutConstant(LayoutConstant constant) {
   const bool touch = ui::TouchUiController::Get()->touch_ui();
   switch (constant) {
-    case LayoutConstant::kTabHeight: {
-      if (HorizontalTabsUpdateEnabled()) {
-        return tabs::GetHorizontalTabHeight();
-      }
-      return (touch ? 41 : 30) +
+    case LayoutConstant::kTabHeight:
+      return tabs::GetHorizontalTabHeight();
+    case LayoutConstant::kTabStripHeight:
+      return tabs::GetHorizontalTabStripHeight() +
              GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
-    }
-    case LayoutConstant::kTabStripHeight: {
-      if (HorizontalTabsUpdateEnabled()) {
-        return tabs::GetHorizontalTabStripHeight() +
-               GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
-      }
-      return std::nullopt;
-    }
-    case LayoutConstant::kTabStripPadding: {
-      if (HorizontalTabsUpdateEnabled()) {
-        return tabs::GetHorizontalTabVerticalSpacing();
-      }
-      return std::nullopt;
-    }
+    case LayoutConstant::kTabStripPadding:
+      return tabs::GetHorizontalTabVerticalSpacing();
     case LayoutConstant::kTabstripToolbarOverlap: {
       // Upstream extends tabs 1px into the toolbar to hide a fractional-scale
       // gap at the tab/toolbar seam. Brave's tabs are free-floating pills with
       // a deliberate gap below them, so there is no seam and no need for an
       // overlap.
-      if (HorizontalTabsUpdateEnabled()) {
-        return 0;
-      }
-      return std::nullopt;
+      return 0;
     }
     case LayoutConstant::kLocationBarChildCornerRadius:
       return 6;
@@ -94,6 +84,18 @@ std::optional<int> GetBraveLayoutConstant(LayoutConstant constant) {
       // See also SidebarButtonView::kSidebarButtonSize
       return touch ? 48 : 28;
     }
+    case LayoutConstant::kToolbarButtonIconSize:
+      // See also SidebarButtonView::GetDefaultIconSize()
+      if (!touch && brave::IsToolbarsSmallIconsEnabled()) {
+        return brave::kToolbarsSmallIconSize;
+      }
+      break;
+    case LayoutConstant::kLocationBarTrailingIconSize:
+    case LayoutConstant::kVerticalTabStripButtonIconSize:
+      if (brave::IsToolbarsSmallIconsEnabled()) {
+        return brave::kToolbarsSmallIconSize;
+      }
+      break;
     case LayoutConstant::kToolbarCornerRadius:
       return 8;
 
@@ -115,34 +117,7 @@ std::optional<int> GetBraveLayoutConstant(LayoutConstant constant) {
 
 }  // namespace
 
-// Forward declaration
-gfx::Insets GetLayoutInsets_ChromiumImpl(LayoutInset inset);
-
-#define LayoutInset LayoutInset inset) {           \
-    const std::optional<gfx::Insets> braveOption = \
-        GetBraveLayoutInsets(inset);               \
-    if (braveOption) {                             \
-      return braveOption.value();                  \
-    }                                              \
-                                                   \
-    return GetLayoutInsets_ChromiumImpl(inset);    \
-  }                                                \
-                                                   \
-  gfx::Insets GetLayoutInsets_ChromiumImpl(LayoutInset
-
-// Use our own version of GetLayoutConstant to include Brave values.
-#define GetLayoutConstant GetLayoutConstant_ChromiumImpl
 #include <chrome/browser/ui/layout_constants.cc>
-#undef GetLayoutConstant
-#undef LayoutInset
-
-int GetLayoutConstant(LayoutConstant constant) {
-  const std::optional<int> brave_option = GetBraveLayoutConstant(constant);
-  if (brave_option) {
-    return brave_option.value();
-  }
-  return GetLayoutConstant_ChromiumImpl(constant);
-}
 
 namespace tabs {
 
@@ -158,16 +133,21 @@ int GetHorizontalTabStripHeight() {
   return GetHorizontalTabHeight() + (GetHorizontalTabVerticalSpacing() * 2);
 }
 
+int GetHorizontalTabGap() {
+  // Matches the vertical spacing so tabs are evenly spaced on all sides.
+  return GetHorizontalTabVerticalSpacing();
+}
+
+int GetHorizontalTabInset() {
+  return (GetHorizontalTabGap() + kHorizontalTabOverlap) / 2;
+}
+
+int GetHorizontalTabStripLeftMargin() {
+  return GetHorizontalTabGap() - GetHorizontalTabInset();
+}
+
 int GetHorizontalTabPadding() {
   return UseCompactHorizontalTabs() ? 4 : 8;
-}
-
-int GetTabGroupTitleVerticalInset() {
-  return std::max(0, (GetHorizontalTabHeight() - kTabGroupLineHeight) / 2);
-}
-
-int GetTabGroupTitleHorizontalInset() {
-  return UseCompactHorizontalTabs() ? 6 : 10;
 }
 
 int GetDragHandleExtensionHeight() {

@@ -10,7 +10,7 @@ import {
   icon,
   radius,
   spacing,
-} from '@brave/leo/tokens/css/variables'
+} from '@brave/nala/tokens/css/variables'
 import { scoped } from '$web-common/scoped_css'
 
 export const style = scoped.css`
@@ -26,7 +26,12 @@ export const style = scoped.css`
     cursor: pointer;
     transition:
       opacity ${duration.s} ${easing.out},
-      filter ${duration.s} ${easing.out};
+      filter ${duration.s} ${easing.out},
+      transform 160ms ${easing.out};
+  }
+
+  &:active {
+    transform: scale(0.99);
   }
 
   &.unchecked {

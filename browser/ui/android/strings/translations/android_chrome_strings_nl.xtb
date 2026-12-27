@@ -1,12 +1,12 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="nl">
+<translation id="1003917207516838287">Recente downloadgeschiedenis</translation>
 <translation id="1010283278930414892">Geen opgeslagen wachtwoorden op dit apparaat</translation>
 <translation id="1011749477052068769">Hierheen verplaatsen</translation>
 <translation id="1014083013111769343">Voorkeuren voor de leesmodus zijn op volledige hoogte geopend</translation>
 <translation id="1014147525163127655">Er zijn geen toegangssleutels voor <ph name="ORIGIN"/> op dit apparaat</translation>
 <translation id="1016498331642356377">Zoek snel met je stem. Tik en houd vast om deze snelkoppeling te bewerken.</translation>
-<translation id="1028699632127661925">Verzenden naar <ph name="DEVICE_NAME"/>…</translation>
 <translation id="103269572468856066">Ook gegevens van deze sites en apps wissen?</translation>
 <translation id="1035113036584565771">Promotie voor meldingen met tips gesloten</translation>
 <translation id="1036348656032585052">Uitzetten</translation>
@@ -39,6 +39,7 @@
 <translation id="1142732900304639782">Niet aanbieden om deze sites te vertalen</translation>
 <translation id="1143193470214071120">Sluit een venster sluiten of beheer vensters</translation>
 <translation id="1143486892058798649">Link opslaan als…</translation>
+<translation id="738393714577080438">Wachtwoorden opslaan in Brave</translation>
 <translation id="1149725087019908252"><ph name="FILE_NAME"/> scannen</translation>
 <translation id="7083341910267693582"><ph name="APP_NAME"/> wordt geopend in Brave. Als je doorgaat, ga je akkoord met de <ph name="BEGIN_LINK1"/>Servicevoorwaarden van Brave<ph name="END_LINK1"/> en met de <ph name="BEGIN_LINK2"/>Aanvullende servicevoorwaarden van Brave en Brave OS<ph name="END_LINK2"/>.</translation>
 <translation id="7443574521624544928">Je hebt geen wachtwoorden opgeslagen in Brave Wachtwoordmanager.</translation>
@@ -48,12 +49,14 @@
 <translation id="1165109137568919258">Maak een foto of voeg een afbeelding uit je fotogalerij toe om te zoeken</translation>
 <translation id="1173894706177603556">Naam wijzigen</translation>
 <translation id="7947699437047020219">Brave vraagt de mobiele site op als het scherm smal is</translation>
+<translation id="4077881064206141073">Ga naar Brave</translation>
 <translation id="3336989427111006280">Je beheerder kan op afstand wijzigingen aanbrengen in je profiel en browser, informatie over de browser analyseren via rapportage en andere nodige taken uitvoeren. Activiteit op dit apparaat kan ook buiten Brave worden beheerd.</translation>
 <translation id="1177863135347784049">Aangepast</translation>
 <translation id="1181037720776840403">Verwijderen</translation>
 <translation id="4606796610935634842">Bevestig dat jij het bent zodat je de wachtwoorden in je Brave-account altijd kunt gebruiken</translation>
 <translation id="1187810343066461819">Ook bookmarks, geschiedenis en meer verwijderen uit deze auto</translation>
 <translation id="1191987227666124897">Afmeldingsverzoek</translation>
+<translation id="119220636935771414">Inactieve tabbladen, groepen van andere apparaten</translation>
 <translation id="1193729455103054076">Sterk wachtwoord gebruiken?</translation>
 <translation id="11947597112837849">e-mailadres</translation>
 <translation id="1197267115302279827">Bookmarks verplaatsen</translation>
@@ -88,7 +91,6 @@
 <translation id="6773423637732432200">Brave kan niet updaten. Meer opties</translation>
 <translation id="3169981355900570544">Functiesneltoetsen in Brave</translation>
 <translation id="1333491156693005331">Recent gecheckt</translation>
-<translation id="1336996151357442890">Afgemeld voor <ph name="SITE_NAME"/>. Dit wordt volgende keer opnieuw gevraagd.</translation>
 <translation id="1340839264183302272">Groep verlaten</translation>
 <translation id="873343310451048603">Ga naar Brave Wachtwoordmanager om te checken op gehackte wachtwoorden</translation>
 <translation id="4167284810587724062">Inloggen bij Brave</translation>
@@ -96,8 +98,8 @@
 <translation id="1355088659320425659">Geschiedenis en tabbladen</translation>
 <translation id="1363028406613469049">Track</translation>
 <translation id="1366525380420346469">Als dit aanstaat</translation>
-<translation id="1372840539168747818">{NUM_SITES,plural, =1{Je kunt voorkomen dat deze site in de toekomst meldingen stuurt}other{Je kunt voorkomen dat deze sites in de toekomst meldingen sturen}}</translation>
 <translation id="137496472437646183">Kies Geoptimaliseerde beveiliging</translation>
+<translation id="1375217160772234287">Teruggaan</translation>
 <translation id="1376578503827013741">Berekenen…</translation>
 <translation id="138181280295369883">Log in om onder andere je opgeslagen informatie op al je apparaten te gebruiken</translation>
 <translation id="1381838868249179644">De rechten voor sommige sites zijn verwijderd om jou te beschermen</translation>
@@ -111,6 +113,7 @@
 Ga naar <ph name="BEGIN_LINK2"/>Brave-services<ph name="END_LINK2"/> voor meer instellingen die gegevens gebruiken om je Brave-functionaliteit te verbeteren.</translation>
 <translation id="1407069428457324124">Donker thema</translation>
 <translation id="1407135791313364759">Alles openen</translation>
+<translation id="1408135466133328510">Standaardzoom, ondertiteling</translation>
 <translation id="1409879593029778104">Downloaden van <ph name="FILE_NAME"/> is voorkomen omdat het bestand al bestaat.</translation>
 <translation id="3219606989239049572">Gegevens opslaan in je Brave-account</translation>
 <translation id="1414919006379339073">Huidige venster sluiten</translation>
@@ -120,12 +123,12 @@ Ga naar <ph name="BEGIN_LINK2"/>Brave-services<ph name="END_LINK2"/> voor meer i
 <translation id="1432581352905426595">Zoekmachines beheren</translation>
 <translation id="1435593198351412143">Pdf's automatisch openen</translation>
 <translation id="1437543266176261764">Wordt uitgevoerd in <ph name="APP_NAME"/></translation>
-<translation id="1448440926884431741">Orden je gevolgde producten in Bookmarks</translation>
 <translation id="1452651021404174820">Kies een apparaat</translation>
 <translation id="1455845192930279203">Wil je <ph name="FILE_NAME"/> (<ph name="FILE_SIZE"/>) toch downloaden van <ph name="DOWNLOAD_DOMAIN"/>?</translation>
 <translation id="1460751212339734034">Bespaar tijd en typ minder</translation>
 <translation id="146522654774760805">Wachtwoorden en automatisch invullen</translation>
 <translation id="5598889255595678761">Kies de taal voor Brave</translation>
+<translation id="1473344277210704336">Gemini en je essentiële functies op de nieuwe werkbalk onderaan</translation>
 <translation id="1477626028522505441">Downloaden van <ph name="FILE_NAME"/> is mislukt door serverproblemen.</translation>
 <translation id="147982357559798527">Gewijzigd</translation>
 <translation id="5970766554644855317">Een deel van je geschiedenis wordt hier misschien niet getoond. Open de volledige Brave-geschiedenis om al je Brave-geschiedenis te bekijken.</translation>
@@ -133,21 +136,23 @@ Ga naar <ph name="BEGIN_LINK2"/>Brave-services<ph name="END_LINK2"/> voor meer i
 <translation id="1485343711570311792">Openen in <ph name="NATIVE_APP_NAME"/> • Van <ph name="DEVICE_NAME"/></translation>
 <translation id="1495677929897281669">Terug naar tabblad</translation>
 <translation id="1496514951988037011">gebruikersnaam</translation>
+<translation id="1498051468374914325">Console voor tools voor ontwikkelaars openen</translation>
 <translation id="1501480321619201731">Groep verwijderen</translation>
 <translation id="1506061864768559482">Zoekmachine</translation>
 <translation id="1513352483775369820">Bookmarks en webgeschiedenis</translation>
 <translation id="1515901671075971249">Sneltoetsen voor tabbladnavigatie</translation>
 <translation id="152204906462707884">Verwijder snel je browsegeschiedenis en krijg meer controle over je privacy</translation>
 <translation id="5840742727909553422">Nieuwe versie van Brave beschikbaar</translation>
+<translation id="1537160738459068682">Elementen van tools voor ontwikkelaars openen</translation>
 <translation id="1540012742443808215">Adresbalk staat op dit moment bovenaan</translation>
 <translation id="1543035591122163372">Log in om onder andere je wachtwoorden van <ph name="DEVICE_TYPE"/> te gebruiken</translation>
 <translation id="3748360913454941567">Betaalmethoden en adressen worden niet versleuteld. De browsegeschiedenis in Brave wordt niet gesynchroniseerd.
 Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtwoordzin wordt niet gestuurd naar of opgeslagen door Brave. Als je je wachtwoordzin vergeet of deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>wis je de Brave-gegevens in je account<ph name="END_LINK"/>.</translation>
-<translation id="8090895580117672212">Tik op de knop 'Account beheren' om je Brave-account te beheren</translation>
 <translation id="1549000191223877751">Naar ander venster</translation>
 <translation id="1705567146636171298">Brave updaten</translation>
 <translation id="1554352084785952638"><ph name="SEARCH_ENGINE"/> voor '<ph name="SEARCH_TERMS"/>'</translation>
 <translation id="2509230690562869141">Help Brave beter te maken voor mensen die de browser gebruiken op dezelfde manier als jij</translation>
+<translation id="1557806604681757705">je computer</translation>
 <translation id="1568636008098739136">Deze pagina beluisteren. Tik en houd vast om deze sneltoets te bewerken.</translation>
 <translation id="1571041387761170095">Geen zwakke of hergebruikte wachtwoorden</translation>
 <translation id="1574831985137643109">360°</translation>
@@ -170,6 +175,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="1672586136351118594">Niet opnieuw bekijken</translation>
 <translation id="1683774088349393383">\u0020en na <ph name="MONTHS_ARCHIVED"/> maanden gesloten</translation>
 <translation id="1689333818294560261">Bijnaam</translation>
+<translation id="1692712537475336402">Browsergegevens, veiligheidscheck</translation>
 <translation id="1696555181932908973">Je kunt andere manieren proberen om door te gaan op <ph name="SITE_ETLD_PLUS_ONE"/>.</translation>
 <translation id="1702543251015153180">Instellingen voor donker thema wijzigen?</translation>
 <translation id="1702907158640575240">Beheerde browser</translation>
@@ -177,10 +183,10 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="6493900814829428590">Je kunt sneller browsen en zoeken als Brave pagina's vooraf laadt waarvan Brave denkt dat je ze misschien gaat bezoeken</translation>
 <translation id="1732514748744806741">Als je wachtwoorden zijn gehackt, laten we je dat weten</translation>
 <translation id="2514812079175971391">Gebruik het hoogste beveiligingsniveau van Brave</translation>
-<translation id="1747593111377567311">{NUM_SITES,plural, =1{1 site heeft recent veel meldingen gestuurd}other{# sites hebben recent veel meldingen gestuurd}}</translation>
 <translation id="1749561566933687563">Synchroniseer je bookmarks</translation>
 <translation id="12433225238423439">Blijf de wachtwoorden in je Brave-account gebruiken</translation>
 <translation id="1753744496844366747">Aa</translation>
+<translation id="1760139219747062315">Venster <ph name="TITLE_OF_WINDOW"/> herstellen.</translation>
 <translation id="1760873718737761808">{FILE_COUNT,plural, =1{Pagina's, 1 pagina in lijst}other{Pagina's, # pagina's in lijst}}</translation>
 <translation id="9142246815232811613">Er wordt informatie naar Brave gestuurd over je Brave-gebruik, maar de informatie wordt niet aan jou gekoppeld.\n\nAls Brave crasht, kunnen de gegevens over de crash wat persoonlijke informatie bevatten.\n\nAls je je geschiedenis synchroniseert met je Brave-account, kunnen de statistieken ook informatie bevatten over de URL's die je bezoekt.</translation>
 <translation id="1778457539567749232">Markeren als ongelezen</translation>
@@ -196,9 +202,11 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="1807709131360304325">Een nieuw venster openen</translation>
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE"/> kan <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE"/> niet meer gebruiken</translation>
 <translation id="1815975907734103433"><ph name="TAB_TITLE"/>, tabblad voor opname</translation>
+<translation id="1817594121551034302">Sneltoets voor adresbalk</translation>
 <translation id="1820408774134375111">Inlogblad onderaan</translation>
 <translation id="1824902652744048041">Tik op Browsegegevens verwijderen</translation>
 <translation id="1829244130665387512">Zoeken op pagina</translation>
+<translation id="1831587114257679402">Ontworpen voor veiligheid, zodat je met een gerust hart kunt browsen</translation>
 <translation id="1832459821645506983">Ja, is goed</translation>
 <translation id="4544426875066706571">Ter bescherming van je gegevens kun je Brave de rechten laten verwijderen voor sites die je niet recent hebt bezocht.</translation>
 <translation id="1851551847729706116"><ph name="TAB_NAME"/> wordt gedeeld met dit tabblad</translation>
@@ -242,6 +250,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="1984417487208496350">Geen beveiliging (niet aanbevolen)</translation>
 <translation id="1986685561493779662">Naam bestaat al</translation>
 <translation id="1992244793717364584">App is verwijderd</translation>
+<translation id="1999115740519098545">Bij opstarten</translation>
 <translation id="6968892567705775281">Omringende tekst opnemen in Brave-zoekopdrachten?</translation>
 <translation id="2021896219286479412">Siteopties op volledig scherm</translation>
 <translation id="6412450189646164330">Krijg het beste van Gemini via je Brave-werkbalk. Houd je vinger lang op de werkbalk om deze aan te passen.</translation>
@@ -254,7 +263,6 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="2056878612599315956">Site onderbroken</translation>
 <translation id="2063047797624276601">Je organisatie heeft de uitgebreide versie van Safe Browsing aangezet</translation>
 <translation id="2065944887543506430">{FILE_COUNT,plural, =1{1 download mislukt}other{# downloads mislukt}}</translation>
-<translation id="2066690553719545730">AI-modus altijd tonen</translation>
 <translation id="2067805253194386918">sms</translation>
 <translation id="2079545284768500474">Ongedaan maken</translation>
 <translation id="2082238445998314030">Resultaat <ph name="RESULT_NUMBER"/> van <ph name="TOTAL_RESULTS"/></translation>
@@ -267,6 +275,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="2122601567107267586">Kan app niet openen</translation>
 <translation id="2128579426409352593"><ph name="TAB_TITLE"/>, meervoudig geselecteerd vastgezet tabblad voor content delen</translation>
 <translation id="213279576345780926"><ph name="TAB_TITLE"/> gesloten</translation>
+<translation id="2133857665503360653"><ph name="FILE_NAME"/> opnieuw proberen</translation>
 <translation id="2138283760993967204">Icoon Beheren</translation>
 <translation id="2138632817776076519"><ph name="TAB_TITLE"/>, geselecteerd tabblad voor opname</translation>
 <translation id="2141396931810938595">Gebaseerd op je gebruik</translation>
@@ -281,17 +290,20 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="2172905120685242547">Venster sluiten?</translation>
 <translation id="2173302385160625112">Controleer je internetverbinding</translation>
 <translation id="2175927920773552910">QR-code</translation>
+<translation id="21762520333561690">Al je tabbladen bekijken</translation>
 <translation id="2184272387334793084">Log in om onder andere je wachtwoorden op al je apparaten te gebruiken</translation>
 <translation id="218608176142494674">Delen</translation>
 <translation id="9047236051556228042">Je kunt kiezen welke gegevens je wilt opslaan in je Brave-account.\nJe kunt deze items ook bekijken en beheren in je bookmarks, Leeslijst of Wachtwoordmanager.</translation>
 <translation id="2190355936436201913">(leeg)</translation>
 <translation id="219283042927675668">Tabbladen in groep</translation>
 <translation id="2194856509914051091">Overwegingen</translation>
+<translation id="3842811252050200766">Gebruik het hoogste beveiligingsniveau van Brave</translation>
 <translation id="2196695604589508993">Geschiedenis openen</translation>
 <translation id="2205701497928406883"><ph name="TAB_TITLE"/>, vastgezet tabblad voor content delen</translation>
 <translation id="22091350895006575">Gebruikersnaam toevoegen</translation>
 <translation id="2211043920024403606">Profielgegevens</translation>
 <translation id="4075202346699640887">Als je Brave opent zonder profielvergrendeling, worden je opgeslagen wachtwoorden en betaalmethoden uit de auto verwijderd. Met een profielvergrendeling beveilig je deze gegevens.</translation>
+<translation id="2220529011494928058">Een probleem melden</translation>
 <translation id="2226826835915474236">Inactieve snelkoppelingen</translation>
 <translation id="2227179592712503583">Suggestie verwijderen</translation>
 <translation id="2227444325776770048">Doorgaan als <ph name="USER_FULL_NAME"/></translation>
@@ -311,18 +323,20 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="2297822946037605517">Deze pagina delen</translation>
 <translation id="230115972905494466">Geen geschikte apparaten gevonden</translation>
 <translation id="2305798319182970276">Je geschiedenis verwijderen met één tik op een knop</translation>
+<translation id="2307420463693979699"><ph name="APP_NAME"/> heeft toegangsrechten voor Human Interface Devices (HID's) nodig voor deze site.</translation>
 <translation id="2316129865977710310">Nee, bedankt</translation>
 <translation id="232137538351753795">Swipe vanaf de linkerrand om terug te gaan</translation>
 <translation id="2323763861024343754">Site-opslag</translation>
 <translation id="2327445548174191329">Van <ph name="DEVICE_NAME"/></translation>
 <translation id="232757965409810352">Pagina opslaan als…</translation>
 <translation id="2328474416100889417">Iedereen raakt meteen de toegang tot de tabbladgroep <ph name="GROUP_NAME"/> kwijt en alle uitnodigingslinks worden uitgezet</translation>
-<translation id="3096606216245789753">Maak kennis met de AI-modus in Brave</translation>
+<translation id="2328773543844041445">Tabbladen automatisch uitvouwen als je de cursor erop plaatst</translation>
 <translation id="2330186936255788117">Meer bookmarks</translation>
 <translation id="2330243730505117832">'Kies een apparaat' is gesloten.</translation>
 <translation id="2332515770639153015">De uitgebreide versie van Safe Browsing staat aan</translation>
 <translation id="233375395665273385">Verwijderen en uitloggen</translation>
 <translation id="1241732115914452718">De AI-gestuurde beveiliging van Brave helpt je te beschermen tegen online bedreigingen. Zo kun je met een gerust gevoel op internet browsen.</translation>
+<translation id="2335758110242123814">Groep openen</translation>
 <translation id="2341410551640223969">Kan <ph name="WEBAPK_NAME"/> niet installeren.</translation>
 <translation id="3587672679800759167">Totale gegevens gebruikt door Brave, inclusief accounts, bookmarks en opgeslagen instellingen</translation>
 <translation id="2354001756790975382">Andere bookmarks</translation>
@@ -334,7 +348,6 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="2367818124433749493">Snelkoppelingen voor ontwikkelaars</translation>
 <translation id="2369058545741334020">Openen in leesmodus</translation>
 <translation id="2235826960717515993">Het hoogste beveiligingsniveau van Brave tegen online dreigingen</translation>
-<translation id="2385605401818128172">Je kunt sites checken die veel meldingen sturen en voorkomen dat ze in de toekomst meer sturen</translation>
 <translation id="2386938421315164605">Onderwerpen verbergen en zichtbaar maken</translation>
 <translation id="2390510615457643724">Wil je <ph name="FILE_NAME"/><ph name="FILE_SIZE"/> opnieuw downloaden?</translation>
 <translation id="2391579633712104609">180°</translation>
@@ -362,6 +375,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="2496180316473517155">Browsegeschiedenis</translation>
 <translation id="7229462727772664332">Je ziet je inlogstatus, browsegegevens en sitegegevens van <ph name="SITE_NAME"/> in Brave</translation>
 <translation id="2501278716633472235">Terug</translation>
+<translation id="2505742559092758182">{COUNT,plural, =1{# download wordt uitgevoerd}other{# downloads worden uitgevoerd}}</translation>
 <translation id="2510106555128151389"><ph name="WEBAPK_NAME"/> installeren...</translation>
 <translation id="2512234228327349533">Koopopties zoeken</translation>
 <translation id="7222718784508482526">Bekijk <ph name="BEGIN_LINK"/>Synchronisatie en Brave-services<ph name="END_LINK"/> voor meer instellingen die verband houden met privacy, beveiliging en gegevensverzameling.</translation>
@@ -375,7 +389,6 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="2532336938189706096">Webweergave</translation>
 <translation id="2535807170289627159">Alle tabbladen</translation>
 <translation id="2536728043171574184">Een offline exemplaar van deze pagina bekijken</translation>
-<translation id="2537574774089209541">Sommige tools zijn verplaatst zodat je makkelijk toegang hebt tot Gemini terwijl je browst</translation>
 <translation id="2539002604555291451">Sans serif</translation>
 <translation id="2542548955756682219"><ph name="TAB_TITLE"/>, tabblad</translation>
 <translation id="2546283357679194313">Cookies en sitegegevens</translation>
@@ -424,6 +437,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="2762000892062317888">zojuist</translation>
 <translation id="276378135349383280">Gemini tonen in onderste werkbalk</translation>
 <translation id="276969039800130567">Ingelogd als <ph name="USER_EMAIL_ADDRESS"/>.</translation>
+<translation id="2770082596325051055"><ph name="FILE_NAME"/> onderbreken</translation>
 <translation id="2777555524387840389"><ph name="SECONDS"/> seconden resterend</translation>
 <translation id="2779651927720337254">mislukt</translation>
 <translation id="2781151931089541271">1 seconde resterend</translation>
@@ -432,11 +446,11 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="1708222144403389505">Zet meldingen aan voor nuttige tips om het beste uit Brave te halen</translation>
 <translation id="2798977804328097977">Ga naadloos verder op elk apparaat</translation>
 <translation id="2805210243313393104">Je bookmarks en meer gebruiken op al je apparaten</translation>
-<translation id="2819849308549746319">Afmelden voor alles</translation>
 <translation id="5702802474992520892">Je kunt kiezen welke gegevens je wilt opslaan in je Brave-account, <ph name="ACCOUNT_EMAIL"/>.\nJe kunt deze items ook bekijken en beheren in je bookmarks, Leeslijst of Wachtwoordmanager.</translation>
 <translation id="2826576843404243001">Krijg een waarschuwing voordat je een site bezoekt die geen beveiligde verbindingen ondersteunt. Je kunt deze instelling niet wijzigen, omdat je Geavanceerde beveiliging hebt aangezet.</translation>
 <translation id="2827278682606527653">Feedkaartmenu halve hoogte</translation>
 <translation id="2830783625999891985">Content van klembord verborgen</translation>
+<translation id="2832220615205666541">Een nieuwe look voor makkelijke toegang tot je belangrijkste items</translation>
 <translation id="9087158967432747643">Instellingen, fout met Brave-account</translation>
 <translation id="2838367486340230368">Uitleg over privacygids is op halve hoogte geopend</translation>
 <translation id="2839604041336226596"><ph name="TAB_TITLE"/>, meerdere geselecteerde vastgezette tabbladen</translation>
@@ -449,6 +463,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="2876136027428473467"><ph name="CHILD_NAME"/> vraagt of je deze website wilt goedkeuren:</translation>
 <translation id="2876556152483133018">Site Search</translation>
 <translation id="6756656512757374876">Meer informatie over <ph name="BEGIN_LINK"/>hoe Brave je gegevens privé houdt<ph name="END_LINK"/></translation>
+<translation id="2877922074420892347">Vraag Gemini naar iets op je pagina</translation>
 <translation id="2885355868600171871">Naar adresbalk gaan</translation>
 <translation id="8541922081612557424">Over Brave</translation>
 <translation id="2891154217021530873">Stoppen met het laden van de pagina</translation>
@@ -499,6 +514,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="3036750288708366620"><ph name="BEGIN_LINK"/>Hulp krijgen<ph name="END_LINK"/></translation>
 <translation id="3037177537145227281">Prijs wordt gevolgd</translation>
 <translation id="3251012123600267109">Toont prompts om in te loggen bij Brave</translation>
+<translation id="3038505649933066250">Filteren op datum</translation>
 <translation id="3044436568790455247">'Kies een apparaat' is op volledige hoogte geopend.</translation>
 <translation id="3057938290530993634">Houd je vinger op je meest bezochte websites om ze vast te zetten voor snelle toegang de volgende keer</translation>
 <translation id="3060635849835183725">{BOOKMARKS_COUNT,plural, =1{<ph name="BOOKMARKS_COUNT_ONE"/> bookmark}other{<ph name="BOOKMARKS_COUNT_MANY"/> bookmarks}}</translation>
@@ -533,6 +549,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="3189635831478931757">Tabbladgroep <ph name="GROUP_TITLE"/></translation>
 <translation id="3200536777393523575">Je huidige venster sluiten?</translation>
 <translation id="3207960819495026254">Toegevoegd aan 'Bookmarks'</translation>
+<translation id="3208321278970793882">App</translation>
 <translation id="3208584281581115441">Nu checken</translation>
 <translation id="3211426585530211793"><ph name="ITEM_TITLE"/> is verwijderd</translation>
 <translation id="3232293466644486101">Browsegegevens verwijderen…</translation>
@@ -542,6 +559,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="3243650379537999343">Tekenen</translation>
 <translation id="3244271242291266297">MM</translation>
 <translation id="7402642357351265733">Als je ook Brave-gebruiksrapporten deelt, bevatten die rapporten de URL's die je bezoekt</translation>
+<translation id="3248185426436836442">In behandeling</translation>
 <translation id="3250563604907490871">Je ziet weer afbeeldingsbeschrijvingen als je verbinding maakt met wifi</translation>
 <translation id="3254409185687681395">Bookmark instellen voor deze pagina</translation>
 <translation id="3265093782546847662">Alle pagina's van <ph name="DOMAIN"/></translation>
@@ -578,13 +596,13 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="4114256890962999877">Als je toegang wilt houden tot je wachtwoorden, exporteer je ze nu, update je Google Play-services en importeer je ze terug naar Brave Wachtwoordmanager. <ph name="BEGIN_LINK"/>Bekijk de volledige instructies<ph name="END_LINK"/>.</translation>
 <translation id="3435738964857648380">Beveiliging</translation>
 <translation id="3435914367318771664">Tabblad toevoegen aan nieuwe groep</translation>
-<translation id="3436118221454753036">Vragen aan AI-modus</translation>
 <translation id="3439276997620616816">Hier vind je je recente tabbladen</translation>
 <translation id="3443221991560634068">De huidige pagina opnieuw laden</translation>
 <translation id="3444179773590444986">Feedback delen over donker thema voor sites?</translation>
 <translation id="7384339501748168186">Ter bescherming van je privacy vult Brave je wachtwoord niet automatisch in dit veld in.</translation>
 <translation id="3474624961160222204">Doorgaan als <ph name="NAME"/></translation>
 <translation id="3478363558367712427">Je kunt je zoekmachine kiezen</translation>
+<translation id="3479552764303398839">Niet nu</translation>
 <translation id="6165882953768534820">Het geëxporteerde bestand is mogelijk toegankelijk voor anderen, waaronder apps. Na de export worden je wachtwoorden verwijderd uit Brave.</translation>
 <translation id="3488199663160411179">naam</translation>
 <translation id="3493531032208478708"><ph name="BEGIN_LINK"/>Meer informatie<ph name="END_LINK"/> over voorgestelde content</translation>
@@ -604,7 +622,6 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="3524334353996115845"><ph name="ORIGIN"/> laten verifiëren dat jij het bent</translation>
 <translation id="3527085408025491307">Map</translation>
 <translation id="3542235761944717775"><ph name="KILOBYTES"/> KB beschikbaar</translation>
-<translation id="3547933853190131743">Zoeken met de AI-modus</translation>
 <translation id="719175600387583059">Omdat de vooraf geladen pagina's versleuteld zijn en de site of app die naar de pagina's linkt een Brave-site of -app is, krijgen Brave-servers geen nieuwe informatie als deze pagina's privé vooraf worden geladen.</translation>
 <translation id="3549657413697417275">Zoek in je geschiedenis</translation>
 <translation id="3557336313807607643">Toevoegen aan contacten</translation>
@@ -640,6 +657,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="2064782115955508856">{BOOKMARKS_COUNT,plural, =1{1 bookmark wordt alleen op dit apparaat opgeslagen. Als je deze wilt gebruiken op je andere apparaten, sla je deze op in je Brave-account.}other{# bookmarks worden alleen op dit apparaat opgeslagen. Als je ze wilt gebruiken op je andere apparaten, sla je ze op in je Brave-account.}}</translation>
 <translation id="3692944402865947621">Downloaden van <ph name="FILE_NAME"/> mislukt omdat de opslaglocatie niet bereikbaar is.</translation>
 <translation id="3699022356773522638">Bestand downloaden?</translation>
+<translation id="3701167022068948696">Nu oplossen</translation>
 <translation id="3701515417135397388">Waarschuwen als een wachtwoord is gelekt bij een gegevenslek</translation>
 <translation id="3703166520839776970">Als dit probleem zich blijft voordoen, kies je hieronder Meer informatie voor meer informatie van <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE"/>.</translation>
 <translation id="3708100450779900829">Als je apparaat is dichtgevouwen, kun je een optie kiezen of je vinger op de adresbalk houden om de positie te wijzigen</translation>
@@ -658,6 +676,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="3740290940447881599">Zorg dat je deze site vertrouwt</translation>
 <translation id="3740525748616366977">Gesproken zoekopdracht is niet beschikbaar op dit apparaat</translation>
 <translation id="3749289110408117711">Bestandsnaam</translation>
+<translation id="3751708358601675711">Prijzen volgen bewerken</translation>
 <translation id="3756823472711156529">Groep herstellen</translation>
 <translation id="3759306015475526475">Instellingen voor gebruiks- en crashgegevens beheren</translation>
 <translation id="3763110477555836428">Er wordt een virtueel kaartnummer ingevuld als je afrekent met deze kaart om je daadwerkelijke gegevens te beschermen. Beheer het in Google Wallet. <ph name="BEGIN_LINK1"/>Meer informatie over virtuele kaarten<ph name="END_LINK1"/></translation>
@@ -730,22 +749,26 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="405399507749852140">Krijg meldingen bij een prijsdaling op een site</translation>
 <translation id="4056223980640387499">Sepia</translation>
 <translation id="4062305924942672200">Juridische informatie</translation>
-<translation id="4070897657850712662">{NUM_SITES,plural, =1{Ongeveer 1 melding per dag}other{Ongeveer # meldingen per dag}}</translation>
 <translation id="4072805772816336153">Probeer het later opnieuw</translation>
 <translation id="4084682180776658562">Bookmark maken</translation>
 <translation id="4521874409998847950">Van <ph name="PUBLISHER_ORIGIN"/> – <ph name="BEGIN_DEEMPHASIZED"/>geleverd door Brave<ph name="END_DEEMPHASIZED"/></translation>
 <translation id="7268155614575494857">Voeg je gebruikersnaam voor deze site toe, zodat Brave Wachtwoordmanager je inloggegevens kan opslaan</translation>
 <translation id="4095146165863963773">App-gegevens verwijderen?</translation>
 <translation id="4095483462103784441">Nieuwe tabbladgroep maken</translation>
+<translation id="2967753255515860650">Je organisatie kan bepaalde informatie bekijken of beheren als je bent ingelogd bij Brave om je werk in Brave te beveiligen</translation>
 <translation id="1523634703470981382">Update voor Brave Wachtwoordmanager geopend</translation>
 <translation id="4107207375883769436">Je organisatie moet misschien browsegegevens in je werkprofiel kunnen bekijken en beheren, zoals je browsegeschiedenis en wachtwoorden</translation>
+<translation id="1773869214902782076">Toestemming om Brave Workspace te koppelen aan Zoeken-services</translation>
 <translation id="4113030288477039509">Beheerd door je beheerder</translation>
 <translation id="4116038641877404294">Download pagina's om ze offline te gebruiken</translation>
 <translation id="37459938731864814">Je hoeft dit wachtwoord niet te onthouden. Het wordt opgeslagen in Brave Wachtwoordmanager voor <ph name="USERNAME"/>.</translation>
 <translation id="4132137475637520539">Iedereen met de link toestaan om deel te nemen</translation>
+<translation id="4132969033912447558"><ph name="FILE_NAME"/> hervatten</translation>
 <translation id="4136632885151622181"><ph name="TAB_TITLE"/>, meervoudig geselecteerd vastgezet tabblad voor opname</translation>
 <translation id="4137746084635924146">Huidige apparaattaal</translation>
 <translation id="414128724510021958">Desktopsites standaard aangevraagd</translation>
+<translation id="4150837143272125910">Er is een update gedownload</translation>
+<translation id="1420403815227361031">Voorbeeld van de nieuwe look van Brave, gemaakt voor gemak</translation>
 <translation id="4162867837470729563">Lijst met deelopties op volledige hoogte.</translation>
 <translation id="4164642020717536140">Browse snel en beveiligd op internet</translation>
 <translation id="4165077084524712774">Meer tools</translation>
@@ -761,6 +784,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="4188638484665452040">Gemini losgemaakt</translation>
 <translation id="6423270958351890725">{NUM_REVOKED_PERMISSIONS,plural, =1{Brave heeft voorkomen dat deze site meldingen stuurt vanwege spam of misleidende content}other{Brave heeft voorkomen dat deze sites meldingen sturen vanwege spam of misleidende content}}</translation>
 <translation id="4195643157523330669">Openen op nieuw tabblad</translation>
+<translation id="4195814663415092787">Doorgaan waar je gebleven was</translation>
 <translation id="4197828496439691735">{NUM_TABS,plural, =1{1 tabblad op dit apparaat}other{# tabbladen op dit apparaat}}</translation>
 <translation id="4198268995694216131">Meer sites</translation>
 <translation id="4198423547019359126">Geen beschikbare downloadlocaties</translation>
@@ -769,8 +793,8 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="421517251707893998">Tik op Deze snelkoppeling vastzetten</translation>
 <translation id="421590277191613555"><ph name="GROUP_DESCRIPTION"/> - <ph name="COLLAPSED_STATE"/></translation>
 <translation id="4216511743389425832">Deze pagina beluisteren</translation>
+<translation id="421881184879612737">Je kunt je homepage aanpassen in de <ph name="BEGIN_LINK"/>instellingen<ph name="END_LINK"/>. Standaard wordt de pagina Nieuw tabblad getoond als er geen is ingesteld.</translation>
 <translation id="4225895483398857530">Snelkoppeling voor werkbalk</translation>
-<translation id="4232376164796433044">Wachtwoorden en automatisch invullen</translation>
 <translation id="4242533952199664413">Instellingen openen</translation>
 <translation id="7445061995866044926">Uitloggen bij Brave?</translation>
 <translation id="425582637250725228">Wijzigingen die je hebt aangebracht, worden mogelijk niet opgeslagen.</translation>
@@ -783,6 +807,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="6553929648301062677">Je organisatie, <ph name="MANAGED_DOMAIN"/>, beheert het account waarop je inlogt en hoe Brave kan worden gebruikt. Je beheerder kan bepaalde functies instellen of beperken.</translation>
 <translation id="4285498937028063278">Losmaken</translation>
 <translation id="4285846616383034558">Cookies, cachegeheugen en andere sitegegevens</translation>
+<translation id="1221676301856788957">De zoekmachine die je hebt gekozen, wordt standaard gebruikt in Brave</translation>
 <translation id="4291407919474070700"><ph name="BEGIN_LINK"/>Schermvergrendeling aanzetten via Android-instellingen<ph name="END_LINK"/></translation>
 <translation id="4293154608148215505">je telefoon</translation>
 <translation id="6832281010376434074">Je extensies zijn opgeslagen in je Brave-account, maar gegevens die ze alleen op dit apparaat hebben opgeslagen, kunnen worden verwijderd</translation>
@@ -824,7 +849,7 @@ Alleen iemand met je wachtwoordzin kan je versleutelde gegevens lezen. De wachtw
 <translation id="4412123112245770507">Gedeelte samenvouwen</translation>
 <translation id="4412698727486357573">Helpcentrum</translation>
 <translation id="4414179633735763985"><ph name="TAB_GROUPS_AND_TABS_PART"/> verwijderd</translation>
-<translation id="5749788945734786627">Je Brave-account beheren</translation>
+<translation id="5749788945734786627">Brave-account beheren</translation>
 <translation id="4425140285732600465">Prijs wordt gevolgd. Krijg meldingen bij een prijsdaling op een site.</translation>
 <translation id="4425173294238317796">Bevestigingsblad voor toegangssleutel</translation>
 <translation id="442518031075347249">Je kunt je virtuele kaart niet meer gebruiken met Brave Pay. <ph name="BEGIN_LINK1"/>Meer informatie over virtuele kaarten<ph name="END_LINK1"/></translation>
@@ -853,12 +878,16 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="4537137366307982887">Aanmelding voor meldingen met tips is op volledige hoogte geopend</translation>
 <translation id="4537987892902330164">Je bent ingelogd gebleven als <ph name="NAME_OR_EMAIL"/>.</translation>
 <translation id="4558311620361989323">Sneltoetsen voor webpagina's</translation>
+<translation id="4558547432122102499"><ph name="USER_NAME"/>, <ph name="EMAIL"/>. <ph name="SUBSCRIPTION_NAME"/>-lidmaatschap.</translation>
 <translation id="4572422548854449519">Inloggen bij een beheerd account</translation>
 <translation id="4577115723294378384">Sorteren van A tot Z</translation>
 <translation id="4578289292431526768">Aan de slag</translation>
 <translation id="4583164079174244168">{MINUTES,plural, =1{# minuut geleden}other{# minuten geleden}}</translation>
 <translation id="4585751637295612750">Open een nieuw tabblad om dit toe te voegen aan je vraag</translation>
+<translation id="4585793705637313973">Pagina bewerken</translation>
 <translation id="4587589328781138893">Sites</translation>
+<translation id="248909535888660225">Brave heeft een nieuwe werkbalk onderaan die is ontworpen voor gebruiksgemak. Je kunt op elk moment naar de eerdere werkbalk teruggaan in de <ph name="BEGIN_LINK"/>instellingen<ph name="END_LINK"/>.</translation>
+<translation id="1653778465074725875">Brave vragen over deze afbeelding</translation>
 <translation id="4594952190837476234">Deze offline pagina is van <ph name="CREATION_TIME"/> en kan afwijken van de online versie.</translation>
 <translation id="4595237294768457124">Open een pagina Nieuw tabblad</translation>
 <translation id="4595276580892809760">Afbeeldingen uit galerij bijvoegen</translation>
@@ -916,17 +945,19 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="4777866634702576038">Tabbladgroep verwijderen?</translation>
 <translation id="4778653490315793244">Er is nog niets om te laten zien</translation>
 <translation id="4782929588435725897"><ph name="SEARCH_ENGINE"/> is je standaard zoekmachine</translation>
-<translation id="4784349455504343791"><ph name="WEBSITE_ORIGIN"/> wil persoonlijke informatie uit je digitale portemonnee gebruiken.</translation>
 <translation id="4787736314074622408">Wil je <ph name="ITEM_TITLE"/> verwijderen?</translation>
 <translation id="4194619960643453552">Meer informatie over hoe Brave je beschermt</translation>
 <translation id="4794291718671962615">(<ph name="MEGABYTES"/>) <ph name="URL"/></translation>
 <translation id="4807098396393229769">Naam op kaart</translation>
 <translation id="2417506209221736982">Log in op deze site en bij Brave om onder andere je opgeslagen informatie op al je apparaten te gebruiken</translation>
 <translation id="480990236307250886">De homepage openen</translation>
+<translation id="4812684235631257312">Host</translation>
 <translation id="4816492930507672669">Aanpassen aan pagina</translation>
+<translation id="4819558594335204796">De homepage openen</translation>
 <translation id="4822710610088666676">Tabbladgroep <ph name="TAB_GROUP_TITLE"/> gesloten en opgeslagen</translation>
 <translation id="2593289874938379417">Brave heeft geen toegang tot de gevraagde bron.</translation>
 <translation id="483742037940503070">{TAB_COUNT,plural, =1{Tabbladgroep van <ph name="TAB_COUNT_ONE"/> tabblad, kleur <ph name="COLOR_NAME"/>, herstellen als een nieuwe tabbladgroep op de achtergrond.}other{Tabbladgroep van <ph name="TAB_COUNT_MANY"/> tabbladen, kleur <ph name="COLOR_NAME"/>, herstellen als een nieuwe tabbladgroep op de achtergrond.}}</translation>
+<translation id="48431900345921167">Sommige services zijn niet beschikbaar voor <ph name="ACCOUNT_EMAIL"/></translation>
 <translation id="4849731766219625109">Je account voor <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE"/> gebruiken</translation>
 <translation id="4850886885716139402">Weergave</translation>
 <translation id="4860895144060829044">Bellen</translation>
@@ -942,7 +973,6 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="1248710015876067820">Niet-ondersteund aantal Brave-instanties.</translation>
 <translation id="8743324804589176795">Geen opgeslagen wachtwoorden in je Brave-account</translation>
 <translation id="490375751687810070">Verticaal</translation>
-<translation id="4905823827770127520">Link naar de pagina opnemen</translation>
 <translation id="4910889077668685004">Betaal-apps</translation>
 <translation id="4911042367886397055">Welkom terug <ph name="USER_NAME"/>.</translation>
 <translation id="4913169188695071480">Vernieuwen stopzetten</translation>
@@ -950,6 +980,7 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="4925120120285606924">Screenshot <ph name="CURRENT_DATE_ISO"/></translation>
 <translation id="4926901776383726965">Je kunt afbeeldingen en bestanden opslaan om ze offline te bekijken of in andere apps te delen</translation>
 <translation id="627813071783441186">{BOOKMARKS_COUNT,plural, =1{1 bookmark en andere items worden alleen op dit apparaat opgeslagen. Als je ze wilt gebruiken op je andere apparaten, sla je ze op in je Brave-account.}other{# bookmarks en andere items worden alleen op dit apparaat opgeslagen. Als je ze wilt gebruiken op je andere apparaten, sla je ze op in je Brave-account.}}</translation>
+<translation id="4932733599132424254">Datum</translation>
 <translation id="4943703118917034429">Virtual reality</translation>
 <translation id="4943872375798546930">Geen resultaten</translation>
 <translation id="4957722034734105353">Meer informatie...</translation>
@@ -984,6 +1015,7 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="5052017727857614804">{WINDOW_COUNT,plural, =1{<ph name="WINDOW_COUNT_ONE"/> venster geselecteerd}other{<ph name="WINDOW_COUNT_NORMAL"/> vensters geselecteerd}}</translation>
 <translation id="5058506215037547387">Voorbeeld van pagina</translation>
 <translation id="506254248375231072">Geen tabbladen</translation>
+<translation id="5065494736868031814">In werkbalk</translation>
 <translation id="5075939510584558547">Opslaan zonder versleuteling</translation>
 <translation id="5078638979202084724">Bookmark toevoegen aan alle tabbladen</translation>
 <translation id="6518666204737985156">Log in op deze site en bij Brave om onder andere je bookmarks op al je apparaten te gebruiken</translation>
@@ -991,6 +1023,7 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="5096775069898886423">Krijg een waarschuwing voordat je een site bezoekt die geen beveiligde verbindingen ondersteunt</translation>
 <translation id="510275257476243843">1 uur resterend</translation>
 <translation id="1006701764546698765">Andere Brave-gegevens beheren</translation>
+<translation id="5111326646107464148">Groep openen in nieuw venster</translation>
 <translation id="5114895953710637392">Blad voor app-filter is gesloten.</translation>
 <translation id="5115811374190515607">naar <ph name="PRODUCT_NAME"/></translation>
 <translation id="7143053178237996319">Je kunt Brave gebruiken als je op links in berichten, documenten en andere apps tikt</translation>
@@ -1001,6 +1034,7 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="5142281402488957685">Trek omlaag om te vernieuwen voor nieuwe stories</translation>
 <translation id="8164849572238219995">Sommige pagina's die je bezoekt, zijn vooraf geladen. Pagina's kunnen vooraf worden geladen via Brave-servers als ernaar wordt gelinkt vanaf een Brave-site of -app.</translation>
 <translation id="5152843274749979095">Geen ondersteunde apps geïnstalleerd</translation>
+<translation id="5153907427821264830"><ph name="STATUS"/> • <ph name="MESSAGE"/></translation>
 <translation id="5161254044473106830">Titel is vereist</translation>
 <translation id="5161262286013276579">Bevestigingsblad voor toegangssleutel geopend</translation>
 <translation id="5163361352003913350"><ph name="NAME"/> is op dit moment geselecteerd. Kies een account.</translation>
@@ -1026,13 +1060,14 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="5233638681132016545">Nieuw tabblad</translation>
 <translation id="5235196193381275927">Er is iets misgegaan bij het inloggen</translation>
 <translation id="5246093389635966745">Snelkoppeling voor werkbalk bewerken</translation>
+<translation id="5257142004843671642">Formaat van zijvenster aanpassen</translation>
 <translation id="5264813352784073502">afgelopen 24 uur</translation>
 <translation id="5267572070504076962">Zet Safe Browsing aan om bescherming tegen gevaarlijke sites te krijgen</translation>
+<translation id="526760395289305534">Verticale tabbladen uitvouwen of samenvouwen</translation>
 <translation id="5273031377282080577">Je beheerder beheert deze instelling.</translation>
 <translation id="5284295735376057059">Documenteigenschappen</translation>
 <translation id="5286907366254680517">Herkend</translation>
 <translation id="5290322819358431297">Laat je wachtwoorden invullen</translation>
-<translation id="5292796745632149097">Verzenden naar</translation>
 <translation id="1078957913029848404">Je bent ingelogd als <ph name="EMAIL"/>. Je kunt de synchronisatie op elk moment stopzetten via de instellingen. Brave kan Zoeken en andere services personaliseren op basis van je geschiedenis.</translation>
 <translation id="5304593522240415983">Dit veld mag niet leeg zijn</translation>
 <translation id="5306014156308790439">Toevoegen aan collectie staat uit</translation>
@@ -1050,9 +1085,8 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="5355191726083956201">Geoptimaliseerde beveiliging staat aan</translation>
 <translation id="5375374982898812658">Je raakt meteen de toegang tot de tabbladgroep <ph name="GROUP_NAME"/> kwijt en de groep wordt verwijderd van al je apparaten</translation>
 <translation id="537865165090710757">Opslaan en delen</translation>
-<translation id="5385892579392932755">je laptop</translation>
-<translation id="5390367025924544771"><ph name="WEBSITE_ORIGIN"/> wil persoonlijke informatie uit je digitale portemonnee gebruiken. Ga alleen door als je deze site vertrouwt. Op gevaarlijke sites kun je worden misleid om bijvoorbeeld je officiële naam of ID-nummer bekend te maken.</translation>
 <translation id="4799771635362945886">Zorg dat je de Brave-gegevens in je Brave-account altijd kunt gebruiken</translation>
+<translation id="5397794290049113714">Jij</translation>
 <translation id="539881862970320163">Sterk wachtwoord voorgesteld. Toetsenbord verborgen.</translation>
 <translation id="5404274604891474619">Kan pdf niet bewerken</translation>
 <translation id="5409881200985013443"><ph name="ONE_TIME_CODE"/> doorgeven op <ph name="CLIENT_NAME"/>?</translation>
@@ -1062,6 +1096,7 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="5415871492522952905">Je krijgt toegang tot je geschiedenis en tabbladen op al je apparaten, zodat je kunt doorgaan met waar je mee bezig was</translation>
 <translation id="542073632571549028"><ph name="MEMBER_FULL_NAME"/> (<ph name="EMAIL"/>) raakt meteen de toegang tot de tabbladgroep <ph name="GROUP_NAME"/> kwijt</translation>
 <translation id="5424588387303617268"><ph name="GIGABYTES"/> GB beschikbaar</translation>
+<translation id="5430861625274552852">Stel vragen over de content van een pagina of vergelijk tabbladen</translation>
 <translation id="5436928407363358055">Synchroniseer je geschiedenis en tabbladen om makkelijk verder te gaan waar je gebleven was</translation>
 <translation id="5438292632479953702">Opnieuw downloaden</translation>
 <translation id="2766925507720001104">Geeft je waarschuwingen over gevaarlijke sites, zelfs sites die Brave niet eerder kende, door meer gegevens van sites te analyseren dan de standaardbeveiliging. Je kunt ervoor kiezen Brave-waarschuwingen over te slaan.</translation>
@@ -1080,6 +1115,7 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="5494920125229734069">Alles selecteren</translation>
 <translation id="549660026907543296">Deelnemen als <ph name="MEMBER_FULL_NAME"/></translation>
 <translation id="5517326820028369152">Blad onderaan met recente activiteit</translation>
+<translation id="5519516356611866228">Met jouw wijzigingen</translation>
 <translation id="5526281268548144413">Kunnen niet worden gesloten voor meerdere vensters</translation>
 <translation id="5532536403031755365">Een extra beveiligingslaag toevoegen tegen online dreigingen met Geoptimaliseerde beveiliging</translation>
 <translation id="5540127996007641535">{NUM_BOOKMARKS,plural, =1{Bookmark openen}other{Alles openen (#)}}</translation>
@@ -1095,6 +1131,8 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="5568069709869097550">Kan niet aanmelden</translation>
 <translation id="557018954714092179">Nieuwe map maken</translation>
 <translation id="5578795271662203820">Zoeken op <ph name="SEARCH_ENGINE"/> naar afbeelding</translation>
+<translation id="558563010977877295">Een specifieke pagina of reeks pagina's openen</translation>
+<translation id="5594132774273121146">Gebruiker en account</translation>
 <translation id="5596627076506792578">Meer opties</translation>
 <translation id="6894318537270274409">Ga naar <ph name="BEGIN_LINK"/>Brave-services<ph name="END_LINK"/> voor meer instellingen die gegevens gebruiken om je Brave-functionaliteit te verbeteren.</translation>
 <translation id="5601924940067278327">Gebruik onder andere je tabbladen op al je apparaten</translation>
@@ -1124,6 +1162,7 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="5715150588940290235">Opgeslagen beveiligingscodes verwijderen?</translation>
 <translation id="572328651809341494">Recente tabbladen</translation>
 <translation id="2628630689312565278">Gekoppelde Brave-services</translation>
+<translation id="5733447028358645932">Wie heeft gebrowsed</translation>
 <translation id="5744751019568455640">Dit zijn de stemmen die je kunt kiezen om webpagina's voor te lezen. Als je deze stem leuk vindt en wilt dat ik deze blijf gebruiken, tik je op de naam van de stem.</translation>
 <translation id="574845902699630049">Delen als <ph name="OWNER_FULL_NAME"/></translation>
 <translation id="3088191967551450609">Brave heeft toegang tot de opslag nodig om deze bestanden te kunnen downloaden.</translation>
@@ -1148,11 +1187,13 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="583281660410589416">Onbekend</translation>
 <translation id="5833984609253377421">Link delen</translation>
 <translation id="2225291765389142805">Brave Dino</translation>
+<translation id="5839059463554891940">Veiligheid en beveiliging</translation>
 <translation id="5841444063256914865">Wil je <ph name="FILE_NAME"/> toch downloaden?</translation>
 <translation id="4783542788057285695">Brave heeft voorkomen dat malafide en ongebruikte sites meldingen sturen</translation>
 <translation id="5848257610304005265">Pdf openen met <ph name="APP_NAME"/>?</translation>
 <translation id="5849288995120328556">Delen stoppen?</translation>
 <translation id="5853623416121554550">onderbroken</translation>
+<translation id="5855375823365231964">Over dit profiel</translation>
 <translation id="5855546874025048181">Verfijnen: <ph name="REFINE_TEXT"/></translation>
 <translation id="5857447844686706637">Er is iets misgegaan. Kan Prijs volgen niet updaten.</translation>
 <translation id="5859968346865909126">Je kunt deze functie aan- of uitzetten in Instellingen</translation>
@@ -1162,7 +1203,9 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="6538479075382111079">Hiermee worden automatisch gebruiksstatistieken en crashrapporten naar Brave verzonden</translation>
 <translation id="5869522115854928033">Opgeslagen wachtwoorden</translation>
 <translation id="5870416898561279542">Dubbele tabbladen en groepen of tabbladen en groepen die <ph name="DAYS_INACTIVE"/> dagen niet zijn gebruikt, worden hierheen verplaatst<ph name="AUTODELETE_SECTION"/>. Je kunt dit op elk moment wijzigen via <ph name="DECLUTTER_SETTINGS_TITLE"/>.</translation>
+<translation id="5882488054564514114">Log in om je gegevens op je apparaten te gebruiken en de functionaliteit te personaliseren.</translation>
 <translation id="2496394743292988533">Meldingen <ph name="SEPARATOR"/> Brave heeft deze rechten verwijderd omdat deze site gevaarlijk is</translation>
+<translation id="5895138241574237353">Opnieuw starten</translation>
 <translation id="5896944002928653773">Blad onderaan met disclaimer voor Enterprise-signalen is gesloten</translation>
 <translation id="5899667542927581604">Blad Geen toegangssleutels gesloten</translation>
 <translation id="5907542076239273525">Bookmark opgeslagen in <ph name="FOLDER_NAME"/>.</translation>
@@ -1182,15 +1225,18 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="2373832261299530145"><ph name="PERMISSION_1"/>, <ph name="PERMISSION_2"/> <ph name="SEPARATOR"/> Brave heeft deze rechten verwijderd omdat je deze site niet recent hebt bezocht</translation>
 <translation id="5995726099713306770">Pagina opnieuw downloaden?</translation>
 <translation id="6456271171669383967">Brave blijven gebruiken</translation>
+<translation id="6000860861660592745">Keuze opgeslagen</translation>
 <translation id="6002122790816966947">Je apparaten</translation>
 <translation id="6011308810877101166">Zoeksuggesties verbeteren</translation>
 <translation id="6013305291643746595">Sorteren op oudste</translation>
 <translation id="296137235951584143">Personaliseer Brave voor jou</translation>
 <translation id="6023820583797130428">Open het menu om terug te gaan</translation>
 <translation id="6026538407078977628">Uitvouwen naar volledig scherm</translation>
+<translation id="6027619584715411062">Log in om onder andere je bookmarks en wachtwoorden op al je apparaten te gebruiken.</translation>
 <translation id="6039379616847168523">Naar het volgende tabblad gaan</translation>
 <translation id="6040143037577758943">Sluiten</translation>
 <translation id="604124094241169006">Automatisch</translation>
+<translation id="6137715785312812573">De koppeling tussen Zoeken-services en Brave Workspace-apps, zoals Google Drive, beheren</translation>
 <translation id="6042308850641462728">Meer</translation>
 <translation id="6047066316630165190">Open de rastertabbladschakelaar</translation>
 <translation id="604996488070107836">Download van <ph name="FILE_NAME"/> mislukt vanwege een onbekende fout.</translation>
@@ -1206,6 +1252,7 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="4726571606794511368">Als Brave ook je standaard zoekmachine is, krijg je betere, contextueel relevante suggesties te zien.</translation>
 <translation id="6104768972315313991">QR-code gegenereerd</translation>
 <translation id="610630277578876674">Open snel links in berichten en meer</translation>
+<translation id="1938645193923819024">Op basis van een wet in je regio moet je je zoekmachine voor Brave kiezen</translation>
 <translation id="6112702117600201073">Pagina vernieuwen</translation>
 <translation id="612221930823678863">URL met <ph name="QUERY"/> ipv. zoekterm</translation>
 <translation id="6122831415929794347">Safe Browsing uitzetten?</translation>
@@ -1223,14 +1270,12 @@ Voor je Brave-account kunnen andere vormen van browsegeschiedenis (zoals zoekopd
 <translation id="6140948187512243695">Details tonen</translation>
 <translation id="6142183503755612900">Je kunt de standaard zoekmachine altijd wijzigen in de instellingen</translation>
 <translation id="6146563240635539929">Video's</translation>
-<translation id="614890671148262506">Meldingen van deze site altijd toestaan</translation>
 <translation id="6150320133806434356">Bookmark opgeslagen</translation>
 <translation id="1224606669200461217">Update Brave om Brave-gegevens te gebruiken en op te slaan in je Brave-account</translation>
 <translation id="6154478581116148741">Zet de schermvergrendeling aan via Instellingen om je wachtwoorden te exporteren vanaf dit apparaat</translation>
 <translation id="6156323911414505561">Bookmarkbalk tonen</translation>
 <translation id="7087658909840709934">Pagina's waarvan Brave denkt dat je ze waarschijnlijk gaat bezoeken, worden vooraf geladen.</translation>
 <translation id="6165508094623778733">Meer informatie</translation>
-<translation id="6170675927290506430">Naar instellingen voor meldingen</translation>
 <translation id="6186394685773237175">Geen gehackte wachtwoorden gevonden</translation>
 <translation id="6192907950379606605">Afbeeldingsbeschrijvingen ophalen</translation>
 <translation id="6193448654517602979">Tabbladen selecteren</translation>
@@ -1248,13 +1293,13 @@ Zo kunnen sommige websites op dit verzoek reageren door advertenties te bekijken
 <translation id="6246073558347462570">Pop-upvenster voor context</translation>
 <translation id="8883879481897424949">Brave Wachtwoordmanager</translation>
 <translation id="6248988683584659830">Zoek in de instellingen</translation>
+<translation id="6250046936554288508">Snelkoppeling voor AI-modus</translation>
 <translation id="2715956954609894918">Bekijk hier je Brave-geschiedenis</translation>
 <translation id="6254139308321626268">Je bekijkt een pdf-bestand</translation>
 <translation id="725280687245147974">Met tools van Brave kun je beveiligd browsen en de controle behouden</translation>
 <translation id="6259107733340311168">Blad onderaan met disclaimer voor Enterprise-signalen is op volledige hoogte geopend</translation>
-<translation id="6260260490042862943">Sitebediening</translation>
+<translation id="6260260490042862943">Site-instellingen</translation>
 <translation id="6264376385120300461">Toch downloaden</translation>
-<translation id="6264485186158353794">Terug naar beveiligde website</translation>
 <translation id="1239706734048905478">Meldingen <ph name="SEPARATOR"/> Brave heeft deze rechten verwijderd vanwege spam of misleidende content</translation>
 <translation id="6276708887952587684">Paginabron bekijken</translation>
 <translation id="62768169905160414">Videoframe kopiëren</translation>
@@ -1325,6 +1370,7 @@ Zo kunnen sommige websites op dit verzoek reageren door advertenties te bekijken
 <translation id="6482749332252372425">Downloaden van <ph name="FILE_NAME"/> is mislukt door te weinig opslagruimte.</translation>
 <translation id="6486420406192123355">Dit pdf-bestand is afkomstig van een site die een niet-beveiligde verbinding gebruikt</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{Bestand gedownload}other{# downloads voltooid}}</translation>
+<translation id="6502991525169604759">Zonder jouw wijzigingen</translation>
 <translation id="3960299545138990065">Brave opnieuw starten</translation>
 <translation id="6513924416597632811">Link kopiëren naar pagina met zoekresultaten voor: <ph name="SEARCH_QUERY"/>. Bron: <ph name="PAGE_URL"/></translation>
 <translation id="6518133107902771759">Controleren</translation>
@@ -1345,8 +1391,10 @@ Zo kunnen sommige websites op dit verzoek reageren door advertenties te bekijken
 <translation id="6565959834589222080">Wifi wordt gebruikt als dat beschikbaar is</translation>
 <translation id="657177046675873214">Als je al je bookmarks op al je apparaten wilt gebruiken, zet je in de instellingen de optie Bookmarks aan</translation>
 <translation id="6573096386450695060">Altijd toestaan</translation>
+<translation id="1571495184426713852">Er is een nieuwe versie van Brave beschikbaar</translation>
 <translation id="658099107946526506">Bescherm je privé browsen met een pincode om ongewenste toegang te voorkomen</translation>
 <translation id="6583199322650523874">Een bookmark toevoegen voor de huidige pagina</translation>
+<translation id="6583902294974160967">Support</translation>
 <translation id="6588043302623806746">Beveiligde DNS gebruiken</translation>
 <translation id="6590471736817333463">Bespaar tot 60% data</translation>
 <translation id="6593061639179217415">Desktopsite</translation>
@@ -1354,11 +1402,11 @@ Zo kunnen sommige websites op dit verzoek reageren door advertenties te bekijken
 <translation id="2466982615210189224">Afbeeldingen worden naar Brave gestuurd om de beschrijvingen voor je te verbeteren.</translation>
 <translation id="6602173570135186741">Automatisch invullen en wachtwoorden</translation>
 <translation id="661266467055912436">Verbetert de beveiliging voor jou en alle andere internetgebruikers.</translation>
-<translation id="6615455863669487791">Tonen</translation>
 <translation id="8127050479140582768">Als je dit tabblad naar een ander apparaat wilt sturen, log je op beide apparaten in bij Brave</translation>
 <translation id="6627583120233659107">Map bewerken</translation>
 <translation id="6636623428211296678">Bekijk hieronder meer instellingen of rond nu af</translation>
 <translation id="7939692063031538305">Brave stuurt gebruiks- en crashgegevens naar Brave om de app te helpen verbeteren. <ph name="BEGIN_UMA_LINK"/>Beheren<ph name="END_UMA_LINK"/></translation>
+<translation id="6640259500074236510">Je essentiële functies, rechtstreeks op de werkbalk onderaan. Je kunt op elk moment naar de eerdere werkbalk teruggaan in de <ph name="BEGIN_LINK"/>instellingen<ph name="END_LINK"/>.</translation>
 <translation id="6642299196749785472">Tabbladen bijvoegen</translation>
 <translation id="7556503430569358637">URL's die je bezoekt, worden naar Brave gestuurd om te voorspellen naar welke sites je misschien daarna gaat</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW"/>\u2026 en nog <ph name="NUMBER_OF_ADDITIONAL_CONTACTS"/> andere}other{<ph name="CONTACT_PREVIEW"/>\u2026 en nog <ph name="NUMBER_OF_ADDITIONAL_CONTACTS"/> andere}}</translation>
@@ -1379,6 +1427,7 @@ Zo kunnen sommige websites op dit verzoek reageren door advertenties te bekijken
 <translation id="671481426037969117">Je <ph name="FQDN"/>-timer is afgelopen. Deze begint morgen opnieuw.</translation>
 <translation id="6716434912087331834">Als je een nieuw venster wilt herstellen, verlaag je het totale aantal actieve vensters tot <ph name="MAX_WINDOW_COUNT_MINUS_ONE"/> of minder. Inactieve vensters worden na 6 maanden verwijderd.</translation>
 <translation id="7499197548870160669">In je Brave-account</translation>
+<translation id="6725340821578440069">Filteren op apparaat</translation>
 <translation id="6734310707649923383">Je kunt de pagina's zien die je hebt bezocht of ze uit je geschiedenis verwijderen</translation>
 <translation id="6738867403308150051">Downloaden...</translation>
 <translation id="6745063744988317486">Mono</translation>
@@ -1396,7 +1445,6 @@ Zo kunnen sommige websites op dit verzoek reageren door advertenties te bekijken
 <translation id="679845623837196966">Leeslijst tonen</translation>
 <translation id="679956319013005046">Als je je voorkeursservice voor automatisch invullen wilt instellen, voeg je de service eerst toe in de <ph name="BEGIN_LINK"/>Android-instellingen<ph name="END_LINK"/>.</translation>
 <translation id="6802555630140434547">Het venster wordt gesloten</translation>
-<translation id="6803791793483522764">Meldingen checken</translation>
 <translation id="6811034713472274749">Pagina kan nu worden bekeken</translation>
 <translation id="6813359536773993594">{FILE_COUNT,plural, =1{Afbeeldingen, 1 afbeelding in lijst}other{Afbeeldingen, # afbeeldingen in lijst}}</translation>
 <translation id="8418237809013783651">Inloggen bij Brave, geopend.</translation>
@@ -1426,9 +1474,7 @@ Zo kunnen sommige websites op dit verzoek reageren door advertenties te bekijken
 <translation id="6880903702195291049">Rechten zien er goed uit</translation>
 <translation id="6883204995689174413">Delen</translation>
 <translation id="8975140877370364494">{ITEMS_COUNT,plural, =1{1 item wordt alleen op dit apparaat opgeslagen. Als je het wilt gebruiken op je andere apparaten, sla je het op in je Brave-account.}other{# items worden alleen op dit apparaat opgeslagen. Als je ze wilt gebruiken op je andere apparaten, sla je ze op in je Brave-account.}}</translation>
-<translation id="6883906387682976294">Afmelden voor meldingen van deze site</translation>
 <translation id="688398477366397178">Laat websites weten welke talen je spreekt. Waar mogelijk tonen ze content in die talen.</translation>
-<translation id="6885933993535178919">{NUM_SITES,plural, =1{Afgemeld voor 1 site}other{Afgemeld voor # sites}}</translation>
 <translation id="6886500155621657325">{ITEMS_COUNT,plural, =1{1 wachtwoord}other{# wachtwoorden}}</translation>
 <translation id="5241784838196645561">Log in bij Brave om deze extensie te gebruiken. Je kunt ook onder meer je wachtwoorden uit je Brave-account gebruiken en opslaan.</translation>
 <translation id="6896758677409633944">Kopiëren</translation>
@@ -1436,7 +1482,6 @@ Zo kunnen sommige websites op dit verzoek reageren door advertenties te bekijken
 <translation id="6900532703269623216">Geoptimaliseerde beveiliging</translation>
 <translation id="6900654715912436255">Weet je zeker dat je deze zoekmachine wilt verwijderen?</translation>
 <translation id="748044163560741026">Zorg dat je de wachtwoorden in je Brave-account altijd kunt gebruiken</translation>
-<translation id="6908230663105268638">Meldingen toegestaan voor <ph name="SITE_NAME"/></translation>
 <translation id="6908998565271542516">Optie om een op volledige hoogte geopende website wel of niet goed te keuren</translation>
 <translation id="6909589135458168665">Pagina's vooraf laden</translation>
 <translation id="6910211073230771657">Verwijderd</translation>
@@ -1456,6 +1501,7 @@ Zo kunnen sommige websites op dit verzoek reageren door advertenties te bekijken
 <translation id="6963766334940102469">Bookmarks verwijderen</translation>
 <translation id="6964300328304469089"><ph name="NAME"/>, <ph name="EMAIL"/> is op dit moment geselecteerd. Kies een account.</translation>
 <translation id="6965382102122355670">OK</translation>
+<translation id="6965978654500191972">Apparaat</translation>
 <translation id="6968350777423863208">{NUMBER_OF_TABS,plural, =1{<ph name="TABS_COUNT_ONE"/> tabblad met nieuwe activiteit in gedeelde tabbladgroepen bekijken}other{<ph name="TABS_COUNT_MANY"/> tabbladen met nieuwe activiteit in gedeelde tabbladgroepen bekijken}}</translation>
 <translation id="6971555615916967190">Voorkeuren voor de leesmodus zijn op halve hoogte geopend</translation>
 <translation id="6971862865055170158">Niet goedkeuren</translation>
@@ -1467,6 +1513,7 @@ Zo kunnen sommige websites op dit verzoek reageren door advertenties te bekijken
 <translation id="6996145122199359148">Deze pagina downloaden</translation>
 <translation id="7007648447224463482">Alles openen in nieuw venster</translation>
 <translation id="7013762323294215682">Deze toegangssleutel wordt opgeslagen in je wachtwoordmanager. Iedereen met toegang kan deze toegangssleutel gebruiken.</translation>
+<translation id="7017219178341817193">Een nieuwe pagina toevoegen</translation>
 <translation id="7022756207310403729">Openen in browser</translation>
 <translation id="7029809446516969842">Wachtwoorden</translation>
 <translation id="8400061599399680870">Brave instellen als standaard</translation>
@@ -1489,6 +1536,7 @@ Zo kunnen sommige websites op dit verzoek reageren door advertenties te bekijken
 <translation id="7119984597597798764"><ph name="INSTANCE_TITLE"/> sluiten</translation>
 <translation id="721261350616678948">Inloggen bij Brave</translation>
 <translation id="7130633106249192408">Browsegegevens van dit apparaat verwijderen</translation>
+<translation id="7134511521562699550">In adresbalk</translation>
 <translation id="7136694880210472378">Instellen als standaard</translation>
 <translation id="7136902389402789299">{NUM_SITES,plural, =1{Rechten beoordeeld voor 1 site}other{Rechten beoordeeld voor # sites}}</translation>
 <translation id="7138678301420049075">Overige</translation>
@@ -1516,10 +1564,12 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="7190921792980745354"><ph name="MEMBER_FULL_NAME"/> blokkeren?</translation>
 <translation id="7191430249889272776">Tabblad op de achtergrond geopend.</translation>
 <translation id="7192397795254933433">{NUM_PASSWORDS,plural, =1{Wijzig het nu}other{Wijzig deze nu}}</translation>
+<translation id="7192569620455808130">{TAB_COUNT,plural, =1{Venster van <ph name="TAB_COUNT_ONE"/> tabblad herstellen.}other{Venster met <ph name="TAB_COUNT_MANY"/> tabbladen herstellen.}}</translation>
 <translation id="7196215469483532480">Uitleg over privacygids is op volledige hoogte geopend</translation>
 <translation id="7196455519852483601">Je kunt onder meer je geschiedenis, cookies en sitegegevens geheel of gedeeltelijk verwijderen</translation>
 <translation id="7197682514647286393">Snel je browsegegevens verwijderen</translation>
 <translation id="719791532916917144">Sneltoets</translation>
+<translation id="7198747540865146057">De standaard zoekmachine kiezen</translation>
 <translation id="7203150201908454328">Uitgevouwen</translation>
 <translation id="7207760545532569765"><ph name="TAB_COUNT"/> tabbladen herstellen als nieuwe tabbladen op de achtergrond.</translation>
 <translation id="7221869452894271364">Deze pagina opnieuw laden</translation>
@@ -1530,6 +1580,7 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="72415438529550637">Wachtwoordsuggestie is gesloten.</translation>
 <translation id="724510009481365878">Deze pagina is niet worden afgedrukt</translation>
 <translation id="7248671827512403053">Applicatie</translation>
+<translation id="7253205084599155458">Navigatie en tools tonen in een werkbalk onderaan voor makkelijke toegang</translation>
 <translation id="7253951228444156601">Wachtwoorden checken…</translation>
 <translation id="7265857422443387781">Tabblad doorzoeken met Google Lens <ph name="BEGIN_NEW"/>Nieuw<ph name="END_NEW"/></translation>
 <translation id="727288900855680735"><ph name="ONE_TIME_CODE"/> sturen naar <ph name="ORIGIN"/>?</translation>
@@ -1542,13 +1593,12 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="7291910923717764901">Afbeeldingsbeschrijvingen toegevoegd voor deze pagina</translation>
 <translation id="7293429513719260019">Taal selecteren</translation>
 <translation id="7298319215489933099"><ph name="TAB_TITLE"/>, geselecteerd vastgezet tabblad voor content delen</translation>
-<translation id="7304003340539141201">Vraag Gemini om hulp bij je tabbladen en taken</translation>
 <translation id="7311244614769792472">Geen resultaten gevonden</translation>
 <translation id="7314734791127433392">Kan wachtwoorden niet checken</translation>
+<translation id="4772371993855445159">Brave heeft een nieuwe look die is ontworpen voor gebruiksgemak. Je kunt op elk moment naar de eerdere werkbalk teruggaan in de <ph name="BEGIN_LINK"/>instellingen<ph name="END_LINK"/>.</translation>
 <translation id="7324354302972299151">Een Do Not Track-verzoek sturen</translation>
 <translation id="7333041109965360609">Afgemeld voor meldingen</translation>
 <translation id="7335766481146072567">Tik op Doorgaan</translation>
-<translation id="7336259382292148213">Meldingen zien er goed uit</translation>
 <translation id="7339898014177206373">Nieuw venster</translation>
 <translation id="2756680520962912541">Webpagina's openen in Brave in plaats van aangepaste tabbladen</translation>
 <translation id="7352339641508007922">Sleep om een lang screenshot te maken</translation>
@@ -1594,8 +1644,8 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="7493994139787901920"><ph name="VERSION"/> (geüpdatet: <ph name="TIME_SINCE_UPDATE"/>)</translation>
 <translation id="7498271377022651285">Een ogenblik geduld…</translation>
 <translation id="7499065150275272675"><ph name="TAB_TITLE"/>, vastgezet tabblad met geluid uit</translation>
-<translation id="7500851014030446046">Pdf downloaden</translation>
 <translation id="7501135638693251872">Alle bookmarks</translation>
+<translation id="7504076214066136798">Kan bewerkingen niet opslaan</translation>
 <translation id="7507207699631365376">Het <ph name="BEGIN_LINK"/>privacybeleid<ph name="END_LINK"/> van deze provider bekijken</translation>
 <translation id="750886945254958667">Behoud deze groep om later tabbladen toe te voegen of verlaat de groep als je er geen toegang meer toe wilt</translation>
 <translation id="7514365320538308">Downloaden</translation>
@@ -1618,9 +1668,11 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="7597601275223325603">{NUMBER_OF_TABS,plural, =1{<ph name="TABS_COUNT_ONE"/> standaardtabblad}other{<ph name="TABS_COUNT_MANY"/> standaardtabbladen}}</translation>
 <translation id="7603168929588204083">Ongeldige datum</translation>
 <translation id="7605594153474022051">Synchronisatie werkt niet</translation>
+<translation id="7607002721634913082">Onderbroken</translation>
 <translation id="3521275212779698128">Aanmelding voor Brave-vondsten is op volledige hoogte geopend</translation>
 <translation id="649070405679044769">Ingelogd bij Brave als</translation>
 <translation id="7612989789287281429">Inloggen…</translation>
+<translation id="1523322630961631757">Brave wordt beheerd</translation>
 <translation id="7619072057915878432">Downloaden van <ph name="FILE_NAME"/> is mislukt door netwerkfouten.</translation>
 <translation id="7207456302801184289">Welkom bij Brave</translation>
 <translation id="7628417132421583481">Naar Wachtwoordmanager</translation>
@@ -1633,6 +1685,7 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="7656721520530864426">Geen sites</translation>
 <translation id="7658239707568436148">Annuleren</translation>
 <translation id="7663320421139257046"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE"/> deelt je <ph name="FIELDS_STRING"/> met deze site om door te gaan. Bekijk het <ph name="BEGIN_LINK1"/>privacybeleid<ph name="END_LINK1"/> van deze site.</translation>
+<translation id="7665445336029073980">Volledige downloadgeschiedenis</translation>
 <translation id="766587987807204883">Hier zie je artikelen die je zelfs kunt lezen wanneer je offline bent</translation>
 <translation id="7666185984446444960"><ph name="TAB_GROUPS_AND_TABS_PART"/> gesloten</translation>
 <translation id="4561249691379785743">Log in op deze site en bij Brave om onder andere je wachtwoorden op al je apparaten te gebruiken</translation>
@@ -1644,6 +1697,7 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="7697383401610880082">Handgreep voor slepen</translation>
 <translation id="7698359219371678927">E-mail in <ph name="APP_NAME"/> maken</translation>
 <translation id="7702420606070050505">Blad onderaan met recente activiteit is op volledige hoogte geopend</translation>
+<translation id="7706590516064393665"><ph name="USER_NAME_OR_EMAIL"/>. <ph name="SUBSCRIPTION_NAME"/>-lidmaatschap.</translation>
 <translation id="7707922173985738739">Mobiele data gebruiken</translation>
 <translation id="7708994397325774423">Al je wachtwoorden ophalen</translation>
 <translation id="1864444014110998467">Brave-menu openen</translation>
@@ -1666,7 +1720,7 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="7792388396321542707">Delen stoppen</translation>
 <translation id="780287761701992588">Gebruik je bookmarks, wachtwoorden en meer op al je apparaten</translation>
 <translation id="780301667611848630">Nee, bedankt</translation>
-<translation id="6355366566986893068">Je account in Brave</translation>
+<translation id="6355366566986893068">Account in Brave</translation>
 <translation id="7810647596859435254">Openen met…</translation>
 <translation id="7814066895362068701">{FILE_COUNT,plural, =1{Alle bestanden, 1 bestand in lijst}other{Alle bestanden, # bestanden in lijst}}</translation>
 <translation id="7815484226266492798">Lang screenshot</translation>
@@ -1675,6 +1729,7 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="7821130663268546430">Je vindt alle geopende tabbladen in de tabbladschakelaar</translation>
 <translation id="8439902729344548970">Als je bent ingelogd, worden deze gegevens gekoppeld aan je Brave-account om je te beschermen in Brave-services, bijvoorbeeld om de beveiliging in Gmail te verbeteren na een beveiligingsincident.</translation>
 <translation id="7824665136384946951">Je organisatie heeft Safe Browsing uitgezet</translation>
+<translation id="782590969421016895">Huidige pagina's gebruiken</translation>
 <translation id="7825973332242257878">Tabbladgroepen</translation>
 <translation id="7845155831233417403">Je kunt maximaal <ph name="MAX_INSTANCE_COUNT"/> vensters hebben. Sluit een venster om door te gaan.</translation>
 <translation id="7846161022626028328">Er is iets fout gegaan. Probeer het opnieuw.</translation>
@@ -1699,10 +1754,12 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="6485598694371328620">Brave verwijdert automatisch rechten voor sites die misbruik maken van meldingen of die je niet recent hebt bezocht</translation>
 <translation id="7934668619883965330">Kan bestand niet downloaden. Bestandsindeling wordt niet ondersteund.</translation>
 <translation id="7951102827450076904">Gedownloade pdf's altijd openen</translation>
+<translation id="7952148074468405586">Meer informatie over <ph name="BEGIN_LINK"/>informatie die je organisatie kan bekijken of beheren<ph name="END_LINK"/></translation>
 <translation id="7952479614398473176">Als je een nieuw venster wilt openen, verlaag je het totale aantal actieve vensters tot <ph name="MAX_WINDOW_COUNT_MINUS_ONE"/> of minder.</translation>
 <translation id="7956713633345437162">Mobiele bookmarks</translation>
 <translation id="7957413488482743710">Een virtuele kaart verbergt je werkelijke kaart om je te beschermen tegen potentiële fraude. <ph name="BEGIN_LINK1"/>Meer informatie over virtuele kaarten<ph name="END_LINK1"/></translation>
 <translation id="7959485987650214982">Tabbladen op dit apparaat</translation>
+<translation id="7959802829514004148">Kan pdf niet downloaden</translation>
 <translation id="7961926449547174351">Je hebt Opslagtoegang uitgezet. Ga naar Instellingen om deze aan te zetten.</translation>
 <translation id="2939504940637874963">Je kunt opgeslagen wachtwoorden op elk apparaat gebruiken. Ze worden opgeslagen in Brave Wachtwoordmanager voor <ph name="ACCOUNT"/>.</translation>
 <translation id="7968014550143838305">Toegevoegd aan leeslijst</translation>
@@ -1713,15 +1770,18 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="799576009106109668">Je browst sneller, omdat content proactief wordt geladen op basis van je huidige webpagina</translation>
 <translation id="7997875520309653083">Swipe vanaf de rechterrand om terug te gaan</translation>
 <translation id="7998918019931843664">Gesloten tabblad opnieuw openen</translation>
+<translation id="8000020256436988724">Toolbar</translation>
 <translation id="8001245658307297681">Je bekijkt een lokaal bestand</translation>
 <translation id="800155843932969169">Maak en bewaar je wachtwoorden beveiligd, log sneller in en spoor beveiligingsproblemen met wachtwoorden op om je te beschermen</translation>
 <translation id="8004582292198964060">Browser</translation>
 <translation id="8006630792898017994">Spatiebalk of Tab</translation>
+<translation id="802154636333426148">Downloaden mislukt</translation>
 <translation id="8025972204417227828">Nieuwe toevoegen</translation>
 <translation id="8027863900915310177">Kies waar je wilt downloaden</translation>
 <translation id="8030852056903932865">Goedkeuren</translation>
 <translation id="8032569120109842252">Je volgt</translation>
 <translation id="637056629897848211">Met sommige extensies kun je zoekmachines aan Brave toevoegen.</translation>
+<translation id="803703704549420287">Filters wissen</translation>
 <translation id="8037750541064988519"><ph name="DAYS"/> dagen resterend</translation>
 <translation id="8037801708772278989">Zojuist gecheckt</translation>
 <translation id="804335162455518893">SD-kaart niet gevonden</translation>
@@ -1761,6 +1821,7 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="8152331954420209374">Naar Lens</translation>
 <translation id="8153206878708357851">Browsen met navigatietoetsen aan-/uitzetten</translation>
 <translation id="8154784523622173959">De achtergrond van deze pagina personaliseren</translation>
+<translation id="8161480780962562636">Zorg dat je wachtwoorden beveiligd zijn, ga na of ze zijn gehackt en krijg advies om je online te beschermen.</translation>
 <translation id="6779735068647643024">Bevestig dat jij het bent om wachtwoorden in je Brave-account te gebruiken en op te slaan</translation>
 <translation id="8174047975335711832">Apparaatgegevens</translation>
 <translation id="8175940240143658258">{ARCHIVED_TAB_COUNT,plural, =1{(1) inactief item}other{(#) inactieve items}}</translation>
@@ -1775,7 +1836,6 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="8210770465353466621">Hier vind je je tabbladen</translation>
 <translation id="8212799748012101103">Tabbladen doorzoeken openen</translation>
 <translation id="8215740705341534369">Zijblad</translation>
-<translation id="8218622182176210845">Je account beheren</translation>
 <translation id="8221985041778490865">Browsegegevens verwijderen</translation>
 <translation id="8223642481677794647">Feedkaartmenu</translation>
 <translation id="82296173028782770">Zoekopdracht bewerken: <ph name="SEARCH_QUERY"/></translation>
@@ -1785,6 +1845,7 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="8244387390464017490">Pagina Nieuw tabblad aanpassen</translation>
 <translation id="8244444485683708655">Camerafoto toevoegen</translation>
 <translation id="8250920743982581267">Documenten</translation>
+<translation id="8254205582828322729">Tik op Opslaan om dit wachtwoord makkelijk te gebruiken als je de volgende keer inlogt</translation>
 <translation id="8257429805444572809">Afgemeld voor <ph name="DOMAIN"/></translation>
 <translation id="8258999165172757081">Toegevoegd</translation>
 <translation id="2876689296031086375">Omdat de vooraf geladen pagina's versleuteld zijn, krijgt Brave geen informatie over de content van de vooraf geladen pagina. Brave-servers kunnen wel zien welke sites privé vooraf worden geladen. Deze informatie wordt alleen gebruikt om de pagina's vooraf te laden en is niet gekoppeld aan andere informatie in je Brave-account.</translation>
@@ -1806,7 +1867,6 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="8322452989119079156">Openen in <ph name="NATIVE_APP_NAME"/>: gestuurd vanaf <ph name="DEVICE_NAME"/></translation>
 <translation id="832514020744584629"><ph name="PREF_TITLE"/>  <ph name="BEGIN_NEW"/>Nieuw<ph name="END_NEW"/></translation>
 <translation id="8333026248928723981">Bookmarks en lijsten</translation>
-<translation id="7174809333940729365">Brave laat je weten of sites misschien te veel meldingen sturen</translation>
 <translation id="834313815369870491">Sites nooit vertalen</translation>
 <translation id="8348430946834215779">Gebruik waar mogelijk HTTPS en krijg een waarschuwing voordat er sites worden geladen die dit niet ondersteunen</translation>
 <translation id="8349305172487531364">Bookmarkbalk</translation>
@@ -1815,7 +1875,9 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="8368001212524806591">Prijs volgen</translation>
 <translation id="8368772330826888223">{TAB_GROUP_COUNT,plural, =1{<ph name="TAB_GROUPS_ONE"/> tabbladgroep}other{<ph name="TAB_GROUPS_MANY"/> tabbladgroepen}}</translation>
 <translation id="8387617938027387193">Verifiëren dat jij het bent</translation>
+<translation id="8392241619862061825">Gemini-sneltoets tonen</translation>
 <translation id="8393700583063109961">Bericht verzenden</translation>
+<translation id="8401904657382223224">Filteren op host</translation>
 <translation id="3629742817163747481">Je organisatie kan bepaalde informatie bekijken of beheren als je bent ingelogd bij Brave om je werk in Brave te beveiligen. <ph name="BEGIN_LINK"/>Meer informatie<ph name="END_LINK"/></translation>
 <translation id="8413126021676339697">Hele geschiedenis bekijken</translation>
 <translation id="5348884013239264115">Beschermt tegen sites, downloads en extensies die als gevaarlijk zijn bestempeld. Als je een site bezoekt, stuurt Brave een geobfusceerd gedeelte van de URL naar Brave via een privacyserver die je IP-adres verbergt. Doet een site iets verdachts, dan worden ook volledige URL's en delen van de paginacontent verstuurd.</translation>
@@ -1860,6 +1922,8 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="8512053371384421952">Je krijgt geen meldingen meer van <ph name="DOMAIN"/>.</translation>
 <translation id="8516012719330875537">Bewerkingsprogramma voor afbeeldingen</translation>
 <translation id="8517759303731677493">Bewerken…</translation>
+<translation id="852336920923080209">Wil je al je tools onderaan? Houd je vinger op de adresbalk om deze te verplaatsen</translation>
+<translation id="8533411848724153701">Gemini</translation>
 <translation id="8533670235862049797">Safe Browsing staat aan</translation>
 <translation id="8538291624121505885"><ph name="TAB_TITLE"/>, meervoudig geselecteerd vastgezet tabblad voor scherm-in-scherm</translation>
 <translation id="8540136935098276800">Geef een correct opgemaakte URL op</translation>
@@ -1868,9 +1932,11 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="8560602726703398413">Bekijk je leeslijst in Bookmarks</translation>
 <translation id="85618473456579127">Tik rechtsboven op Profiel</translation>
 <translation id="8565021320663436446"><ph name="MEMBER_FULL_NAME"/> verwijderen?</translation>
+<translation id="8567433453247478023">Tik op Privacy en beveiliging</translation>
 <translation id="8570677896027847510">Bestand kan niet beveiligd worden gedownload</translation>
 <translation id="8571213806525832805">Afgelopen 4 weken</translation>
 <translation id="8580435650274205305">Vervaldatum, vereist</translation>
+<translation id="4225342398716799895">Neem Brave met je mee</translation>
 <translation id="8585103689515290060">Services voor automatisch invullen</translation>
 <translation id="3154071202318585486">Tik om browsegegevens in Brave te verwijderen</translation>
 <translation id="859046281437143747">Volg de prijs via de knop Meer opties</translation>
@@ -1880,29 +1946,34 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="860282621117673749">Meldingen over prijsdalingen</translation>
 <translation id="8611922158252451755">Iedereen met de link kan alle tabbladen bewerken. Wees dus voorzichtig met delen. De link verloopt over 48 uur.</translation>
 <translation id="5784514951651328424">Er kunnen andere vormen van browsegeschiedenis zijn opgeslagen voor je Brave-account op <ph name="BEGIN_LINK"/>myactivity.google.com<ph name="END_LINK"/>.</translation>
+<translation id="6089523089512126744">AI-modus van Brave Zoeken en gekoppelde apps</translation>
 <translation id="8626572875733549102">Vertalen naar het <ph name="LANGUAGE"/></translation>
 <translation id="5601608515527024348">Open het Brave-menu &gt; Instellingen</translation>
 <translation id="8634050254805484913">Verborgen op smalle schermen</translation>
 <translation id="8635399646025169806">Tabbladgroep behouden?</translation>
 <translation id="8636825310635137004">Zet synchronisatie aan om de tabbladen op je andere apparaten te bekijken</translation>
 <translation id="8639963783467694461">Instellingen voor Automatisch invullen</translation>
+<translation id="49676264367716663">Gemini heeft toestemming nodig om Brave te gebruiken</translation>
+<translation id="8653883575875371543">Gemini tonen in de werkbalk</translation>
 <translation id="8662474268934425487">Inloggen op <ph name="SITE_ETLD_PLUS_ONE"/></translation>
 <translation id="8664979001105139458">Bestandsnaam bestaat al</translation>
 <translation id="8676276370198826499">Aanmelden bij <ph name="SITE_ETLD_PLUS_ONE"/> met <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE"/></translation>
 <translation id="8676789164135894283">Inlogverificaties</translation>
 <translation id="867914734596684889">Bookmarkbalk tonen of verbergen</translation>
 <translation id="8683039184091909753">afbeelding</translation>
+<translation id="8687103160920393343"><ph name="FILE_NAME"/> annuleren</translation>
 <translation id="8688183792442786085"><ph name="TAB_TITLE"/>, geselecteerd tabblad</translation>
 <translation id="8694622119922491927"><ph name="APP_NAME"/> heeft toegangsrechten voor Human Interface Devices (HID's) nodig voor deze site. Je kunt deze instelling later wijzigen via Instellingen &gt; Apps &gt; Speciale app-toegang.</translation>
 <translation id="8696297579102085705">Naar je apparaat sturen</translation>
 <translation id="8699120352855309748">Niet aanbieden om deze talen te vertalen</translation>
-<translation id="5476013012452516872">Maak kennis met Gemini in Brave</translation>
 <translation id="8712637175834984815">Begrepen</translation>
 <translation id="6146670726156522332">Je wachtwoorden in je Brave-account beter beveiligen</translation>
 <translation id="8715300232952757586"><ph name="TAB_TITLE"/> wordt gesloten</translation>
 <translation id="8723453889042591629">Vertaal deze pagina snel. Houd je vinger op het scherm om deze snelkoppeling te bewerken.</translation>
 <translation id="8725066075913043281">Opnieuw proberen</translation>
 <translation id="6614332522102257453">Haal het maximale uit Brave</translation>
+<translation id="8728810647305130936">Nieuwe tabbladen openen</translation>
+<translation id="8730621377337864115">Klaar</translation>
 <translation id="8731268612289859741">Beveiligingscode</translation>
 <translation id="8738163682604285902">Leesmodus bekijken?</translation>
 <translation id="8746155870861185046">Gemarkeerde tekst delen</translation>
@@ -1920,6 +1991,7 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="8803526663383843427">Als dit aanstaat</translation>
 <translation id="2508649107031454563">{ITEMS_COUNT,plural, =1{Item opgeslagen in je Brave-account, <ph name="ACCOUNT_EMAIL"/>.}other{Items opgeslagen in je Brave-account, <ph name="ACCOUNT_EMAIL"/>.}}</translation>
 <translation id="8804742093141782941">Groep behouden</translation>
+<translation id="6178101000321348499">Naar de Brave-instellingen</translation>
 <translation id="8812260976093120287">Op sommige websites kun je betalen met de bovenstaande ondersteunde betaal-apps op je apparaat.</translation>
 <translation id="8816556050903368450">Inclusief link: <ph name="ORIGIN"/></translation>
 <translation id="881688628773363275">Content van voorbeeldtabblad is niet zichtbaar.</translation>
@@ -1935,13 +2007,17 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="8863714995118816041">Rechten opnieuw toegestaan voor <ph name="SITE_NAME"/></translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME"/> wordt gedeeld met <ph name="APP_NAME"/></translation>
 <translation id="7261356974224431851">Brave-gegevens in je account</translation>
+<translation id="8866771569205959287">Voorkeurstalen, vertalingen</translation>
+<translation id="886968456388055613">Filteren op wie heeft gebrowsd</translation>
 <translation id="8872506776304248286">Openen in app</translation>
+<translation id="8876112961028111440">Log in om je bookmarks, wachtwoorden, informatie voor automatisch invullen en meer op al je apparaten te krijgen.</translation>
 <translation id="8880275451109933094">Weergave met twee pagina's</translation>
 <translation id="8892234476517513962">Je bent al ingelogd</translation>
 <translation id="1984646864943401749">Stuurt URL's van sommige pagina's die je bezoekt, beperkte systeeminformatie en bepaalde paginacontent naar Brave om nieuwe dreigingen te ontdekken en iedereen op internet te beschermen.</translation>
 <translation id="8903921497873541725">Inzoomen</translation>
 <translation id="8909135823018751308">Delen</translation>
 <translation id="8918299437379122615">Link delen naar pagina met zoekresultaten voor: <ph name="SEARCH_QUERY"/>. Bron: <ph name="PAGE_URL"/></translation>
+<translation id="8919911527569629802">Log in bij een website</translation>
 <translation id="8922289737868596582">Download pagina's via de knop 'Meer opties' om ze offline te gebruiken</translation>
 <translation id="8924575305646776101"><ph name="BEGIN_LINK"/>Meer informatie<ph name="END_LINK"/></translation>
 <translation id="892496902842311796"><ph name="LANG"/> is klaar</translation>
@@ -1966,13 +2042,13 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="9000089900434778519">Je zoekmachine is <ph name="DSE_NAME"/>. Bekijk de instructies van je zoekmachine voor het verwijderen van je zoekgeschiedenis (indien van toepassing).</translation>
 <translation id="9010094279589497751">Open Gemini snel wanneer je het nodig hebt</translation>
 <translation id="9012585441087414258">Beschermt tegen sites, downloads en extensies die als gevaarlijk zijn bestempeld. Als een pagina iets verdachts doet, worden URL's en delen van de paginacontent naar Google Safe Browsing gestuurd.</translation>
-<translation id="9014097371980259227">Sommige tools zijn verplaatst zodat je kunt zoeken met de AI-modus</translation>
 <translation id="9015111999662965458">Je organisatie moet misschien informatie nagaan over het besturingssysteem, de browser, de instellingen en de geïnstalleerde software op het apparaat om te zorgen dat dit apparaat veiliger kan worden gebruikt</translation>
 <translation id="9019199799064251516">Doorgaan zonder profielvergrendeling voor de auto?</translation>
 <translation id="9022774213089566801">Veelbezocht</translation>
 <translation id="5687542525349822727">Brave instellen als je standaardbrowser</translation>
 <translation id="9027728231343310283">Actie voor <ph name="SITE"/> ongedaan maken</translation>
 <translation id="9035378196785279980">Verplaatsen naar\u2026</translation>
+<translation id="9038316201889095704">Zoeken op pagina uitgezet terwijl er niet-opgeslagen wijzigingen zijn.</translation>
 <translation id="904146253922032365">Houd je vinger op het scherm om tabbladen verticaal te tonen</translation>
 <translation id="9042893549633094279">Privacy en beveiliging</translation>
 <translation id="1612219807314383628">Start snel een zoekopdracht in Brave</translation>
@@ -2000,6 +2076,7 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="9106148373857059373">Proces voor bookmark opslaan is gesloten</translation>
 <translation id="9108808586816295166">Beveiligde DNS is mogelijk niet altijd beschikbaar</translation>
 <translation id="9112483451228487295">Snel browsegegevens verwijderen</translation>
+<translation id="9114157328827328761">Thema, homepage, snelkoppeling voor werkbalk</translation>
 <translation id="9124978074365039456">Winkel, vertaal en identificeer wat je ziet met je camera en fotogalerij</translation>
 <translation id="9130135798965366513"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE"/> deelt je <ph name="FIELDS_STRING"/> met deze site om door te gaan. Bekijk het <ph name="BEGIN_LINK1"/>privacybeleid<ph name="END_LINK1"/> en de <ph name="BEGIN_LINK2"/>servicevoorwaarden<ph name="END_LINK2"/> van deze site.</translation>
 <translation id="9133397713400217035">Offline ontdekken</translation>
@@ -2009,10 +2086,10 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="9153056436992761257">Kies je voorkeurspositie</translation>
 <translation id="9157212632995922070">Kies een account om door te gaan op <ph name="SITE_ETLD_PLUS_ONE"/></translation>
 <translation id="9158770349521403363">Alleen content delen</translation>
-<translation id="9161172953291434881">Vertrouw je deze site met je gegevens?</translation>
 <translation id="916607977885256133">Scherm-in-scherm</translation>
 <translation id="9168847423516963845">Adresbalk naar beneden verplaatsen</translation>
 <translation id="9169507124922466868">Navigatiegeschiedenis is half geopend</translation>
+<translation id="4876494427160062352">Laat Gemini automatisch browsen in Brave op dit apparaat om aan je taken te werken</translation>
 <translation id="2743549002031851533">Je hebt een QR-code gescand om in te loggen bij Brave. Je krijgt onder andere de wachtwoorden en bookmarks van dit account.</translation>
 <translation id="9189607089796819144">Wil je <ph name="FILE_NAME"/> (<ph name="FILE_SIZE"/>) toch downloaden?</translation>
 <translation id="9190276265094487094">Je krijgt je geschiedenis op al je gesynchroniseerde apparaten, zodat je kunt doorgaan met waar je mee bezig was</translation>
@@ -2024,6 +2101,7 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="9205933215779845960">Kan die pagina niet vinden. Check je spelling of voer een zoekopdracht uit met <ph name="SEARCH_ENGINE"/>.</translation>
 <translation id="9206873250291191720">A</translation>
 <translation id="9212845824145208577">Kan niet verder omlaag gaan. Probeer lager op de pagina te beginnen.</translation>
+<translation id="9213433120051936369">Weergave aanpassen</translation>
 <translation id="9218430445555521422">Instellen als standaard</translation>
 <translation id="9219103736887031265">Afbeeldingen</translation>
 <translation id="142389341645668510">Brave aanpassen</translation>
@@ -2078,6 +2156,8 @@ Als je deze instelling wilt wijzigen, <ph name="BEGIN_LINK"/>verwijder je de Bra
 <translation id="6302653771627628530">Privétabbladen worden vergrendeld wanneer u Brave verlaat</translation>
 <translation id="4387073100687705486">Vergrendelde privémodus</translation>
 <translation id="8224394968561330811">Vergrendel je incognitotabbladen</translation>
+<translation id="424731118689975449">Beveilig je privétabbladen</translation>
+<translation id="7835353451378309821">Schakel Privétabbladen vergrendelen wanneer je Brave verlaat in</translation>
 <translation id="4167670741834902166">Nieuw privétabblad</translation>
 <translation id="5760418762676108038">Nieuw privévenster</translation>
 <translation id="8120164982795455341">Nieuw privétabblad</translation>

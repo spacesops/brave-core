@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
@@ -30,8 +31,11 @@
 #include "brave/browser/ui/views/tabs/vertical_tab_utils.h"
 #include "brave/browser/ui/views/toolbar/bookmark_button.h"
 #include "brave/browser/ui/views/toolbar/side_panel_button.h"
+#include "brave/browser/ui/views/workspaces/workspace_button_text.h"
 #include "brave/browser/ui/views/workspaces/workspaces_bubble_controller.h"
 #include "brave/browser/workspaces/features.h"
+#include "brave/browser/workspaces/workspace_service.h"
+#include "brave/browser/workspaces/workspace_service_factory.h"
 #include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
 #include "brave/components/brave_vpn/common/buildflags/buildflags.h"
 #include "brave/components/brave_wallet/common/buildflags/buildflags.h"
@@ -53,6 +57,7 @@
 #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_divider.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -300,7 +305,7 @@ void BraveToolbarView::Init() {
                           base::Unretained(this)));
 
   if (SupportsBraveVerticalTabs(browser_)) {
-    show_vertical_tabs_.Init(brave_tabs::kVerticalTabsEnabled,
+    show_vertical_tabs_.Init(prefs::kBraveVerticalTabsEnabled,
                              profile->GetPrefs(),
                              base::BindRepeating(
                                  [](BraveToolbarView* self) {
@@ -312,20 +317,20 @@ void BraveToolbarView::Init() {
                                  },
                                  base::Unretained(this)));
     show_title_bar_on_vertical_tabs_.Init(
-        brave_tabs::kVerticalTabsShowTitleOnWindow,
+        prefs::kVerticalTabsShowTitleOnWindow,
         profile->GetOriginalProfile()->GetPrefs(),
         base::BindRepeating(&BraveToolbarView::UpdateHorizontalPadding,
                             base::Unretained(this)));
     vertical_tabs_collapsed_.Init(
-        brave_tabs::kVerticalTabsCollapsed, profile->GetPrefs(),
+        prefs::kVerticalTabsCollapsed, profile->GetPrefs(),
         base::BindRepeating(&BraveToolbarView::UpdateVerticalTabToggleState,
                             base::Unretained(this)));
     vertical_tabs_on_right_.Init(
-        brave_tabs::kVerticalTabsOnRight, profile->GetPrefs(),
+        prefs::kVerticalTabsOnRight, profile->GetPrefs(),
         base::BindRepeating(&BraveToolbarView::UpdateVerticalTabTogglePlacement,
                             base::Unretained(this)));
     show_vertical_tab_toggle_button_.Init(
-        brave_tabs::kVerticalTabsShowToggleButton, profile->GetPrefs(),
+        prefs::kVerticalTabsShowToggleButton, profile->GetPrefs(),
         base::BindRepeating(
             &BraveToolbarView::UpdateVerticalTabToggleVisibility,
             base::Unretained(this)));
@@ -353,7 +358,7 @@ void BraveToolbarView::Init() {
                        back_button_index.value_or(0));
     vertical_tab_toggle_->SetVectorIcon(
         vertical_tabs_collapsed_.GetValue()
-            ? kVerticalTabStripToggleCollapsedIcon
+            ? kLeoWindowTabsVerticalCollapsedIcon
             : kLeoWindowTabsVerticalExpandedIcon);
 
     auto target_index = GetIndexOf(vertical_tab_toggle_);
@@ -446,8 +451,7 @@ void BraveToolbarView::Init() {
 #endif
 
   // Make sure that avatar button is located right before the app menu.
-  if (auto* avatar_button = static_cast<AvatarToolbarButton*>(
-          GetAvatarToolbarButtonInterface())) {
+  if (auto* avatar_button = avatar_toolbar_button()) {
     ReorderChildView(avatar_button, *GetIndexOf(app_menu_button_) - 1);
   }
 
@@ -500,23 +504,6 @@ void BraveToolbarView::OnCompactModePrefChanged() {
   InvalidateLayout();
 }
 
-void BraveToolbarView::OnThemeChanged() {
-  ToolbarView::OnThemeChanged();
-
-  if (!brave_initialized_) {
-    return;
-  }
-
-  if (display_mode_ == DisplayMode::kNormal && bookmark_) {
-    bookmark_->UpdateImageAndText();
-  }
-#if BUILDFLAG(ENABLE_BRAVE_WALLET)
-  if (display_mode_ == DisplayMode::kNormal && wallet_) {
-    wallet_->UpdateImageAndText();
-  }
-#endif
-}
-
 void BraveToolbarView::OnProfileAdded(const base::FilePath& profile_path) {
   Update(nullptr);
 }
@@ -524,18 +511,6 @@ void BraveToolbarView::OnProfileAdded(const base::FilePath& profile_path) {
 void BraveToolbarView::OnProfileWasRemoved(const base::FilePath& profile_path,
                                            const std::u16string& profile_name) {
   Update(nullptr);
-}
-
-void BraveToolbarView::LoadImages() {
-  ToolbarView::LoadImages();
-  if (bookmark_) {
-    bookmark_->UpdateImageAndText();
-  }
-#if BUILDFLAG(ENABLE_BRAVE_WALLET)
-  if (wallet_) {
-    wallet_->UpdateImageAndText();
-  }
-#endif
 }
 
 void BraveToolbarView::Update(content::WebContents* tab) {
@@ -546,8 +521,7 @@ void BraveToolbarView::Update(content::WebContents* tab) {
 
   // Remove avatar menu if only a single user profile exists.
   // Always show if private / tor / guest window, as an indicator.
-  auto* avatar_button =
-      static_cast<AvatarToolbarButton*>(GetAvatarToolbarButtonInterface());
+  auto* avatar_button = avatar_toolbar_button();
   if (avatar_button) {
     auto* profile = browser_->GetProfile();
     const bool should_show_profile =
@@ -796,7 +770,7 @@ void BraveToolbarView::UpdateVerticalTabToggleState() {
   const bool is_expanded = !vertical_tabs_collapsed_.GetValue();
   vertical_tab_toggle_->SetVectorIcon(
       is_expanded ? kLeoWindowTabsVerticalExpandedIcon
-                  : kVerticalTabStripToggleCollapsedIcon);
+                  : kLeoWindowTabsVerticalCollapsedIcon);
   vertical_tab_toggle_->SetTooltipText(l10n_util::GetStringUTF16(
       is_expanded ? IDS_VERTICAL_TABS_MINIMIZE : IDS_VERTICAL_TABS_EXPAND));
   vertical_tab_toggle_->SetAccessibleName(l10n_util::GetStringUTF16(
@@ -832,6 +806,13 @@ void BraveToolbarView::CreateWorkspaceButtonIfNeeded() {
       browser_->GetProfile()->IsOffTheRecord()) {
     return;
   }
+  // The button only shows what the service knows, so without one there is
+  // nothing for it to do. Checked here so the label code can rely on it.
+  auto* service =
+      WorkspaceServiceFactory::GetForProfile(browser_->GetProfile());
+  if (!service) {
+    return;
+  }
 
   auto toggle_idx = GetIndexOf(vertical_tab_toggle_);
   CHECK(toggle_idx.has_value());
@@ -841,18 +822,44 @@ void BraveToolbarView::CreateWorkspaceButtonIfNeeded() {
                          base::Unretained(this))),
                      *toggle_idx + 1);
   workspaces_button_->SetVectorIcon(kLeoSpacesIcon);
-  workspaces_button_->SetTooltipText(
-      l10n_util::GetStringUTF16(IDS_TOOLTIP_WORKSPACES_BUTTON));
   workspaces_button_->GetViewAccessibility().SetName(
       l10n_util::GetStringUTF16(IDS_ACCNAME_WORKSPACES_BUTTON));
   workspaces_button_->SetVisible(
       VerticalTabController::From(browser_)->ShouldShowBraveVerticalTabs());
+
+  workspaces_changed_subscription_ = service->RegisterWorkspacesChanged(
+      base::BindRepeating(&BraveToolbarView::UpdateWorkspaceButtonLabel,
+                          base::Unretained(this)));
+  UpdateWorkspaceButtonLabel();
+}
+
+void BraveToolbarView::UpdateWorkspaceButtonLabel() {
+  if (!workspaces_button_) {
+    return;
+  }
+  // The button is only created when the service exists.
+  auto* service =
+      WorkspaceServiceFactory::GetForProfile(browser_->GetProfile());
+  CHECK(service);
+  const WorkspaceButtonText text = GetWorkspaceButtonText(
+      service->GetWorkspaceNameForWindow(browser_->GetSessionID()));
+  // Set every time: two long names can shorten to the same label.
+  workspaces_button_->SetTooltipText(text.tooltip);
+  if (text.label == workspaces_button_->GetText()) {
+    return;
+  }
+  // ToolbarButton keeps SetText() to itself; SetHighlight() is how callers
+  // give it a label. Passing an empty string clears it back to the icon.
+  // Each call rebuilds the button's background and border, so it is worth
+  // skipping when nothing changed.
+  workspaces_button_->SetHighlight(text.label,
+                                   /*highlight_color=*/std::nullopt);
 }
 
 void BraveToolbarView::OnWorkspacesButtonPressed() {
   auto* controller = WorkspacesBubbleController::From(browser_);
   CHECK(controller);
-  controller->ShowBubble(workspaces_button_, browser_->GetProfile());
+  controller->ShowBubble(workspaces_button_, browser_);
 }
 
 void BraveToolbarView::UpdateWorkspaceButtonVisibility() {

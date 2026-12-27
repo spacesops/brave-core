@@ -113,7 +113,9 @@ views::Widget* SidebarAddItemBubbleDelegateView::Create(
   auto* frame_view = delegate->GetBubbleFrameView();
   frame_view->SetDisplayVisibleArrow(true);
   delegate->SizeToContents();
-  frame_view->SetRoundedCorners(gfx::RoundedCornersF(4));
+  frame_view->SetRoundedCorners(
+      gfx::RoundedCornersF(ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+          views::ShapeContextTokens::kDialogRadius)));
 
   return bubble;
 }
@@ -133,7 +135,7 @@ SidebarAddItemBubbleDelegateView::SidebarAddItemBubbleDelegateView(
   });
 
   set_margins(gfx::Insets());
-  set_title_margins(gfx::Insets());
+  set_frame_margins({.title = gfx::Insets()});
   SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
 
   if (const ui::ColorProvider* color_provider =

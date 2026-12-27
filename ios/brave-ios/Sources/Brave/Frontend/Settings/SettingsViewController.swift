@@ -59,7 +59,7 @@ protocol SettingsDelegate: AnyObject {
   func settingsCreateFakeHistory()
 }
 
-class SettingsViewController: TableViewController, BraveAccountDialogOpenerBridge {
+class SettingsViewController: TableViewController {
   weak var settingsDelegate: SettingsDelegate?
 
   private let profile: LegacyBrowserProfile
@@ -77,7 +77,6 @@ class SettingsViewController: TableViewController, BraveAccountDialogOpenerBridg
   private let keyringStore: KeyringStore?
   private let cryptoStore: CryptoStore?
   private let windowProtection: WindowProtection?
-  private let ipfsAPI: IpfsAPI
   private let altIconsModel = AltIconsModel()
 
   private let featureSectionUUID: UUID = .init()
@@ -87,7 +86,6 @@ class SettingsViewController: TableViewController, BraveAccountDialogOpenerBridg
   private let appIconRowUUID: UUID = .init()
 
   private var cancellables: Set<AnyCancellable> = []
-  private weak var braveAccountDialog: UIViewController?
 
   init(
     profile: LegacyBrowserProfile,
@@ -117,7 +115,6 @@ class SettingsViewController: TableViewController, BraveAccountDialogOpenerBridg
     self.attributionManager = attributionManager
     self.keyringStore = keyringStore
     self.cryptoStore = cryptoStore
-    self.ipfsAPI = braveCore.ipfsAPI
 
     super.init(style: .insetGrouped)
 
@@ -301,7 +298,16 @@ class SettingsViewController: TableViewController, BraveAccountDialogOpenerBridg
       rows.append(
         Row(
           selection: { [unowned self] in
-            openBraveAccountSettings()
+            guard
+              let page = BraveAccountWebUIController(
+                screen: .settingsPage(.braveAccount),
+                profile: braveCore.profile
+              )
+            else { return }
+            (navigationController ?? self).present(
+              UINavigationController(rootViewController: page),
+              animated: true
+            )
           },
           cellClass: BraveAccountIconCell.self
         )
@@ -381,56 +387,9 @@ class SettingsViewController: TableViewController, BraveAccountDialogOpenerBridg
     return Static.Section(rows: rows)
   }()
 
-  @discardableResult
-  private func openBraveAccountWebUI(
-    url: URL,
-    dialogMode: BraveAccount.DialogMode? = nil
-  ) -> UIViewController {
-    let controller = ChromeWebUIController(braveCore: braveCore, isPrivateBrowsing: false)
-    let container = UINavigationController(rootViewController: controller)
-    controller.title = L10nUtils.string(messageId: .BRAVE_ACCOUNT_TITLE)
-    if let dialogMode {
-      controller.webView.braveAccountDialogMode = dialogMode
-    }
-    controller.webView.braveAccountDialogOpener = self
-    controller.webView.load(URLRequest(url: url))
-    controller.navigationItem.rightBarButtonItem = .doneButton { [unowned container] in
-      container.dismiss(animated: true)
-    }
-
-    // Present from whatever is on top rather than from here - UIKit ignores a
-    // second presentation from a controller that is already presenting.
-    var presenter: UIViewController = navigationController ?? self
-    while let presented = presenter.presentedViewController {
-      presenter = presented
-    }
-    presenter.present(container, animated: true)
-    return container
-  }
-
-  private func openBraveAccountSettings() {
-    openBraveAccountWebUI(
-      url: URL(string: "brave://account/\(BraveAccountSettingsPath)")!
-    )
-  }
-
-  // MARK: - BraveAccountDialogOpenerBridge
-
-  // Also called from the WebUI serving the account rows, which asks for the
-  // dialog to be opened over it.
-  func openBraveAccountDialog(dialogMode: BraveAccount.DialogMode = .default) {
-    if braveAccountDialog?.presentingViewController != nil {
-      return
-    }
-
-    braveAccountDialog = openBraveAccountWebUI(
-      url: URL(string: "brave://account")!,
-      dialogMode: dialogMode
-    )
-  }
-
   private func makeFeaturesSection() -> Static.Section {
     weak var spinner: SpinnerView?
+    let profile = braveCore.profile
 
     var section = Static.Section(
       header: .title(Strings.features),
@@ -441,21 +400,20 @@ class SettingsViewController: TableViewController, BraveAccountDialogOpenerBridg
             let controller = UIHostingController(
               rootView: AdvancedShieldsSettingsView(
                 settings: AdvancedShieldsSettings(
-                  profile: self.profile,
+                  profile: profile,
                   tabManager: self.tabManager,
                   feedDataSource: self.feedDataSource,
-                  debounceService: DebounceServiceFactory.get(privateMode: false),
-                  braveShieldsSettings: BraveShieldsSettingsServiceFactory.get(
-                    profile: braveCore.profile
-                  ),
-                  braveCore: braveCore,
+                  debounceService: DebounceServiceFactory.get(profile: profile),
+                  braveShieldsSettings: BraveShieldsSettingsServiceFactory.get(profile: profile),
+                  httpsUpgradeService: HttpsUpgradeServiceFactory.get(profile: profile),
+                  historyAPI: braveCore.historyAPI,
+                  serpMetrics: SerpMetricsServiceFactory.get(profile: profile),
+                  prefs: profile.prefs,
                   p3aUtils: p3aUtilities,
                   localState: localState,
                   rewards: rewards,
                   braveStats: braveCore.braveStats,
-                  webcompatReporterHandler: WebcompatReporter.ServiceFactory.get(
-                    privateMode: false
-                  ),
+                  webcompatReporterHandler: WebcompatReporter.ServiceFactory.get(profile: profile),
                   clearDataCallback: { [weak self] isLoading, isHistoryCleared in
                     guard let view = self?.navigationController?.view, view.window != nil else {
                       assertionFailure()
@@ -586,6 +544,23 @@ class SettingsViewController: TableViewController, BraveAccountDialogOpenerBridg
         Row(
           text: Strings.searchEngines,
           selection: { [unowned self] in
+            if FeatureList.kUseChromiumSearchEngines.enabled,
+              let templateURLService = TemplateURLServiceFactory.get(profile: braveCore.profile)
+            {
+              let viewController = UIHostingController(
+                rootView: SearchSettingsView(
+                  viewModel: .init(templateURLService: templateURLService),
+                  openQuickSearchEngines: { [unowned self] in
+                    self.navigationController?.pushViewController(
+                      SearchQuickEnginesViewController(profile: self.profile),
+                      animated: true
+                    )
+                  }
+                )
+              )
+              self.navigationController?.pushViewController(viewController, animated: true)
+              return
+            }
             let viewController = SearchSettingsViewController(profile: self.profile)
             self.navigationController?.pushViewController(viewController, animated: true)
           },
@@ -901,6 +876,15 @@ class SettingsViewController: TableViewController, BraveAccountDialogOpenerBridg
       tabs.rows.append(privateTabsRow)
     }
 
+    tabs.rows.append(
+      .boolRow(
+        title: Strings.TabsSettings.enableToolbarGesturesTitle,
+        detailText: Strings.TabsSettings.enableToolbarGesturesDescription,
+        option: Preferences.General.toolbarGesturesEnabled,
+        image: UIImage(braveSystemNamed: "leo.finger.swipe-left")
+      )
+    )
+
     if FeatureList.kQuickViewEnabled.enabled {
       var quickViewRow = Row(
         text: Strings.TabsSettings.openLinkInQuickViewModeTitle,
@@ -1201,7 +1185,8 @@ class SettingsViewController: TableViewController, BraveAccountDialogOpenerBridg
         Row(
           text: Strings.Autofill.managePasswordsTitle,
           selection: { [unowned self] in
-            if let autofillDataManager = braveCore.defaultWebViewConfiguration.autofillDataManager {
+            let configuration = BraveWebViewConfiguration(profile: braveCore.profile)
+            if let autofillDataManager = configuration.autofillDataManager {
               let viewModel = ManagePasswordsViewModel(autofillDataManager: autofillDataManager)
               let controller = UIHostingController(
                 rootView:
@@ -1514,7 +1499,12 @@ class SettingsViewController: TableViewController, BraveAccountDialogOpenerBridg
         Row(
           text: "Leo Logs",
           selection: { [unowned self] in
-            let controller = UIHostingController(rootView: AIChatLeoSkusLogsView())
+            guard let skusService = Skus.SkusServiceFactory.get(profile: braveCore.profile) else {
+              return
+            }
+            let controller = UIHostingController(
+              rootView: AIChatLeoSkusLogsView(skusService: skusService)
+            )
             self.navigationController?.pushViewController(controller, animated: true)
           },
           accessory: .disclosureIndicator,

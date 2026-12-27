@@ -10,9 +10,7 @@
 #include <algorithm>
 #include <memory>
 
-#include "base/check_deref.h"
 #include "base/functional/bind.h"
-#include "base/memory/raw_ref.h"
 #include "brave/browser/ui/focus_mode/focus_mode_controller.h"
 #include "brave/browser/ui/tabs/brave_tab_prefs.h"
 #include "brave/browser/ui/tabs/public/vertical_tab_controller.h"
@@ -28,31 +26,13 @@
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/common/pref_names.h"
 #include "ui/base/hit_test.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/outsets_f.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/scoped_canvas.h"
 #include "ui/views/window/non_client_view.h"
-
-class BraveBrowserFrameViewMac::ScopedFocusModeDisable {
- public:
-  explicit ScopedFocusModeDisable(FocusModeController* controller)
-      : controller_(CHECK_DEREF(controller)),
-        was_enabled_(controller->IsEnabled()) {
-    controller_->SetEnabled(false);
-  }
-
-  ~ScopedFocusModeDisable() {
-    if (was_enabled_) {
-      controller_->SetEnabled(true);
-    }
-  }
-
- private:
-  const raw_ref<FocusModeController> controller_;
-  bool was_enabled_;
-};
 
 BraveBrowserFrameViewMac::BraveBrowserFrameViewMac(
     BrowserWidget* browser_widget,
@@ -62,17 +42,23 @@ BraveBrowserFrameViewMac::BraveBrowserFrameViewMac(
   frame_graphic_ =
       std::make_unique<BraveWindowFrameGraphic>(browser->GetProfile());
 
-  if (VerticalTabController::From(browser)->SupportsBraveVerticalTabs()) {
+  if (VerticalTabController::From(browser)->SupportsBraveVerticalTabs() ||
+      tabs::IsUpstreamVerticalTabsForceEnabled()) {
     auto* prefs = browser->GetProfile()->GetOriginalProfile()->GetPrefs();
     show_vertical_tabs_.Init(
-        brave_tabs::kVerticalTabsEnabled, prefs,
+        prefs::kBraveVerticalTabsEnabled, prefs,
+        base::BindRepeating(
+            &BraveBrowserFrameViewMac::UpdateWindowTitleAndControls,
+            base::Unretained(this)));
+    show_upstream_vertical_tabs_.Init(
+        prefs::kVerticalTabsEnabled, prefs,
         base::BindRepeating(
             &BraveBrowserFrameViewMac::UpdateWindowTitleAndControls,
             base::Unretained(this)));
     show_title_bar_on_vertical_tabs_.Init(
-        brave_tabs::kVerticalTabsShowTitleOnWindow, prefs,
+        prefs::kVerticalTabsShowTitleOnWindow, prefs,
         base::BindRepeating(
-            &BraveBrowserFrameViewMac::UpdateWindowTitleVisibility,
+            &BraveBrowserFrameViewMac::UpdateWindowTitleAndControls,
             base::Unretained(this)));
   }
 
@@ -128,20 +114,10 @@ void BraveBrowserFrameViewMac::OnPaint(gfx::Canvas* canvas) {
 }
 
 int BraveBrowserFrameViewMac::GetTopInset(bool restored) const {
-  if (VerticalTabController::From(GetBrowserView()->browser())
-          ->ShouldShowBraveVerticalTabs()) {
-    if (ShouldShowWindowTitleForVerticalTabs()) {
-      // Set minimum top inset to show caption buttons on frame.
-      return 30;
-    }
-
-    // Bypassing BrowserFrameViewMac's implementation so that we don't have any
-    // inset when hiding title bar.
-    return 0;
-  }
-
-  if (!tabs::HorizontalTabsUpdateEnabled()) {
-    return BrowserFrameViewMac::GetTopInset(restored);
+  if (ShouldShowWindowTitleForVerticalTabs()) {
+    // Set minimum top inset to show caption buttons on frame.
+    constexpr int kMinimumTopInsetForTitleBar = 30;
+    return kMinimumTopInsetForTitleBar;
   }
 
   return 0;
@@ -211,9 +187,21 @@ void BraveBrowserFrameViewMac::UpdateWindowControlsOpacity() {
   const double alpha =
       std::clamp((reveal_fraction - kFadeStart) / (1.0 - kFadeStart), 0.0, 1.0);
 
+  // Hide the buttons via `setHidden:` instead of `alphaValue == 0.0` when fully
+  // invisible; AppKit reports zero-alpha standard window buttons as disabled,
+  // which breaks menu validation and keyboard shortcuts such as Cmd+M and
+  // Cmd+Shift+W.
+  const bool hidden = (alpha == 0.0);
   for (NSWindowButton kind :
        {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton}) {
-    [[window standardWindowButton:kind] setAlphaValue:alpha];
+    NSButton* button = [window standardWindowButton:kind];
+    if (hidden) {
+      [button setHidden:YES];
+      [button setAlphaValue:1.0];
+    } else {
+      [button setAlphaValue:alpha];
+      [button setHidden:NO];
+    }
   }
 }
 
@@ -223,6 +211,27 @@ void BraveBrowserFrameViewMac::OnTopOverlayRevealFractionChanged(
 }
 
 void BraveBrowserFrameViewMac::ResetWindowControlsPosition() {
+  auto* widget = GetWidget();
+  if (!widget || widget->IsClosed()) {
+    return;
+  }
+
+  // Call upstream's OnTabStripStateChanged() to force AppKit to refresh the
+  // titlebar height and traffic light layout after Brave's tab strip or
+  // titlebar prefs change. This runs asynchronously via
+  // UpdateWindowTitleAndControls() so tab strip reparenting completes before
+  // OnTabStripStateChanged() triggers a synchronous layout. Skip while in
+  // fullscreen so we don't fight AppKit or ImmersiveModeControllerCocoa's
+  // state, and only call if NSWindowStyleMaskFullSizeContentView is currently
+  // set.
+  if (!GetBrowserView()->IsFullscreen()) {
+    if (NSWindow* window = widget->GetNativeWindow().GetNativeNSWindow();
+        window && !(window.styleMask & NSWindowStyleMaskFullScreen) &&
+        (window.styleMask & NSWindowStyleMaskFullSizeContentView)) {
+      OnTabStripStateChanged();
+    }
+  }
+
   browser_widget()->ResetWindowControlsPosition();
   UpdateWindowControlsOpacity();
 }
@@ -262,6 +271,11 @@ void BraveBrowserFrameViewMac::OnThemeChanged() {
 void BraveBrowserFrameViewMac::UpdateWindowTitleAndControls() {
   UpdateWindowTitleVisibility();
 
+  // Client view bounds depend on whether the window title is visible (see
+  // GetBoundsForClientView()), so re-layout the frame to secure/release the
+  // title bar area immediately instead of waiting for the next resize.
+  InvalidateLayout();
+
   // In case title visibility wasn't changed and only vertical tab strip enabled
   // state changed, we should reset controls positions manually.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -295,17 +309,16 @@ void BraveBrowserFrameViewMac::OnFullscreenStateChanged() {
   // after immersive mode has been disabled and the top container has been
   // returned to the browser view.
   if (GetBrowserView()->IsFullscreen()) {
-    if (!scoped_focus_mode_disable_) {
+    if (!focus_mode_suppression_) {
       auto* browser = GetBrowserView()->browser();
       if (auto* controller = FocusModeController::From(browser)) {
-        scoped_focus_mode_disable_ =
-            std::make_unique<ScopedFocusModeDisable>(controller);
+        focus_mode_suppression_ = controller->Suppress();
       }
     }
     BrowserFrameViewMac::OnFullscreenStateChanged();
   } else {
     BrowserFrameViewMac::OnFullscreenStateChanged();
-    scoped_focus_mode_disable_.reset();
+    focus_mode_suppression_.RunAndReset();
   }
 }
 

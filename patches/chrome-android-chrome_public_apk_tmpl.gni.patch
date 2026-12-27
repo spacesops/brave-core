@@ -1,8 +1,8 @@
 diff --git a/chrome/android/chrome_public_apk_tmpl.gni b/chrome/android/chrome_public_apk_tmpl.gni
-index 6b9413f634e59624356f64429523af6502f78fd3..ad3e7de3cfc31539834eae8462cb285ebaa8b858 100644
+index 1f3bd38b356c7e252c46aceebb8874e8e79c15b2..af4932ef1288fdf32b895dd4e9a8f7deb1d876ac 100644
 --- a/chrome/android/chrome_public_apk_tmpl.gni
 +++ b/chrome/android/chrome_public_apk_tmpl.gni
-@@ -299,6 +299,7 @@ template("chrome_common_apk_or_module_tmpl") {
+@@ -275,6 +275,7 @@ template("chrome_common_apk_or_module_tmpl") {
  
      resource_exclusion_regex = common_resource_exclusion_regex
      resource_exclusion_exceptions = common_resource_exclusion_exceptions
@@ -10,15 +10,15 @@ index 6b9413f634e59624356f64429523af6502f78fd3..ad3e7de3cfc31539834eae8462cb285e
  
      # Exceptions (rationale in https://crbug.com/41301595):
      resource_exclusion_exceptions += [
-@@ -337,6 +338,7 @@ template("chrome_common_apk_or_module_tmpl") {
-       if (!_is_bundle && optimize_android_resources) {
-         resources_config_paths = [ "//chrome/android/aapt2.config" ]
+@@ -312,6 +313,7 @@ template("chrome_common_apk_or_module_tmpl") {
+       if (!_is_bundle && !_is_test) {
+         disallowed_library_classes = chrome_disallowed_library_classes
        }
 +      proguard_configs += [ "//brave/android/java/proguard.flags" ]
      }
  
      # Java and native targets form two independent compile graphs. Deps from
-@@ -699,6 +701,14 @@ template("chrome_common_apk_or_module_tmpl") {
+@@ -613,6 +615,14 @@ template("chrome_common_apk_or_module_tmpl") {
                                   "version_code",
                                   "version_name",
                                 ])

@@ -7,19 +7,18 @@ use std::time::Duration;
 
 use crate::ffi::{
     AddedFiltersRecord, BlockerResult, DebugInfo, FilterListMetadata, FilterRuleInfo,
-    OptionalString, OptionalU16, RegexDebugEntry, RegexManagerDiscardPolicy, SourceInfo,
+    OptionalString, OptionalU16, RegexDebugEntry, RegexDiscardPolicy, SourceInfo,
 };
 use adblock::blocker::BlockerResult as InnerBlockerResult;
-use adblock::engine::{EngineDebugInfo as InnerEngineDebugInfo, SourceInfo as InnerSourceInfo};
+use adblock::engine::{
+    EngineDebugInfo as InnerEngineDebugInfo, RegexDebugEntry as InnerRegexDebugEntry,
+    RegexDiscardPolicy as InnerRegexDiscardPolicy, SourceInfo as InnerSourceInfo,
+};
 use adblock::lists::{
     AddedFiltersRecord as InnerAddedFiltersRecord, ExpiresInterval,
     FilterListMetadata as InnerFilterListMetadata,
 };
 
-use adblock::regex_manager::{
-    RegexDebugEntry as InnerRegexDebugEntry,
-    RegexManagerDiscardPolicy as InnerRegexManagerDiscardPolicy,
-};
 use adblock::sourcemap::FilterRuleDebugInfo as InnerFilterRuleDebugInfo;
 use cxx::UniquePtr;
 
@@ -77,7 +76,11 @@ impl From<InnerEngineDebugInfo> for DebugInfo {
 }
 
 // Converts `Option<FilterRuleDebugInfo>` into a `UniquePtr<FilterRuleInfo>`.
-fn to_filter_rule_info(info: Option<InnerFilterRuleDebugInfo>) -> UniquePtr<FilterRuleInfo> {
+fn to_filter_rule_info(
+    info: Option<InnerFilterRuleDebugInfo>,
+    source_titles: &[String],
+) -> UniquePtr<FilterRuleInfo> {
+    // `None` unless the engine was built in debug mode.
     let Some(info) = info else {
         return UniquePtr::null();
     };
@@ -85,30 +88,31 @@ fn to_filter_rule_info(info: Option<InnerFilterRuleDebugInfo>) -> UniquePtr<Filt
         return UniquePtr::null();
     };
 
-    let mut filter_rule_info = FilterRuleInfo { raw_line, source_index: -1, line_number: -1 };
+    let mut filter_rule_info =
+        FilterRuleInfo { raw_line, source_index: -1, line_number: -1, list_title: String::new() };
     if let Some(source_location) = info.source_location {
         filter_rule_info.source_index = i32::try_from(source_location.source_index).unwrap_or(-1);
         filter_rule_info.line_number = i32::try_from(source_location.line_number).unwrap_or(-1);
+        filter_rule_info.list_title =
+            source_titles.get(source_location.source_index as usize).cloned().unwrap_or_default();
     }
     UniquePtr::new(filter_rule_info)
 }
 
-impl From<InnerBlockerResult> for BlockerResult {
-    fn from(result: InnerBlockerResult) -> Self {
-        Self {
-            matched: result.should_block(),
-            important: result.important,
-            has_exception: result.exception.is_some(),
-            filter: to_filter_rule_info(result.filter),
-            exception: to_filter_rule_info(result.exception),
-            redirect: result.redirect.into(),
-            rewritten_url: result.rewritten_url.into(),
-        }
+pub fn to_blocker_result(result: InnerBlockerResult, source_titles: &[String]) -> BlockerResult {
+    BlockerResult {
+        matched: result.should_block(),
+        important: result.important,
+        has_exception: result.exception.is_some(),
+        filter: to_filter_rule_info(result.filter, source_titles),
+        exception: to_filter_rule_info(result.exception, source_titles),
+        redirect: result.redirect.into(),
+        rewritten_url: result.rewritten_url.into(),
     }
 }
 
-impl From<&RegexManagerDiscardPolicy> for InnerRegexManagerDiscardPolicy {
-    fn from(policy: &RegexManagerDiscardPolicy) -> Self {
+impl From<&RegexDiscardPolicy> for InnerRegexDiscardPolicy {
+    fn from(policy: &RegexDiscardPolicy) -> Self {
         Self {
             cleanup_interval: Duration::from_secs(policy.cleanup_interval_secs),
             discard_unused_time: Duration::from_secs(policy.discard_unused_secs),

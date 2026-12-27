@@ -1,8 +1,8 @@
 diff --git a/chrome/renderer/chrome_content_renderer_client.h b/chrome/renderer/chrome_content_renderer_client.h
-index ccfa4ee3bd8466a9477230b07144a9a0857f440a..3350d55bf4c3e63125437c8b7b933f3729c7c9b6 100644
+index b8bc81c8d36943bf65576d09a08bacc2299835b8..755f6c618ebed868e09cb79a8288bf2180da7072 100644
 --- a/chrome/renderer/chrome_content_renderer_client.h
 +++ b/chrome/renderer/chrome_content_renderer_client.h
-@@ -241,6 +241,7 @@ class ChromeContentRendererClient
+@@ -247,6 +247,7 @@ class ChromeContentRendererClient
  #endif
  
   private:

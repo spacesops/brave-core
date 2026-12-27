@@ -115,33 +115,26 @@ extension BrowserViewController: TabDelegate {
         copyAction.accessibilityLabel = "linkContextMenu.copyLink"
         actions.append(copyAction)
 
-        let copyCleanLinkAction = UIAction(
-          title: Strings.copyCleanLink,
-          image: UIImage(braveSystemNamed: "leo.copy.clean"),
-          handler: UIAction.deferredActionHandler { _ in
-            let service = URLSanitizerServiceFactory.get(privateMode: currentTab.isPrivate)
-            let cleanedURL = service?.sanitize(url: url) ?? url
-            UIPasteboard.general.url = cleanedURL
-          }
-        )
-        copyCleanLinkAction.accessibilityLabel = "linkContextMenu.copyCleanLink"
-        actions.append(copyCleanLinkAction)
+        if let service = URLSanitizerServiceFactory.get(profile: currentTab.profile) {
+          let copyCleanLinkAction = UIAction(
+            title: Strings.copyCleanLink,
+            image: UIImage(braveSystemNamed: "leo.copy.clean"),
+            handler: UIAction.deferredActionHandler { _ in
+              let cleanedURL = service.sanitize(url: url) ?? url
+              UIPasteboard.general.url = cleanedURL
+            }
+          )
+          copyCleanLinkAction.accessibilityLabel = "linkContextMenu.copyCleanLink"
+          actions.append(copyCleanLinkAction)
+        }
 
         let shareAction = UIAction(
           title: Strings.shareLinkActionTitle,
           image: UIImage(braveSystemNamed: "leo.share.macos")
         ) { _ in
-          // TODO: Find a way to add fixes brave-ios#3323 and brave-ios#2961 here:
-          // Normally we use `tab.temporaryDocument` for the downloaded file on the tab.
-          // `temporaryDocument` returns the downloaded file to disk on the current tab.
-          // Using a downloaded file url results in having functions like "Save to files" available.
-          // It also attaches the file (image, pdf, etc) and not the url to emails, slack, etc.
-          // Since this is **not** a tab but a standalone web view, the downloaded temporary file is **not** available.
-          // This results in the fixes for #3323 and #2961 not being included in this share scenario.
-          // This is not a regression, we simply never handled this scenario in both fixes.
-          // Some possibile fixes include:
-          // - Detect the file type and download it if necessary and don't rely on the `tab.temporaryDocument`.
-          // - Add custom "Save to file" functionality (needs investigation).
+          // The tab share sheet downloads the displayed document via `ShareableDocument` so that
+          // functions like "Save to Files" are available and the file is attached to emails, etc.
+          // A link is not the tab's displayed content so that path does not apply here.
           self.presentActivityViewController(
             url,
             tab: self.tabManager.selectedTab,
@@ -281,9 +274,11 @@ extension BrowserViewController: TabDelegate {
   public func tab(
     _ tab: some TabState,
     runJavaScriptAlertPanelWithMessage message: String,
-    pageURL: URL
+    pageURL: URL?
   ) async {
-    guard case let origin = pageURL.origin, !origin.isOpaque, tab === tabManager.selectedTab else {
+    guard tab === tabManager.selectedTab,
+      case (let origin, let title)? = javaScriptDialogOriginAndTitle(tab: tab, pageURL: pageURL)
+    else {
       return
     }
     await withCheckedContinuation { continuation in
@@ -291,6 +286,7 @@ extension BrowserViewController: TabDelegate {
         continuation.resume()
       }
       var messageAlert = MessageAlert(
+        title: title,
         message: message,
         origin: origin,
         completionHandler: completionHandler,
@@ -306,9 +302,11 @@ extension BrowserViewController: TabDelegate {
   public func tab(
     _ tab: some TabState,
     runJavaScriptConfirmPanelWithMessage message: String,
-    pageURL: URL
+    pageURL: URL?
   ) async -> Bool {
-    guard case let origin = pageURL.origin, !origin.isOpaque, tab === tabManager.selectedTab else {
+    guard tab === tabManager.selectedTab,
+      case (let origin, let title)? = javaScriptDialogOriginAndTitle(tab: tab, pageURL: pageURL)
+    else {
       return false
     }
     return await withCheckedContinuation { continuation in
@@ -316,6 +314,7 @@ extension BrowserViewController: TabDelegate {
         continuation.resume(returning: result)
       }
       var confirmAlert = ConfirmPanelAlert(
+        title: title,
         message: message,
         origin: origin,
         completionHandler: completionHandler,
@@ -332,9 +331,11 @@ extension BrowserViewController: TabDelegate {
     _ tab: some TabState,
     runJavaScriptConfirmPanelWithPrompt prompt: String,
     defaultText: String?,
-    pageURL: URL
+    pageURL: URL?
   ) async -> String? {
-    guard case let origin = pageURL.origin, !origin.isOpaque, tab === tabManager.selectedTab else {
+    guard tab === tabManager.selectedTab,
+      case (let origin, let title)? = javaScriptDialogOriginAndTitle(tab: tab, pageURL: pageURL)
+    else {
       return nil
     }
     return await withCheckedContinuation { continuation in
@@ -342,6 +343,7 @@ extension BrowserViewController: TabDelegate {
         continuation.resume(returning: result)
       }
       var textInputAlert = TextInputAlert(
+        title: title,
         message: prompt,
         origin: origin,
         completionHandler: completionHandler,
@@ -510,6 +512,23 @@ extension BrowserViewController {
     )
   }
 
+  /// Resolves the origin and title to use for a JavaScript dialog. A `nil` `pageURL` means the
+  /// dialog came from an embedded frame with an opaque origin, so it is attributed to the main
+  /// frame's origin but titled generically rather than displaying that origin.
+  private func javaScriptDialogOriginAndTitle(
+    tab: some TabState,
+    pageURL: URL?
+  ) -> (URLOrigin, String?)? {
+    if let pageURL {
+      let origin = pageURL.origin
+      return origin.isOpaque ? nil : (origin, origin.serialized)
+    }
+    guard let origin = tab.lastCommittedURL?.origin, !origin.isOpaque else {
+      return nil
+    }
+    return (origin, Strings.javaScriptDialogEmbeddedPageTitle)
+  }
+
   func handleAlert<T: JSAlertInfo>(
     tab: some TabState,
     origin: URLOrigin,
@@ -602,7 +621,6 @@ extension BrowserViewController {
     proposedCredential credential: URLCredential?
   ) async -> URLCredential? {
     let host = protectionSpace.host
-    let origin = "\(host):\(protectionSpace.port)"
 
     // The challenge may come from a background tab, so ensure it's the one visible.
     tabManager.selectTab(tab)
@@ -629,14 +647,6 @@ extension BrowserViewController {
         credential: credential,
         protectionSpace: protectionSpace
       ).credentials
-
-      if BasicAuthCredentialsManager.validDomains.contains(host) {
-        BasicAuthCredentialsManager.setCredential(
-          origin: origin,
-          credential: resolvedCredential
-        )
-      }
-
       return resolvedCredential
     } catch {
       return nil
@@ -666,8 +676,9 @@ extension BrowserViewController {
     createNewTabWithRequest request: URLRequest,
     isUserInitiated: Bool
   ) -> (any TabState)? {
-    guard !request.isInternalUnprivileged,
-      let navigationURL = request.url,
+    // Chromium already drops invalid non-empty URLs so this should only be nil if the URL is empty
+    // Treat a nil URL (e.g. `window.open("")`) as about:blank
+    guard let navigationURL = request.url ?? URL(string: "about:blank"),
       isUserInitiated || profileController.defaultHostContentSettings.popupsAllowed,
       navigationURL.shouldRequestBeOpenedAsPopup()
     else {
@@ -684,7 +695,7 @@ extension BrowserViewController {
     // the request here manually leads to incorrect results!!
     let newTab = tabManager.addPopupForParentTab(tab)
 
-    newTab.setVirtualURL(URL(string: "about:blank"))
+    newTab.setLastKnownURL(URL(string: "about:blank"))
 
     toolbarVisibilityViewModel.toolbarState = .expanded
 

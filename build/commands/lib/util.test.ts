@@ -9,13 +9,16 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import config from './config.ts'
-import { snapshotConfig } from './configSnapshot.ts'
+import { mockConfig } from './configMock.ts'
 import { isCI } from './ciDetect.ts'
 import * as Log from './log.ts'
 import util, { prefixPatchPaths } from './util.ts'
 
 jest.mock('./log.ts', () => ({
   command: jest.fn(),
+  detail: jest.fn(),
+  Level: { DETAIL: 10, INFO: 20, WARNING: 30, ERROR: 40 },
+  isEnabledFor: jest.fn(() => true),
   status: jest.fn(),
   warn: jest.fn(),
   error: jest.fn(),
@@ -114,7 +117,6 @@ function withPlatform<T>(platform: string, callback: () => T): T {
 
 describe('util', () => {
   let tmpDir: string
-  let restoreConfig: () => void
   let savedEnv: Record<string, string | undefined>
   let exit: jest.SpiedFunction<typeof process.exit>
   let consoleLog: jest.SpiedFunction<typeof console.log>
@@ -136,7 +138,7 @@ describe('util', () => {
   }
 
   beforeEach(() => {
-    restoreConfig = snapshotConfig()
+    mockConfig()
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brave-util-'))
     config.srcDir = path.join(tmpDir, 'src')
     config.rootDir = tmpDir
@@ -159,11 +161,11 @@ describe('util', () => {
     jest
       .mocked(Log.progressScopeAsync)
       .mockImplementation(async (_message, callable) => callable())
+    jest.mocked(Log.isEnabledFor).mockReturnValue(true)
   })
 
   afterEach(() => {
     jest.restoreAllMocks()
-    restoreConfig()
     for (const [key, value] of Object.entries(savedEnv)) {
       if (value === undefined) {
         delete process.env[key]
@@ -377,6 +379,19 @@ describe('util', () => {
       )
     })
 
+    it('run names the failed command when quiet', () => {
+      jest.mocked(Log.isEnabledFor).mockReturnValue(false)
+      const args = [script('process.exit(2)')]
+      try {
+        expect(() => util.run(node, args)).toThrow('process.exit(1) called')
+      } finally {
+        jest.mocked(Log.isEnabledFor).mockReturnValue(true)
+      }
+      expect(consoleLog).toHaveBeenCalledWith(
+        `${node} ${args.join(' ')} exited with status 2`,
+      )
+    })
+
     it('run hands a failure back with continueOnFail', () => {
       const prog = util.run(node, [script('process.exit(4)')], {
         continueOnFail: true,
@@ -580,6 +595,25 @@ describe('util', () => {
       // Deleted files are left out.
       expect(util.getChangedFiles(repo, 'main', true)).toEqual(['added.txt'])
     })
+
+    it('keeps only the changes under the given paths', () => {
+      const repo = path.join(tmpDir, 'repo')
+      initRepo(repo)
+      git(repo, 'checkout', '-q', '-b', 'feature')
+      fs.mkdirSync(path.join(repo, 'dir'))
+      write(path.join(repo, 'dir', 'in.txt'), 'in')
+      write(path.join(repo, 'out.txt'), 'out')
+      write(path.join(repo, 'named.txt'), 'named')
+      git(repo, 'add', '-A')
+      git(repo, 'commit', '-q', '-m', 'change')
+
+      expect(
+        util.getChangedFiles(repo, 'main', true, ['dir', 'named.txt']),
+      ).toEqual(['dir/in.txt', 'named.txt'])
+      expect(util.getChangedFiles(repo, 'main', true, ['first.txt'])).toEqual(
+        [],
+      )
+    })
   })
 
   describe('git exclusions', () => {
@@ -686,7 +720,8 @@ describe('util', () => {
         is_asan: true,
         brave_channel: 'nightly',
         target_cpu: undefined,
-        'import("//brave/build/args/brave_defaults.gni")': null,
+        'import("//brave/infra/config/generated/defaults/brave_defaults.gni")':
+          null,
         list: ['a', 'b'],
       })
 
@@ -699,7 +734,7 @@ describe('util', () => {
       expect(generated).toContain('is_asan=true\n')
       expect(generated).toContain('brave_channel="nightly"\n')
       expect(generated).toContain(
-        'import("//brave/build/args/brave_defaults.gni")\n',
+        'import("//brave/infra/config/generated/defaults/brave_defaults.gni")\n',
       )
       expect(generated).toContain('list=["a","b"]\n')
       expect(generated).not.toContain('target_cpu')
@@ -756,6 +791,16 @@ describe('util', () => {
         expect(
           fs.readFileSync(path.join(outputDir(), 'args_generated.gni'), 'utf8'),
         ).toContain('# Extra gn gen options: --ide=json')
+      })
+
+      it('passes -q to gn when quiet', () => {
+        jest.mocked(Log.isEnabledFor).mockReturnValueOnce(false)
+        util.runGnGen(outputDir(), { is_asan: true })
+        expect(run).toHaveBeenCalledWith(
+          'gn',
+          ['gen', outputDir(), ...(isCI ? ['--check'] : []), '-q'],
+          config.defaultOptions,
+        )
       })
 
       it('skips generating when nothing changed', () => {
@@ -925,7 +970,7 @@ describe('util', () => {
       expect(mtime(original)).toBeGreaterThan(oldTime * 1000)
       expect(mtime(newer)).toBeGreaterThan(oldTime * 1000)
       expect(mtime(unsupported)).toBe(oldTime * 1000)
-      expect(consoleLog).toHaveBeenCalledWith(`${original} is touched.`)
+      expect(Log.detail).toHaveBeenCalledWith(`${original} is touched.`)
       expect(Log.progressFinish).toHaveBeenCalled()
     })
 
@@ -950,7 +995,7 @@ describe('util', () => {
 
       expect(fs.existsSync(gen)).toBe(false)
       expect(fs.existsSync(freshGen)).toBe(true)
-      expect(consoleLog).toHaveBeenCalledWith(`${gen} has been deleted.`)
+      expect(Log.detail).toHaveBeenCalledWith(`${gen} has been deleted.`)
     })
 
     it.each([
@@ -982,47 +1027,6 @@ describe('util', () => {
       write(path.join(chromiumSrc, 'ui', 'x.mojom'))
       util.touchOverriddenFiles()
       expect(fs.existsSync(gen)).toBe(false)
-    })
-
-    it('clears the reproxy cache when an override changed', () => {
-      config.rbeService = 'rbe.example.com:443'
-      const cache = path.join(tmpDir, '.reproxy_cache')
-      write(path.join(cache, 'a.cache'))
-      write(path.join(cache, 'sub', 'b.cache.sha256'))
-      write(path.join(cache, 'keep.txt'))
-      makeOld(path.join(config.srcDir, 'chrome', 'a.cc'))
-      write(path.join(chromiumSrc, 'chrome', 'a.cc'))
-
-      util.touchOverriddenFiles()
-
-      expect(fs.existsSync(path.join(cache, 'a.cache'))).toBe(false)
-      expect(fs.existsSync(path.join(cache, 'sub', 'b.cache.sha256'))).toBe(
-        false,
-      )
-      expect(fs.existsSync(path.join(cache, 'keep.txt'))).toBe(true)
-    })
-
-    it('keeps the reproxy cache when nothing changed', () => {
-      config.rbeService = 'rbe.example.com:443'
-      const cacheFile = write(path.join(tmpDir, '.reproxy_cache', 'a.cache'))
-      util.touchOverriddenFiles()
-      expect(fs.existsSync(cacheFile)).toBe(true)
-    })
-
-    it('does not look for the reproxy cache without RBE', () => {
-      config.rbeService = ''
-      const cacheFile = write(path.join(tmpDir, '.reproxy_cache', 'a.cache'))
-      makeOld(path.join(config.srcDir, 'chrome', 'a.cc'))
-      write(path.join(chromiumSrc, 'chrome', 'a.cc'))
-      util.touchOverriddenFiles()
-      expect(fs.existsSync(cacheFile)).toBe(true)
-    })
-
-    it('ignores a missing reproxy cache directory', () => {
-      config.rbeService = 'rbe.example.com:443'
-      makeOld(path.join(config.srcDir, 'chrome', 'a.cc'))
-      write(path.join(chromiumSrc, 'chrome', 'a.cc'))
-      expect(() => util.touchOverriddenFiles()).not.toThrow()
     })
   })
 })

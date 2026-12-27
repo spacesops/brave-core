@@ -3,6 +3,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this file,
 # You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import("//brave/browser/ui/peek/buildflags/buildflags.gni")
 import("//brave/components/ai_chat/core/common/buildflags/buildflags.gni")
 import("//brave/components/brave_rewards/core/buildflags/buildflags.gni")
 import("//brave/components/brave_vpn/common/buildflags/buildflags.gni")
@@ -22,6 +23,7 @@ source_set("internal") {
 
   deps = [
     "//base",
+    "//brave/browser/ui/peek/buildflags",
     "//brave/components/ai_chat/core/common/buildflags",
     "//brave/components/brave_rewards/core/buildflags",
     "//brave/components/brave_vpn/common/buildflags",
@@ -49,22 +51,29 @@ source_set("internal") {
     ]
   }
 
+  if (enable_playlist_webui) {
+    deps += [ "//brave/browser/ui/views/side_panel/playlist" ]
+  }
+
   if (toolkit_views) {
     deps += [ "//brave/browser/ui/sidebar" ]
   }
 
   if (!is_android) {
     deps += [
-      "//brave/browser/ui:brave_browser_window_header",
       "//brave/browser/ui/focus_mode",
       "//brave/browser/ui/screenshot",
       "//brave/browser/ui/tabs:tab_menu",
       "//brave/browser/ui/tabs:tabs_public",
       "//brave/browser/ui/tabs:tree_tab_session_manager",
+      "//brave/browser/ui/views/animations",
+      "//brave/browser/ui/views/brave_help_bubble",
       "//brave/browser/ui/views/page_info",
       "//brave/browser/ui/views/toolbar:screenshot",
       "//brave/browser/ui/views/workspaces",
       "//brave/browser/ui/window_closing_confirm",
+      "//chrome/browser/ui/animation",
+      "//chrome/browser/ui/exclusive_access",
       "//chrome/browser/ui/side_panel",
       "//chrome/browser/ui/side_panel:side_panel_views_dependent",
       "//chrome/browser/ui/tabs:features",
@@ -81,6 +90,10 @@ source_set("internal") {
 
   if (enable_brave_rewards) {
     deps += [ "//brave/browser/brave_rewards" ]
+
+    if (!is_android) {
+      deps += [ "//brave/browser/ui/brave_rewards" ]
+    }
   }
 
   if (enable_brave_vpn) {
@@ -90,8 +103,15 @@ source_set("internal") {
   if (enable_email_aliases) {
     deps += [
       "//brave/browser/email_aliases",
-      "//brave/browser/ui/email_aliases",
       "//brave/components/email_aliases:features",
     ]
+
+    if (!is_android) {
+      deps += [ "//brave/browser/ui/email_aliases" ]
+    }
+  }
+
+  if (enable_peek) {
+    deps += [ "//brave/browser/ui/peek" ]
   }
 }

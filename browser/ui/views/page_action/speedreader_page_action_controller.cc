@@ -27,11 +27,13 @@
 
 namespace page_actions {
 
-namespace {
+DEFINE_USER_DATA(SpeedreaderPageActionController);
 
-constexpr int kIconSize = 16;
-
-}  // namespace
+// static
+SpeedreaderPageActionController* SpeedreaderPageActionController::From(
+    tabs::TabInterface* tab) {
+  return tab ? Get(tab->GetUnownedUserDataHost()) : nullptr;
+}
 
 SpeedreaderPageActionController::SpeedreaderPageActionController(
     tabs::TabInterface& tab,
@@ -39,7 +41,8 @@ SpeedreaderPageActionController::SpeedreaderPageActionController(
     : tab_(tab),
       page_action_controller_(
           static_cast<page_actions::PageActionControllerImpl&>(
-              page_action_controller)) {
+              page_action_controller)),
+      scoped_unowned_user_data_(tab.GetUnownedUserDataHost(), *this) {
   CHECK(
       base::FeatureList::IsEnabled(speedreader::features::kSpeedreaderFeature));
 }
@@ -73,8 +76,7 @@ void SpeedreaderPageActionController::ExecuteAction(int event_flags) {
   if (!contents) {
     return;
   }
-  auto* tab_helper =
-      speedreader::SpeedreaderTabHelper::FromWebContents(contents);
+  auto* tab_helper = speedreader::SpeedreaderTabHelper::From(&tab_.get());
   if (!tab_helper) {
     return;
   }
@@ -96,7 +98,7 @@ void SpeedreaderPageActionController::AttachToTabHelper(
   tab_helper_observation_.Reset();
   if (contents) {
     if (auto* tab_helper =
-            speedreader::SpeedreaderTabHelper::FromWebContents(contents)) {
+            speedreader::SpeedreaderTabHelper::From(&tab_.get())) {
       tab_helper_observation_.Observe(tab_helper);
     }
   }
@@ -117,8 +119,7 @@ void SpeedreaderPageActionController::UpdatePageAction(
     return;
   }
 
-  auto* tab_helper =
-      speedreader::SpeedreaderTabHelper::FromWebContents(contents);
+  auto* tab_helper = speedreader::SpeedreaderTabHelper::From(&tab_.get());
   if (!tab_helper) {
     page_action_controller_->Hide(kActionShowSpeedreader);
     return;
@@ -150,8 +151,7 @@ void SpeedreaderPageActionController::UpdatePageAction(
       contents->GetColorProvider().GetColor(icon_color_id);
   page_action_controller_->OverrideImage(
       kActionShowSpeedreader,
-      ui::ImageModel::FromVectorIcon(kLeoProductSpeedreaderIcon, icon_color,
-                                     kIconSize));
+      ui::ImageModel::FromVectorIcon(kLeoProductSpeedreaderIcon, icon_color));
 }
 
 }  // namespace page_actions

@@ -6,18 +6,17 @@
 """Tests for git_cr_follow_renames.py."""
 
 import logging
-import os
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import _boot  # noqa: F401
 import repository
+from alias.base import format_files
 from alias.follow_renames import (
     _collapse_renames,
     _get_chromium_renames,
     _repair_patch_files,
-    _repair_plaster_files,
     cmd_follow_renames,
 )
 from test.fake_chromium_repo import FakeChromiumRepo
@@ -235,6 +234,42 @@ class ShadowFileTest(_Base):
         self.assertIn('#include <B/foo.h>', content)
         self.assertNotIn('#include <A/foo.h>', content)
 
+    def test_shadow_edits_are_staged_with_the_move(self) -> None:
+        """The rewritten include and guard are staged, not left as `RM`."""
+        before = self._chromium_head()
+        self._chromium_commit('A/foo.h', '// src\n')
+        self._brave_commit(
+            'chromium_src/A/foo.h',
+            (
+                '#ifndef BRAVE_CHROMIUM_SRC_A_FOO_H_\n'
+                '#define BRAVE_CHROMIUM_SRC_A_FOO_H_\n'
+                '#include <A/foo.h>\n'
+                '#endif  // BRAVE_CHROMIUM_SRC_A_FOO_H_\n'
+            ),
+        )
+        self._chromium_rename('A/foo.h', 'B/foo.h')
+
+        cmd_follow_renames([f'{before}..HEAD'])
+
+        self.assertEqual('', repository.brave.run_git('diff', '--name-only'))
+        staged = repository.brave.run_git('show', ':chromium_src/B/foo.h')
+        self.assertIn('#include <B/foo.h>', staged)
+        self.assertIn('BRAVE_CHROMIUM_SRC_B_FOO_H_', staged)
+
+    def test_formatting_of_moved_files_is_staged(self) -> None:
+        before = self._chromium_head()
+        self._chromium_commit('A/foo.cc', '// impl\n')
+        self._brave_commit('chromium_src/A/foo.cc', '#include <A/foo.cc>\n')
+        self._chromium_rename('A/foo.cc', 'B/foo.cc')
+        moved = self._brave / 'chromium_src/B/foo.cc'
+        self._format_mock.side_effect = lambda _: moved.write_text(
+            '#include <B/foo.cc>  // formatted\n', encoding='utf-8'
+        )
+
+        cmd_follow_renames([f'{before}..HEAD'])
+
+        self.assertEqual('', repository.brave.run_git('diff', '--name-only'))
+
     def test_shadow_cc_moved_no_guard(self) -> None:
         """A .cc shadow file moves but no include guard is inserted."""
         before = self._chromium_head()
@@ -250,6 +285,100 @@ class ShadowFileTest(_Base):
         content = new_path.read_text(encoding='utf-8')
         self.assertNotIn('#ifndef', content)
 
+    def test_lit_mangler_moved(self) -> None:
+        """A .lit_mangler.ts for the renamed file follows it."""
+        before = self._chromium_head()
+        self._chromium_commit('A/foo.html', '<div></div>\n')
+        self._brave_commit(
+            'chromium_src/A/foo.html.lit_mangler.ts', '// mangler\n'
+        )
+        self._chromium_rename('A/foo.html', 'A/foo.html.ts')
+
+        cmd_follow_renames([f'{before}..HEAD'])
+
+        chromium_src = self._brave / 'chromium_src' / 'A'
+        self.assertTrue((chromium_src / 'foo.html.ts.lit_mangler.ts').exists())
+        self.assertFalse((chromium_src / 'foo.html.lit_mangler.ts').exists())
+
+    def _check_in_template(self, rel: str) -> str:
+        """Deletes `rel` and adds a `rel.ts` git doesn't pair with it, as
+        upstream checking in a Lit template does. Returns the commit."""
+        self._repo.delete_file(rel, self._chromium)
+        self._repo.write_and_stage_file(
+            f'{rel}.ts',
+            'import {html} from "//resources/lit/v3_0/lit.rollup.js";\n'
+            'export function getHtml() {\n'
+            '  return html`<cr-toolbar id="toolbar"></cr-toolbar>`;\n'
+            '}\n',
+            self._chromium,
+        )
+        return self._repo.commit(f'Check in {rel}.ts', self._chromium)
+
+    def test_mangler_follows_a_checked_in_template(self) -> None:
+        """A template upstream checks in moves its mangler, though git sees
+        no rename."""
+        before = self._chromium_head()
+        self._chromium_commit('A/side_bar.html', '<div id="menu"></div>\n')
+        self._brave_commit(
+            'chromium_src/A/side_bar.html.lit_mangler.ts', '// mangler\n'
+        )
+        self._check_in_template('A/side_bar.html')
+        self.assertEqual(
+            '',
+            self._repo._run_git_command(
+                [
+                    'show',
+                    '--diff-filter=R',
+                    '--name-status',
+                    '--format=',
+                    'HEAD',
+                ],
+                self._chromium,
+            ),
+        )
+
+        cmd_follow_renames([f'{before}..HEAD'])
+
+        chromium_src = self._brave / 'chromium_src' / 'A'
+        self.assertTrue(
+            (chromium_src / 'side_bar.html.ts.lit_mangler.ts').exists()
+        )
+        self.assertFalse(
+            (chromium_src / 'side_bar.html.lit_mangler.ts').exists()
+        )
+        staged = self._repo._run_git_command(
+            ['diff', '--cached', '--name-status', '-M'], self._brave
+        )
+        self.assertIn('side_bar.html.ts.lit_mangler.ts', staged)
+
+    def test_mangler_stays_while_its_template_is_there(self) -> None:
+        """A mangled `.html` upstream still has keeps its mangler, even
+        beside a `.html.ts`."""
+        self._chromium_commit('A/item.html', '<div></div>\n')
+        before = self._chromium_commit('A/item.html.ts', '// generated\n')
+        self._brave_commit('chromium_src/A/item.html.lit_mangler.ts', '// m\n')
+
+        cmd_follow_renames([f'{before}..HEAD'])
+
+        self.assertTrue(
+            (self._brave / 'chromium_src/A/item.html.lit_mangler.ts').exists()
+        )
+
+    def test_mangler_of_a_deleted_template_stays(self) -> None:
+        """With no `.html.ts` to take over, the mangler stays where the
+        snapshot test reports it."""
+        before = self._chromium_head()
+        self._chromium_commit('A/gone.html', '<div></div>\n')
+        self._brave_commit('chromium_src/A/gone.html.lit_mangler.ts', '// m\n')
+        self._repo.delete_file('A/gone.html', self._chromium)
+        self._repo.commit('Delete gone.html', self._chromium)
+
+        cmd_follow_renames([f'{before}..HEAD'])
+
+        self.assertTrue(
+            (self._brave / 'chromium_src/A/gone.html.lit_mangler.ts').exists()
+        )
+
     def test_no_shadow_file_is_noop(self) -> None:
         """Chromium rename with no matching shadow file does not raise."""
         before = self._chromium_head()
@@ -261,6 +390,88 @@ class ShadowFileTest(_Base):
 
         self.assertFalse(
             (self._brave / 'chromium_src' / 'B' / 'foo.h').exists()
+        )
+
+
+class ReplacementCopyTest(_Base):
+    """Brave's replacements of a renamed file, one per branding, follow it."""
+
+    _OLD = 'chrome/installer/linux/common/appdata.xml.template'
+    _NEW = 'chrome/installer/linux/common/metainfo.xml.template'
+    _COPIES = 'chromium_src/chrome/installer/linux/common'
+
+    def test_copies_and_the_gn_strings_naming_them_follow(self) -> None:
+        before = self._chromium_head()
+        self._chromium_commit(self._OLD, '<component/>\n')
+        for branding in ('brave-browser', 'brave-origin'):
+            self._brave_commit(
+                f'{self._COPIES}/{branding}/appdata.xml.template', branding
+            )
+        self._brave_commit(
+            'installer/linux/sources.gni',
+            'files = [\n'
+            '  "//brave/chromium_src/chrome/installer/linux/common/'
+            '$_dir/appdata.xml.template",\n'
+            '  "//chrome/installer/linux/common/appdata.xml.template",\n'
+            ']\n'
+            'excluded = [\n'
+            '  "common/appdata.xml.template",\n'
+            '  "other/appdata.xml.template",\n'
+            ']\n',
+        )
+        self._chromium_rename(self._OLD, self._NEW)
+
+        cmd_follow_renames([f'{before}..HEAD'])
+
+        for branding in ('brave-browser', 'brave-origin'):
+            moved = self._brave / self._COPIES / branding
+            self.assertEqual(
+                branding,
+                (moved / 'metainfo.xml.template').read_text(encoding='utf-8'),
+            )
+            self.assertFalse((moved / 'appdata.xml.template').exists())
+        self.assertEqual(
+            'files = [\n'
+            '  "//brave/chromium_src/chrome/installer/linux/common/'
+            '$_dir/metainfo.xml.template",\n'
+            '  "//chrome/installer/linux/common/metainfo.xml.template",\n'
+            ']\n'
+            'excluded = [\n'
+            '  "common/metainfo.xml.template",\n'
+            '  "other/appdata.xml.template",\n'
+            ']\n',
+            (self._brave / 'installer/linux/sources.gni').read_text(
+                encoding='utf-8'
+            ),
+        )
+        # The moves are staged; edits to the files naming them are left for
+        # review, as for other references.
+        self.assertEqual(
+            'installer/linux/sources.gni',
+            repository.brave.run_git('diff', '--name-only'),
+        )
+
+    def test_a_shadow_in_an_upstream_subdirectory_stays(self) -> None:
+        """`common/sub/` is upstream's too, so its file shadows another."""
+        before = self._chromium_head()
+        self._chromium_commit(self._OLD, '<component/>\n')
+        self._chromium_commit(
+            'chrome/installer/linux/common/sub/appdata.xml.template', 'sub\n'
+        )
+        shadow = self._brave_commit(
+            f'{self._COPIES}/sub/appdata.xml.template', 'shadow\n'
+        )
+        gni = self._brave_commit(
+            'installer/linux/sources.gni', '"common/appdata.xml.template"\n'
+        )
+        self._chromium_rename(self._OLD, self._NEW)
+
+        cmd_follow_renames([f'{before}..HEAD'])
+
+        self.assertTrue(shadow.exists())
+        # Nothing of Brave's replaces the renamed file itself.
+        self.assertEqual(
+            '"common/appdata.xml.template"\n', gni.read_text(encoding='utf-8')
         )
 
 
@@ -379,6 +590,166 @@ class ReferencesTest(_Base):
         )
         self.assertIn('"//base/sub/foo.h"', content)
         self.assertNotIn('"//base/foo.h"', content)
+
+    _OLD_JAVA = 'chrome/android/java/src/org/chromium/chrome/browser/Mgr.java'
+    _NEW_JAVA = (
+        'chrome/android/java/src/org/chromium/chrome/browser/recent/Mgr.java'
+    )
+
+    def test_java_import_and_class_name_updated_on_java_rename(self) -> None:
+        """Imports, qualified uses and slashed names follow a moved class."""
+        before = self._chromium_head()
+        self._chromium_commit(self._OLD_JAVA, 'class Mgr {}\n')
+        self._brave_commit(
+            'android/junit/src/org/chromium/brave/UserTest.java',
+            (
+                'package org.chromium.brave;\n'
+                '\n'
+                'import org.chromium.chrome.browser.Mgr;\n'
+                'import org.chromium.chrome.browser.MgrFactory;\n'
+                '\n'
+                'class UserTest {\n'
+                '    org.chromium.chrome.browser.Mgr.Inner mInner;\n'
+                '    String mName = "org/chromium/chrome/browser/Mgr";\n'
+                '}\n'
+            ),
+        )
+        self._chromium_rename(self._OLD_JAVA, self._NEW_JAVA)
+
+        cmd_follow_renames([f'{before}..HEAD'])
+
+        content = (
+            self._brave / 'android/junit/src/org/chromium/brave/UserTest.java'
+        ).read_text(encoding='utf-8')
+        self.assertIn('import org.chromium.chrome.browser.recent.Mgr;', content)
+        self.assertIn('import org.chromium.chrome.browser.MgrFactory;', content)
+        self.assertIn('org.chromium.chrome.browser.recent.Mgr.Inner', content)
+        self.assertIn('"org/chromium/chrome/browser/recent/Mgr"', content)
+        self.assertNotIn('browser.Mgr;', content)
+
+    def test_java_import_added_for_same_package_user(self) -> None:
+        """A file in the class's old package gains an import for it."""
+        before = self._chromium_head()
+        self._chromium_commit(self._OLD_JAVA, 'class Mgr {}\n')
+        self._brave_commit(
+            'android/java/org/chromium/chrome/browser/BraveUser.java',
+            (
+                'package org.chromium.chrome.browser;\n'
+                '\n'
+                'class BraveUser {\n'
+                '    Mgr mMgr;\n'
+                '}\n'
+            ),
+        )
+        self._brave_commit(
+            'android/java/org/chromium/chrome/browser/BraveOther.java',
+            'package org.chromium.chrome.browser;\n\nclass BraveOther {}\n',
+        )
+        self._chromium_rename(self._OLD_JAVA, self._NEW_JAVA)
+
+        cmd_follow_renames([f'{before}..HEAD'])
+
+        java_dir = self._brave / 'android/java/org/chromium/chrome/browser'
+        self.assertIn(
+            'import org.chromium.chrome.browser.recent.Mgr;',
+            (java_dir / 'BraveUser.java').read_text(encoding='utf-8'),
+        )
+        self.assertNotIn(
+            'import',
+            (java_dir / 'BraveOther.java').read_text(encoding='utf-8'),
+        )
+
+    def test_brave_subclass_follows_its_base_to_a_new_package(self) -> None:
+        """A Brave subclass in the moved class's package moves with it."""
+        old_dir = 'org/chromium/chrome/browser/dom_distiller'
+        new_dir = 'org/chromium/chrome/browser/reader_mode'
+        upstream = 'chrome/android/java/src/{}/ReaderModeManager.java'
+        brave_java = 'android/java/{}/BraveReaderModeManager.java'
+        before = self._chromium_head()
+        self._chromium_commit(
+            upstream.format(old_dir), 'class ReaderModeManager {}\n'
+        )
+        self._brave_commit(
+            brave_java.format(old_dir),
+            (
+                'package org.chromium.chrome.browser.dom_distiller;\n'
+                '\n'
+                'public class BraveReaderModeManager\n'
+                '        extends ReaderModeManager {\n'
+                '}\n'
+            ),
+        )
+        self._brave_commit(
+            'android/java/{}/BraveOther.java'.format(old_dir),
+            'package org.chromium.chrome.browser.dom_distiller;\n\n'
+            'class BraveOther {}\n',
+        )
+        self._brave_commit(
+            'android/brave_java_sources.gni',
+            'brave_java_sources = [\n'
+            f'  "../../brave/{brave_java.format(old_dir)}",\n'
+            ']\n',
+        )
+        adapter = (
+            'build/android/bytecode/java/org/brave/bytecode/'
+            'BraveReaderModeManagerClassAdapter.java'
+        )
+        self._brave_commit(
+            adapter,
+            (
+                'package org.brave.bytecode;\n\n'
+                'class A {\n'
+                f'    String a = "{old_dir}/ReaderModeManager";\n'
+                f'    String b = "{old_dir}/BraveReaderModeManager";\n'
+                '}\n'
+            ),
+        )
+        flags = 'android/java/apk_for_test.flags'
+        self._brave_commit(
+            flags,
+            (
+                '-keep class org.chromium.chrome.browser.dom_distiller.'
+                'ReaderModeManager {\n}\n'
+                '-keep class org.chromium.chrome.browser.dom_distiller.'
+                'BraveReaderModeManager {\n}\n'
+            ),
+        )
+        self._chromium_rename(
+            upstream.format(old_dir), upstream.format(new_dir)
+        )
+
+        cmd_follow_renames([f'{before}..HEAD'])
+
+        self.assertFalse((self._brave / brave_java.format(old_dir)).exists())
+        content = (self._brave / brave_java.format(new_dir)).read_text(
+            encoding='utf-8'
+        )
+        self.assertIn(
+            'package org.chromium.chrome.browser.reader_mode;', content
+        )
+        self.assertNotIn('import', content)
+        self.assertTrue(
+            (self._brave / f'android/java/{old_dir}/BraveOther.java').exists()
+        )
+        self.assertIn(
+            f'"../../brave/{brave_java.format(new_dir)}"',
+            (self._brave / 'android/brave_java_sources.gni').read_text(
+                encoding='utf-8'
+            ),
+        )
+        adapter_text = (self._brave / adapter).read_text(encoding='utf-8')
+        self.assertIn(f'"{new_dir}/ReaderModeManager"', adapter_text)
+        self.assertIn(f'"{new_dir}/BraveReaderModeManager"', adapter_text)
+        self.assertNotIn('dom_distiller', adapter_text)
+        self.assertNotIn(
+            'dom_distiller',
+            (self._brave / flags).read_text(encoding='utf-8'),
+        )
+        # The move is staged with its `package` line.
+        self.assertNotIn(
+            brave_java.format(new_dir),
+            repository.brave.run_git('diff', '--name-only'),
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -672,6 +1043,36 @@ class FormatTest(_Base):
         cmd_follow_renames([f'{before}..HEAD'])
 
         self._format_mock.assert_called_once()
+
+    def test_format_gets_only_the_files_the_renames_changed(self) -> None:
+        before = self._chromium_head()
+        self._chromium_commit('A/foo.h', '// src\n')
+        self._brave_commit(
+            'chromium_src/A/foo.h',
+            '#include <A/foo.h>  // IWYU pragma: export\n',
+        )
+        self._brave_commit('browser/user.cc', '#include "A/foo.h"\n')
+        # Uncommitted work the rename doesn't touch, as in a lift.
+        self._brave_commit('tracker.md', 'old\n')
+        self._brave_write('tracker.md', 'edited\n')
+        self._chromium_rename('A/foo.h', 'B/foo.h')
+
+        cmd_follow_renames([f'{before}..HEAD'])
+
+        (paths,) = self._format_mock.call_args.args
+        self.assertIn('chromium_src/B/foo.h', paths)
+        self.assertIn('browser/user.cc', paths)
+        self.assertNotIn('tracker.md', paths)
+        self.assertNotIn('chromium_src/A/foo.h', paths)
+
+    def test_format_files_passes_absolute_paths(self) -> None:
+        with patch('alias.base.terminal.run_pnpm_command') as run:
+            format_files([])
+            run.assert_not_called()
+            format_files(['browser/user.cc'])
+        run.assert_called_once_with(
+            'format', str(self._brave.resolve() / 'browser/user.cc')
+        )
 
     def test_format_skipped_with_no_format_flag(self) -> None:
         before = self._chromium_head()

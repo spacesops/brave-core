@@ -12,6 +12,7 @@
 #include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
@@ -19,6 +20,7 @@
 #include "brave/components/psst/core/browser/psst_rule.h"
 #include "brave/components/psst/core/browser/psst_rule_registry.h"
 #include "brave/components/psst/core/common/features.h"
+#include "components/sessions/content/session_tab_helper.h"
 #include "components/variations/service/variations_service.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
@@ -26,6 +28,8 @@
 #include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace psst {
 
@@ -105,7 +109,19 @@ void PrepareParametersForPolicyExecution(
   user_script_result.Set(kUserScriptResultInitialExecutionPropName, is_initial);
 }
 
+bool IsPsstAllowedScheme(const GURL& url) {
+  return url.SchemeIs(url::kHttpsScheme) || url.SchemeIs(url::kHttpScheme);
+}
+
 }  // namespace
+
+DEFINE_USER_DATA(PsstTabWebContentsObserver);
+
+// static
+PsstTabWebContentsObserver* PsstTabWebContentsObserver::From(
+    tabs::TabInterface* tab) {
+  return tab ? Get(tab->GetUnownedUserDataHost()) : nullptr;
+}
 
 // static
 std::unique_ptr<PsstTabWebContentsObserver>
@@ -115,6 +131,7 @@ PsstTabWebContentsObserver::MaybeCreate(
     std::unique_ptr<PsstUiDelegate> ui_delegate,
     PsstSettingsService* psst_settings_service,
     variations::VariationsService* variations_service,
+    PsstLogService* log_service,
     const int32_t world_id) {
   CHECK(browser_context);
   CHECK(psst_settings_service);
@@ -128,7 +145,7 @@ PsstTabWebContentsObserver::MaybeCreate(
   auto observer = base::WrapUnique<PsstTabWebContentsObserver>(
       new PsstTabWebContentsObserver(tab, PsstRuleRegistry::GetInstance(),
                                      psst_settings_service, variations_service,
-                                     std::move(ui_delegate)));
+                                     log_service, std::move(ui_delegate)));
 
   auto inject_script_callback = base::BindRepeating(
       [](base::WeakPtr<PsstTabWebContentsObserver> self, int32_t world_id,
@@ -180,15 +197,18 @@ PsstTabWebContentsObserver::PsstTabWebContentsObserver(
     PsstRuleRegistry* registry,
     PsstSettingsService* psst_settings_service,
     variations::VariationsService* variations_service,
+    PsstLogService* log_service,
     std::unique_ptr<PsstUiDelegate> ui_delegate)
     : tabs::ContentsObservingTabFeature(tab),
       registry_(registry),
       psst_settings_service_(psst_settings_service),
       variations_service_(variations_service),
-      ui_delegate_(std::move(ui_delegate)) {
+      log_service_(log_service),
+      ui_delegate_(std::move(ui_delegate)),
+      scoped_unowned_user_data_(tab.GetUnownedUserDataHost(), *this) {
   ui_delegate_->SetLogicalFlowCancelCallback(
       base::BindRepeating(&PsstTabWebContentsObserver::CancelInFlightFlow,
-                     weak_factory_.GetWeakPtr()));
+                          weak_factory_.GetWeakPtr()));
 }
 
 PsstTabWebContentsObserver::~PsstTabWebContentsObserver() = default;
@@ -202,7 +222,19 @@ PsstTabWebContentsObserver::AsWeakPtr() {
   return weak_factory_.GetWeakPtr();
 }
 
+void PsstTabWebContentsObserver::Log(mojom::PsstLogLevel level,
+                                     std::string_view message,
+                                     std::optional<base::DictValue> data) {
+  if (!log_service_) {
+    return;
+  }
+  log_service_->AddNativeEntry(
+      level, sessions::SessionTabHelper::IdForTab(web_contents()).id(),
+      web_contents()->GetLastCommittedURL(), message, std::move(data));
+}
+
 void PsstTabWebContentsObserver::CancelInFlightFlow() {
+  Log(mojom::PsstLogLevel::kInfo, "Flow cancelled from the UI");
   logical_flow_cancelled_ = true;
   PageScopedReset();
 }
@@ -217,7 +249,7 @@ void PsstTabWebContentsObserver::DidFinishNavigation(
   should_process_current_page_ =
       handle->GetURL().SchemeIsHTTPOrHTTPS() &&
       handle->GetRestoreType() != content::RestoreType::kRestored &&
-      psst_settings_service_->IsPsstEnabled();
+      ui_delegate_->IsPsstEnabled();
 }
 
 void PsstTabWebContentsObserver::DocumentOnLoadCompletedInPrimaryMainFrame() {
@@ -242,6 +274,10 @@ void PsstTabWebContentsObserver::InsertUserScript(
   if (!rule) {
     return;
   }
+  Log(mojom::PsstLogLevel::kInfo,
+      base::StrCat({"Matched rule '", rule->name(), "' (version ",
+                    base::NumberToString(rule->version()),
+                    "), injecting user script"}));
   const std::string user_script_with_param = MaybeAddParamsToScript(
       *rule, ScriptSourceType::kUserScript,
       base::DictValue().Set(
@@ -265,6 +301,11 @@ void PsstTabWebContentsObserver::OnUserScriptResult(
     DVLOG(1) << __func__
              << " The policy script is unavailable or the user script returned "
                 "an unexpected format";
+    Log(mojom::PsstLogLevel::kError,
+        base::StrCat(
+            {"The policy script is unavailable or the user script returned an "
+             "unexpected format: ",
+             user_script_result.DebugString()}));
     return;
   }
 
@@ -273,6 +314,9 @@ void PsstTabWebContentsObserver::OnUserScriptResult(
   if (!user_script_result_parsed) {
     ui_delegate_->UpdateTasks(100, {}, mojom::PsstStatus::kFailed);
     DVLOG(1) << __func__ << " Failed to parse the user script result";
+    Log(mojom::PsstLogLevel::kError,
+        base::StrCat({"Failed to parse the user script result, value: ",
+                      user_script_result.DebugString()}));
     return;
   }
 
@@ -280,6 +324,8 @@ void PsstTabWebContentsObserver::OnUserScriptResult(
   if (user_script_result_parsed->user_id.empty()) {
     ui_delegate_->UpdateTasks(100, {}, mojom::PsstStatus::kFailed);
     DVLOG(1) << __func__ << " User ID is not available";
+    Log(mojom::PsstLogLevel::kWarn,
+        "User ID is not available; the user is probably not signed in");
     return;
   }
 
@@ -288,17 +334,23 @@ void PsstTabWebContentsObserver::OnUserScriptResult(
       origin, user_script_result_parsed->user_id);
   if (psst_settings && psst_settings->consent_status == ConsentStatus::kBlock) {
     DVLOG(1) << __func__ << " Psst is disabled for the current website";
+    Log(mojom::PsstLogLevel::kInfo,
+        "PSST is disabled for this site by the user");
     return;
   }
 
   if (user_script_result_parsed->initial_execution.has_value() &&
       user_script_result_parsed->initial_execution.value()) {
     DVLOG(1) << __func__ << " Reset the cancellation flag for the logical flow";
+    Log(mojom::PsstLogLevel::kDebug,
+        "Initial execution: reset the flow cancellation flag");
     // Reset the logical flow cancellation flag on initial execution
     logical_flow_cancelled_ = false;
   } else if (logical_flow_cancelled_) {
     DVLOG(1) << __func__
              << " Stop the execution of the logical flow, as it was cancelled";
+    Log(mojom::PsstLogLevel::kInfo,
+        "Stopping the flow because it was cancelled");
     // Stop the logical flow
     return;
   }
@@ -342,21 +394,31 @@ void PsstTabWebContentsObserver::OnUserAcceptedPsstSettings(
   auto user_script_result_dict = std::move(user_script_result).TakeDict();
   PrepareParametersForPolicyExecution(user_script_result_dict, perform_for_uids,
                                       is_initial);
-  RunWithTimeout(
+  Log(mojom::PsstLogLevel::kInfo,
+      base::StrCat(
+          {"Injecting policy script for ",
+           base::NumberToString(perform_for_uids.size()),
+           " task(s), initial execution: ", is_initial ? "yes" : "no"}));
+  const std::string policy_script_with_params =
       MaybeAddParamsToScript(*rule, ScriptSourceType::kPolicyScript,
-                             std::move(user_script_result_dict)),
-      true,
+                             std::move(user_script_result_dict));
+  RunWithTimeout(
+      policy_script_with_params, true,
       base::BindOnce(&PsstTabWebContentsObserver::OnPolicyScriptResult,
-                     page_weak_factory_.GetWeakPtr()));
+                     page_weak_factory_.GetWeakPtr(), std::move(rule)));
 }
 
 void PsstTabWebContentsObserver::OnPolicyScriptResult(
+    std::unique_ptr<MatchedRule> rule,
     base::Value script_result) {
   timeout_timer_.Stop();
   const auto script_result_parsed =
       PolicyScriptResult::FromValue(script_result);
   if (!script_result_parsed) {
     ui_delegate_->UpdateTasks(100, {}, mojom::PsstStatus::kFailed);
+    Log(mojom::PsstLogLevel::kError,
+        base::StrCat({"Failed to parse the policy script result, value: ",
+                      script_result.DebugString()}));
     return;
   }
 
@@ -365,6 +427,12 @@ void PsstTabWebContentsObserver::OnPolicyScriptResult(
                           : mojom::PsstStatus::kInProgress;
   ui_delegate_->UpdateTasks(script_result_parsed->psst.progress,
                             script_result_parsed->psst.applied_tasks, status);
+  Log(mojom::PsstLogLevel::kInfo,
+      base::StrCat({"Policy script progress: ",
+                    base::NumberToString(script_result_parsed->psst.progress),
+                    "%, applied tasks: ",
+                    base::NumberToString(
+                        script_result_parsed->psst.applied_tasks.size())}));
 
   auto next_url =
       (script_result_parsed->next_url.has_value() &&
@@ -372,11 +440,22 @@ void PsstTabWebContentsObserver::OnPolicyScriptResult(
           ? std::optional<GURL>(GURL(*script_result_parsed->next_url))
           : std::nullopt;
 
-  // Follow to the next URL only if it is valid URL
-  if (next_url.has_value() && next_url->is_valid()) {
+  // Follow to the next URL only if it is a valid https URL still covered by
+  // the matched rule
+  if (next_url.has_value() && next_url->is_valid() &&
+      IsPsstAllowedScheme(next_url.value()) &&
+      rule->ShouldInsertScript(next_url.value())) {
+    Log(mojom::PsstLogLevel::kInfo,
+        base::StrCat({"Following the policy script to the next step: ",
+                      next_url->path()}));
     web_contents()->GetController().LoadURL(
         next_url.value(), content::Referrer(), ui::PAGE_TRANSITION_LINK,
         std::string());
+  } else if (next_url.has_value()) {
+    Log(mojom::PsstLogLevel::kWarn,
+        base::StrCat({"Ignoring policy script next_url, it is not a valid "
+                      "https URL covered by the matched rule: ",
+                      next_url->possibly_invalid_spec()}));
   }
 }
 
@@ -396,6 +475,11 @@ void PsstTabWebContentsObserver::RunWithTimeout(
 }
 
 void PsstTabWebContentsObserver::OnScriptTimeout() {
+  Log(mojom::PsstLogLevel::kError,
+      base::StrCat({"Script timed out after ",
+                    base::NumberToString(kScriptTimeout.InSeconds()),
+                    "s; aborting the flow"}));
+
   // Make sure any in-progress script that returns after the timeout is a no-op
   page_weak_factory_.InvalidateWeakPtrs();
 
@@ -422,6 +506,7 @@ void PsstTabWebContentsObserver::PageScopedReset() {
 }
 
 void PsstTabWebContentsObserver::NoRulesFoundHandler() {
+  Log(mojom::PsstLogLevel::kDebug, "No PSST rule matches this site");
   ui_delegate_->HideAll();
   PageScopedReset();
 }

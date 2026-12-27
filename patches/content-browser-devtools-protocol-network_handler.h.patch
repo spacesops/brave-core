@@ -1,8 +1,8 @@
 diff --git a/content/browser/devtools/protocol/network_handler.h b/content/browser/devtools/protocol/network_handler.h
-index 7606ba57cc4286e5e2e6742c83ae7327d14c3c60..e9022304508a64e92feb04a8cbc91d387ac3908b 100644
+index c86cc155e6a6585578feff4681d94b43b34a0491..370bcd981b6452d80e41b66593b56a6dba626928 100644
 --- a/content/browser/devtools/protocol/network_handler.h
 +++ b/content/browser/devtools/protocol/network_handler.h
-@@ -376,6 +376,10 @@ class NetworkHandler : public DevToolsDomainHandler,
+@@ -395,6 +395,10 @@ class NetworkHandler : public DevToolsDomainHandler,
        const std::optional<base::UnguessableToken>& frame_token,
        base::TimeTicks timestamp);
  
@@ -11,5 +11,5 @@ index 7606ba57cc4286e5e2e6742c83ae7327d14c3c60..e9022304508a64e92feb04a8cbc91d38
 +      std::unique_ptr<protocol::Network::AdblockInfo> info);
 +
   private:
-   void RequestWillBeSent(
-       const std::string& request_id,
+   // Conditions that the sockets of the session's requests apply, with
+   // socket-layer network throttling. They don't throttle by default.

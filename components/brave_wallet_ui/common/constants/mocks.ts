@@ -14,6 +14,9 @@ import {
 } from '../../constants/types'
 import type { TokenBalancesRegistry } from '../slices/entities/token-balance.entity'
 
+// utils
+import { bigIntToUint128 } from '$wallet/utils/polkadot-utils'
+
 // images
 import {
   ETHIcon,
@@ -75,7 +78,7 @@ export const getMockedTransactionInfo =
       createdTime: { msec: 0 },
       submittedTime: { msec: 0 },
       confirmedTime: { msec: 0 },
-      originInfo: {
+      dappOriginInfo: {
         originSpec: 'https://brave.com',
         eTldPlusOne: 'brave.com',
       },
@@ -366,6 +369,20 @@ export const mockCardanoAccount: BraveWallet.AccountInfo = {
   hardware: undefined,
 }
 
+export const mockPolkadotAccount: BraveWallet.AccountInfo = {
+  name: 'mockDotAccountName',
+  address: '5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY',
+  accountId: {
+    coin: BraveWallet.CoinType.DOT,
+    keyringId: BraveWallet.KeyringId.kPolkadotMainnet,
+    kind: BraveWallet.AccountKind.kDerived,
+    address: '',
+    accountIndex: 0,
+    uniqueKey: '354_14_0_0',
+  },
+  hardware: undefined,
+}
+
 export const mockSpotPriceRegistry: BraveWallet.AssetPrice[] = [
   {
     coin: BraveWallet.CoinType.ETH,
@@ -426,7 +443,7 @@ export const mockFilInvalilAddresses: string[] = [
 
 export const mockSolDappSignTransactionRequest: //
 BraveWallet.SignSolTransactionsRequest = {
-  originInfo: {
+  dappOriginInfo: {
     originSpec: 'https://f40y4d.csb.app',
     eTldPlusOne: 'csb.app',
   },
@@ -572,7 +589,7 @@ SerializableTransactionInfo = {
   createdTime: { msec: 1654540245386 },
   submittedTime: { msec: 0 },
   confirmedTime: { msec: 0 },
-  originInfo: {
+  dappOriginInfo: {
     originSpec: 'https://f40y4d.csb.app',
     eTldPlusOne: 'csb.app',
   },
@@ -584,7 +601,7 @@ SerializableTransactionInfo = {
 
 export const mockSolDappSignAllTransactionsRequest: //
 BraveWallet.SignSolTransactionsRequest = {
-  originInfo: {
+  dappOriginInfo: {
     originSpec: 'https://f40y4d.csb.app',
     eTldPlusOne: 'csb.app',
   },
@@ -691,7 +708,7 @@ BraveWallet.SignSolTransactionsRequest = {
 
 export const mockSignCardanoTransactionRequest: //
 BraveWallet.SignCardanoTransactionRequest = {
-  originInfo: {
+  dappOriginInfo: {
     originSpec: 'https://f40y4d.csb.app',
     eTldPlusOne: 'csb.app',
   },
@@ -734,6 +751,143 @@ BraveWallet.SignCardanoTransactionRequest = {
       },
     ],
   }),
+}
+
+/**
+ * DOT has 10 decimals, so these planck amounts render as 0.0158 DOT and
+ * 0.5 DOT.
+ */
+const mockPolkadotPartialFeePlanck = BigInt(158000000)
+const mockPolkadotTipPlanck = BigInt(5000000000)
+
+const mockPolkadotChainProperties: BraveWallet.PolkadotChainProperties = {
+  ss58Format: { val: 0 },
+  tokenDecimals: [10],
+  tokenSymbol: ['DOT'],
+}
+
+const toU128Hex = (planck: bigint) =>
+  `0x${planck.toString(16).padStart(32, '0')}`
+
+/**
+ * The `SignerPayloadJSON` polkadot-js hands the extension. The panel only
+ * renders this raw, behind the warning, when the call could not be described.
+ */
+const makeMockPolkadotSignerPayload = (method: string, tip: bigint) =>
+  JSON.stringify({
+    address: mockPolkadotAccount.address,
+    assetId: null,
+    blockHash:
+      '0x4f8e2a4a1d2c04f6b3e9b2d1c0a7f5e3d9c8b7a695847362514'
+      + '0f3e2d1c0b9a8f7e6',
+    blockNumber: '0x017d7840',
+    era: '0xb502',
+    genesisHash:
+      '0x91b171bb158e2d3848fa23a9f1c25182fb8e20313b2c1eb49219da7a70ce90c3',
+    metadataHash: null,
+    method,
+    mode: 0,
+    nonce: '0x00000011',
+    signedExtensions: [
+      'CheckNonZeroSender',
+      'CheckSpecVersion',
+      'CheckTxVersion',
+      'CheckGenesis',
+      'CheckMortality',
+      'CheckNonce',
+      'CheckWeight',
+      'ChargeAssetTxPayment',
+      'CheckMetadataHash',
+    ],
+    specVersion: '0x0010222e',
+    tip: toU128Hex(tip),
+    transactionVersion: '0x0000001a',
+    version: 4,
+    withSignedTransaction: true,
+  })
+
+const makeMockSignPolkadotTransactionRequest = (
+  id: number,
+  method: string,
+  tip: bigint,
+): BraveWallet.SignPolkadotTransactionRequest => ({
+  id,
+  accountId: mockPolkadotAccount.accountId,
+  dappOriginInfo: {
+    originSpec: 'https://polkadot.js.org',
+    eTldPlusOne: 'polkadot.js.org',
+  },
+  chainId: {
+    chainId: BraveWallet.POLKADOT_MAINNET,
+    coin: BraveWallet.CoinType.DOT,
+  },
+  rawPayloadJson: makeMockPolkadotSignerPayload(method, tip),
+  // The UI decodes the call from the browser's details rather than from these,
+  // so stories can leave them empty.
+  metadataBytes: [],
+  chainProperties: mockPolkadotChainProperties,
+  signaturePayload: undefined,
+})
+
+// `balances.transferKeepAlive(dest, value)`.
+export const mockSignPolkadotTransactionRequest =
+  makeMockSignPolkadotTransactionRequest(
+    1,
+    '0x05030062d3e6e0e6a1b2a7f4f3b2d1c0a7f5e3d9c8b7a69584736251'
+      + '40f3e2070010a5d4e8',
+    BigInt(0),
+  )
+
+// `staking.bond(value, payee)`, with a tip on top of the network fee.
+export const mockSignPolkadotTransactionRequestWithTip =
+  makeMockSignPolkadotTransactionRequest(
+    2,
+    '0x07000b00407a10f35a00',
+    mockPolkadotTipPlanck,
+  )
+
+// A call whose index is not in the chain's metadata, so nothing can name it.
+export const mockUndescribableSignPolkadotTransactionRequest =
+  makeMockSignPolkadotTransactionRequest(3, '0x6300', BigInt(0))
+
+export const mockPolkadotSignRequestDetails: //
+BraveWallet.PolkadotSignRequestDetails = {
+  asHuman: JSON.stringify({
+    args: {
+      dest: { Id: '14Gjs1TD93gnwEBfDMHoCgsuf1s2TVKUP6Z1qKmAZnZ8cW5q' },
+      value: '12.3456 DOT',
+    },
+    method: 'transferKeepAlive',
+    section: 'balances',
+  }),
+  tip: bigIntToUint128(BigInt(0)),
+  fee: { partialFee: bigIntToUint128(mockPolkadotPartialFeePlanck) },
+}
+
+export const mockPolkadotSignRequestDetailsWithTip: //
+BraveWallet.PolkadotSignRequestDetails = {
+  asHuman: JSON.stringify({
+    args: {
+      value: '250.0000 DOT',
+      payee: { Staked: null },
+    },
+    method: 'bond',
+    section: 'staking',
+  }),
+  tip: bigIntToUint128(mockPolkadotTipPlanck),
+  fee: { partialFee: bigIntToUint128(mockPolkadotPartialFeePlanck) },
+}
+
+/**
+ * polkadot-js leaves `method`/`section` unset for a call index it cannot find
+ * in the chain's metadata, which is what the panel reads as undescribable.
+ * The fee is null too: the chain cannot price a call it cannot decode.
+ */
+export const mockUndescribablePolkadotSignRequestDetails: //
+BraveWallet.PolkadotSignRequestDetails = {
+  asHuman: JSON.stringify({ args: {}, callIndex: '0x6300' }),
+  tip: bigIntToUint128(BigInt(0)),
+  fee: undefined,
 }
 
 export type NativeAssetBalanceRegistry = Record<
@@ -960,7 +1114,6 @@ export const mockMeldCryptoCurrencies: MeldCryptoCurrency[] = [
     'currencyCode': '00',
     'name': '00 Token',
     'chainCode': 'ETH',
-    'chainName': 'Ethereum',
     'contractAddress': undefined,
     'symbolImageUrl': 'https://images-currency.meld.io/crypto/00/symbol.png',
   },
@@ -971,7 +1124,6 @@ export const mockMeldCryptoCurrencies: MeldCryptoCurrency[] = [
     'currencyCode': 'ZRX',
     'name': '0x',
     'chainCode': 'ETH',
-    'chainName': 'Ethereum',
     'contractAddress': '0xe41d2489571d322189246dafa5ebde1f4699f498',
     'symbolImageUrl': 'https://images-currency.meld.io/crypto/ZRX/symbol.png',
   },
@@ -982,7 +1134,6 @@ export const mockMeldCryptoCurrencies: MeldCryptoCurrency[] = [
     'currencyCode': 'OXD_FTM',
     'name': '0xDAO',
     'chainCode': 'FTM',
-    'chainName': 'Fantom',
     'contractAddress': undefined,
     'symbolImageUrl':
       'https://images-currency.meld.io/crypto/OXD_FTM/symbol.png',
@@ -994,7 +1145,6 @@ export const mockMeldCryptoCurrencies: MeldCryptoCurrency[] = [
     'currencyCode': '1INCH',
     'name': '1inch',
     'chainCode': 'ETH',
-    'chainName': 'Ethereum',
     'contractAddress': '0x111111111117dc0aa78b770fa6a738034120c302',
     'symbolImageUrl': 'https://images-currency.meld.io/crypto/1INCH/symbol.png',
   },
@@ -1005,7 +1155,6 @@ export const mockMeldCryptoCurrencies: MeldCryptoCurrency[] = [
     'currencyCode': '1INCH_BSC',
     'name': '1inch',
     'chainCode': 'BSC',
-    'chainName': 'BNB Smart Chain',
     'contractAddress': '0x111111111117dc0aa78b770fa6a738034120c302',
     'symbolImageUrl':
       'https://images-currency.meld.io/crypto/1INCH_BSC/symbol.png',
@@ -1044,15 +1193,10 @@ export const mockServiceProviders = [
       'CRYPTO_OFFRAMP': 'LIVE',
       'CRYPTO_ONRAMP': 'LIVE',
     },
-    'logoImages': {
-      'darkUrl': 'https://images-serviceprovider.meld.io/TRANSAK/logo_dark.png',
-      'darkShortUrl':
-        'https://images-serviceprovider.meld.io/TRANSAK/short_logo_dark.png',
-      'lightUrl':
-        'https://images-serviceprovider.meld.io/TRANSAK/logo_light.png',
-      'lightShortUrl':
-        'https://images-serviceprovider.meld.io/TRANSAK/short_logo_light.png',
-    },
+    'darkShortUrl':
+      'https://images-serviceprovider.meld.io/TRANSAK/short_logo_dark.png',
+    'lightShortUrl':
+      'https://images-serviceprovider.meld.io/TRANSAK/short_logo_light.png',
   },
 ]
 
@@ -1060,105 +1204,70 @@ export const mockMeldCountries = [
   {
     'countryCode': 'AF',
     'name': 'Afghanistan',
-    'flagImageUrl': 'https://images-country.meld.io/AF/flag.svg',
-    'regions': null,
   },
   {
     'countryCode': 'AL',
     'name': 'Albania',
-    'flagImageUrl': 'https://images-country.meld.io/AL/flag.svg',
-    'regions': null,
   },
   {
     'countryCode': 'DZ',
     'name': 'Algeria',
-    'flagImageUrl': 'https://images-country.meld.io/DZ/flag.svg',
-    'regions': null,
   },
   {
     'countryCode': 'AS',
     'name': 'American Samoa',
-    'flagImageUrl': 'https://images-country.meld.io/AS/flag.svg',
-    'regions': null,
   },
   {
     'countryCode': 'AD',
     'name': 'Andorra',
-    'flagImageUrl': 'https://images-country.meld.io/AD/flag.svg',
-    'regions': null,
   },
-] as unknown as MeldCountry[]
+] as MeldCountry[]
 
 export const mockMeldPaymentMethods = [
   {
     'paymentMethod': 'APPLE_PAY',
     'name': 'Apple Pay',
     'paymentType': 'MOBILE_WALLET',
-    'logoImages': {
-      'darkUrl': 'https://images-paymentMethod.meld.io/APPLE_PAY/logo_dark.png',
-      'darkShortUrl': null,
-      'lightUrl':
-        'https://images-paymentMethod.meld.io/APPLE_PAY/logo_light.png',
-      'lightShortUrl': null,
-    },
+    'darkUrl': 'https://images-paymentMethod.meld.io/APPLE_PAY/logo_dark.png',
+    'lightUrl': 'https://images-paymentMethod.meld.io/APPLE_PAY/logo_light.png',
   },
   {
     'paymentMethod': 'CREDIT_DEBIT_CARD',
     'name': 'Credit & Debit Card',
     'paymentType': 'CARD',
-    'logoImages': {
-      'darkUrl':
-        'https://images-paymentMethod.meld.io/CREDIT_DEBIT_CARD/logo_dark.png',
-      'darkShortUrl': null,
-      'lightUrl':
-        'https://images-paymentMethod.meld.io/CREDIT_DEBIT_CARD/logo_light.png',
-      'lightShortUrl': null,
-    },
+    'darkUrl':
+      'https://images-paymentMethod.meld.io/CREDIT_DEBIT_CARD/logo_dark.png',
+    'lightUrl':
+      'https://images-paymentMethod.meld.io/CREDIT_DEBIT_CARD/logo_light.png',
   },
   {
     'paymentMethod': 'FAST',
     'name': 'FAST',
     'paymentType': 'BANK_TRANSFER',
-    'logoImages': {
-      'darkUrl': 'https://images-paymentMethod.meld.io/FAST/logo_dark.png',
-      'darkShortUrl': null,
-      'lightUrl': 'https://images-paymentMethod.meld.io/FAST/logo_light.png',
-      'lightShortUrl': null,
-    },
+    'darkUrl': 'https://images-paymentMethod.meld.io/FAST/logo_dark.png',
+    'lightUrl': 'https://images-paymentMethod.meld.io/FAST/logo_light.png',
   },
   {
     'paymentMethod': 'NG_BANK_TRANSFER',
     'name': 'Local Manual Bank Transfer',
     'paymentType': 'BANK_TRANSFER',
-    'logoImages': {
-      'darkUrl':
-        'https://images-paymentMethod.meld.io/NG_BANK_TRANSFER/logo_dark.png',
-      'darkShortUrl': null,
-      'lightUrl':
-        'https://images-paymentMethod.meld.io/NG_BANK_TRANSFER/logo_light.png',
-      'lightShortUrl': null,
-    },
+    'darkUrl':
+      'https://images-paymentMethod.meld.io/NG_BANK_TRANSFER/logo_dark.png',
+    'lightUrl':
+      'https://images-paymentMethod.meld.io/NG_BANK_TRANSFER/logo_light.png',
   },
   {
     'paymentMethod': 'SEPA',
     'name': 'SEPA',
     'paymentType': 'BANK_TRANSFER',
-    'logoImages': {
-      'darkUrl': 'https://images-paymentMethod.meld.io/SEPA/logo_dark.png',
-      'darkShortUrl': null,
-      'lightUrl': 'https://images-paymentMethod.meld.io/SEPA/logo_light.png',
-      'lightShortUrl': null,
-    },
+    'darkUrl': 'https://images-paymentMethod.meld.io/SEPA/logo_dark.png',
+    'lightUrl': 'https://images-paymentMethod.meld.io/SEPA/logo_light.png',
   },
   {
     'paymentMethod': 'SPEI',
     'name': 'SPEI',
     'paymentType': 'BANK_TRANSFER',
-    'logoImages': {
-      'darkUrl': 'https://images-paymentMethod.meld.io/SPEI/logo_dark.png',
-      'darkShortUrl': null,
-      'lightUrl': 'https://images-paymentMethod.meld.io/SPEI/logo_light.png',
-      'lightShortUrl': null,
-    },
+    'darkUrl': 'https://images-paymentMethod.meld.io/SPEI/logo_dark.png',
+    'lightUrl': 'https://images-paymentMethod.meld.io/SPEI/logo_light.png',
   },
-] as unknown as MeldPaymentMethod[]
+] as MeldPaymentMethod[]

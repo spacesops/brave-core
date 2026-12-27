@@ -65,15 +65,31 @@ class GhCli:
             return None
         return f'origin/{base_ref}'
 
-    def list_prs(self, *, head: str, fields: str) -> list:
-        """Lists pull requests whose source branch is `head`.
+    def api(self, path: str, *, method: str = 'GET') -> str:
+        """The body `gh api` returns for `path`, e.g.
+        `repos/<owner>/<repo>/actions/jobs/<id>`, redirects followed."""
+        return self._run(['api', '--method', method, path]).stdout
+
+    def view_pr(self, pr: int | str, *, repo: str, fields: str) -> dict:
+        """The `fields` (comma-separated JSON fields) of pull request `pr`, a
+        number or a branch, in `repo`."""
+        return self._run_json(
+            ['pr', 'view', str(pr), '--repo', repo, '--json', fields]
+        )
+
+    def list_prs(
+        self, *, head: str, fields: str, repo: str | None = None
+    ) -> list:
+        """Lists the open pull requests whose source branch is `head`, in
+        `repo`, or the checkout's.
 
         `fields` is a comma-separated list of JSON fields to return (e.g.
         `number,url`).
         """
-        return self._run_json(
-            ['pr', 'list', '--head', head, f'--json={fields}']
-        )
+        args = ['pr', 'list', '--head', head, f'--json={fields}']
+        if repo is not None:
+            args += ['--repo', repo]
+        return self._run_json(args)
 
     def create_pr(
         self,

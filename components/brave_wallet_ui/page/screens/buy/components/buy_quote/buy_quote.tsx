@@ -4,7 +4,7 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import * as React from 'react'
-import Icon from '@brave/leo/react/icon'
+import Icon from '@brave/nala/react/icon'
 import useMediaQuery from '$web-common/useMediaQuery'
 
 // Types
@@ -104,8 +104,8 @@ export const BuyQuote = ({
     (provider) => provider.serviceProvider === serviceProvider,
   )
   const providerImageUrl = useMediaQuery('(prefers-color-scheme: dark)')
-    ? quoteServiceProvider?.logoImages?.darkShortUrl
-    : quoteServiceProvider?.logoImages?.lightShortUrl
+    ? quoteServiceProvider?.darkShortUrl
+    : quoteServiceProvider?.lightShortUrl
 
   return (
     <StyledWrapper

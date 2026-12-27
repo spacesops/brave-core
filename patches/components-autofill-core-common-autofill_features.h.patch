@@ -1,8 +1,8 @@
 diff --git a/components/autofill/core/common/autofill_features.h b/components/autofill/core/common/autofill_features.h
-index d398f2697c5d619e368acc9c576a48fdce729f4a..f19c332a5922dabed734d9ec6fa47a3289fbfdc8 100644
+index ba830b81ff1f22ef6e18c608b5cd0e9006cb511d..36d57f65094bdf14dda01d15ccee02062a5df395 100644
 --- a/components/autofill/core/common/autofill_features.h
 +++ b/components/autofill/core/common/autofill_features.h
-@@ -110,7 +110,7 @@ COMPONENT_EXPORT(AUTOFILL)
+@@ -108,7 +108,7 @@ COMPONENT_EXPORT(AUTOFILL)
  BASE_DECLARE_FEATURE_PARAM(std::string,
                             kAutofillAiSavePromptSurveyDeclinedTriggerId);
  COMPONENT_EXPORT(AUTOFILL)
@@ -11,7 +11,7 @@ index d398f2697c5d619e368acc9c576a48fdce729f4a..f19c332a5922dabed734d9ec6fa47a32
  COMPONENT_EXPORT(AUTOFILL)
  BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kAutofillAiServerModelCacheAge);
  COMPONENT_EXPORT(AUTOFILL)
-@@ -164,7 +164,7 @@ COMPONENT_EXPORT(AUTOFILL)
+@@ -166,11 +166,11 @@ COMPONENT_EXPORT(AUTOFILL)
  DECLARE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(
      kAutofillAiWalletVehicleRegistration);
  COMPONENT_EXPORT(AUTOFILL)
@@ -20,3 +20,18 @@ index d398f2697c5d619e368acc9c576a48fdce729f4a..f19c332a5922dabed734d9ec6fa47a32
  COMPONENT_EXPORT(AUTOFILL)
  BASE_DECLARE_FEATURE(kAutofillAllowFillingModifiedInitialValues);
  COMPONENT_EXPORT(AUTOFILL)
+-BASE_DECLARE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kAutofillAmbientAutofill);
++BASE_DECLARE_FEATURE(kAutofillAmbientAutofill);
+ COMPONENT_EXPORT(AUTOFILL)
+ BASE_DECLARE_FEATURE_PARAM(std::string,
+                            kAutofillAmbientAutofillSupportedEntityTypes);
+@@ -187,8 +187,7 @@ BASE_DECLARE_FEATURE_WITH_COUNTRY_RESTRICTIONS(
+ COMPONENT_EXPORT(AUTOFILL)
+ BASE_DECLARE_FEATURE(kAutofillAmbientAutofillSpiiCache);
+ COMPONENT_EXPORT(AUTOFILL)
+-BASE_DECLARE_FEATURE_WITH_COUNTRY_RESTRICTIONS(
+-    kAutofillAmbientAutofillSuppression);
++BASE_DECLARE_FEATURE(kAutofillAmbientAutofillSuppression);
+ 
+ COMPONENT_EXPORT(AUTOFILL)
+ BASE_DECLARE_FEATURE(kAutofillAndroidDesktopKeyboardAccessoryRevamp);

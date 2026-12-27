@@ -5,13 +5,14 @@
 
 import * as React from 'react'
 import { skipToken } from '@reduxjs/toolkit/query'
-import Button from '@brave/leo/react/button'
+import Button from '@brave/nala/react/button'
 
 // types
 import { BraveWallet } from '../../../constants/types'
 
 // utils
 import { getLocale } from '../../../../common/locale'
+import { useDisabledDelay } from '../../../common/hooks/use_disabled_delay'
 import {
   useAcknowledgePendingAddChainRequestMutation,
   useAcknowledgeSwitchChainRequestMutation,
@@ -41,6 +42,7 @@ import {
   ArrowIconWrapper,
   ArrowIcon,
   Card,
+  ButtonRow,
 } from './allow_add_change_network_panel.style'
 import { Column, Row, VerticalDivider } from '../../shared/style'
 
@@ -72,10 +74,16 @@ export function AllowAddChangeNetworkPanel(props: Props) {
   // state
   const [showNetworkDetails, setShowNetworkDetails] = React.useState(false)
 
+  // computed from props
+  const dappOriginInfo = switchChainRequest
+    ? switchChainRequest.dappOriginInfo
+    : addChainRequest.dappOriginInfo
+
   // queries
   const { data: dappsAccounts } = useGetSelectedDappAccountsQuery()
   const { data: selectedNetwork } = useGetNetworkForAccountOnActiveOriginQuery({
     accountId: dappsAccounts?.ethAccountId,
+    activeOriginSpec: dappOriginInfo.originSpec,
   })
 
   const { data: switchChainRequestNetwork } = useGetNetworkQuery(
@@ -98,17 +106,18 @@ export function AllowAddChangeNetworkPanel(props: Props) {
   const [acknowledgeSwitchChainRequest] =
     useAcknowledgeSwitchChainRequestMutation()
 
-  // computed from props
-  const originInfo = switchChainRequest
-    ? switchChainRequest.originInfo
-    : addChainRequest.originInfo
-
   // mutations
   const [acknowledgePendingAddChainRequest] =
     useAcknowledgePendingAddChainRequestMutation()
 
+  const isConfirmDelayed = useDisabledDelay(
+    addChainRequest
+      ? addChainRequest.networkInfo.chainId
+      : switchChainRequest?.requestId,
+  )
+
   const onApproveAddNetwork = async () => {
-    if (!addChainRequest) {
+    if (isConfirmDelayed || !addChainRequest) {
       return
     }
     await acknowledgePendingAddChainRequest({
@@ -118,7 +127,7 @@ export function AllowAddChangeNetworkPanel(props: Props) {
   }
 
   const onApproveChangeNetwork = async () => {
-    if (!switchChainRequest) {
+    if (isConfirmDelayed || !switchChainRequest) {
       return
     }
     await acknowledgeSwitchChainRequest({
@@ -172,7 +181,7 @@ export function AllowAddChangeNetworkPanel(props: Props) {
           height='100%'
           justifyContent='space-between'
         >
-          {originInfo && <OriginInfoCard origin={originInfo} />}
+          <OriginInfoCard origin={dappOriginInfo} />
           <Column
             padding='0px 16px'
             gap='8px'
@@ -345,10 +354,7 @@ export function AllowAddChangeNetworkPanel(props: Props) {
               </Button>
             )}
           </Column>
-          <Row
-            padding='16px'
-            gap='8px'
-          >
+          <ButtonRow>
             <Button
               kind='outline'
               size='medium'
@@ -361,6 +367,8 @@ export function AllowAddChangeNetworkPanel(props: Props) {
             <Button
               kind='filled'
               size='medium'
+              disabled={isConfirmDelayed}
+              isDisabled={isConfirmDelayed}
               onClick={
                 addChainRequest ? onApproveAddNetwork : onApproveChangeNetwork
               }
@@ -369,7 +377,7 @@ export function AllowAddChangeNetworkPanel(props: Props) {
                 ? getLocale(S.BRAVE_WALLET_ALLOW_CHANGE_NETWORK_BUTTON)
                 : getLocale(S.BRAVE_WALLET_ALLOW_ADD_NETWORK_BUTTON)}
             </Button>
-          </Row>
+          </ButtonRow>
         </Card>
       </Column>
       <BottomSheet

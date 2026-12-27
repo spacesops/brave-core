@@ -11,10 +11,12 @@
 
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "brave/browser/brave_wallet/brave_wallet_context_utils.h"
+#include "brave/browser/ui/brave_wallet/wallet_panel_occlusion_detector.h"
 #include "brave/browser/ui/views/toolbar/wallet_button.h"
 #include "brave/browser/ui/webui/brave_wallet/wallet_panel/wallet_panel_ui.h"
 #include "chrome/browser/file_select_helper.h"
@@ -28,6 +30,8 @@
 #include "chrome/browser/ui/views/frame/top_container_view.h"
 #include "components/grit/brave_components_strings.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_ui.h"
+#include "content/public/browser/web_ui_controller.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/views/controls/webview/webview.h"
@@ -45,7 +49,7 @@ class WalletWebUIBubbleDialogView : public WebUIBubbleDialogView,
       WebUIContentsWrapper* contents_wrapper,
       const std::optional<gfx::Rect>& anchor_rect = std::nullopt,
       views::BubbleBorder::Arrow arrow = views::BubbleBorder::TOP_RIGHT)
-      : WebUIBubbleDialogView(anchor_view,
+      : WebUIBubbleDialogView(views::BubbleAnchor(anchor_view),
                               contents_wrapper->GetWeakPtr(),
                               anchor_rect,
                               arrow) {
@@ -72,10 +76,28 @@ class WalletWebUIBubbleDialogView : public WebUIBubbleDialogView,
   void AddedToWidget() override {
     WebUIBubbleDialogView::AddedToWidget();
     occlusion_observation_.Observe(GetWidget());
+    popup_occlusion_detector_ = std::make_unique<WalletPanelOcclusionDetector>(
+        GetWidget(), base::BindRepeating(
+                         &WalletWebUIBubbleDialogView::OnPopupOcclusionChanged,
+                         base::Unretained(this)));
+  }
+
+  // WebUIContentsWrapper::Host:
+  void ShowUI() override {
+    WebUIBubbleDialogView::ShowUI();
+    // The panel can only be covered once it is visible. The WebUI exists by
+    // now, so it can be told about a window that is already over the panel.
+    if (popup_occlusion_detector_) {
+      popup_occlusion_detector_->Update();
+    }
+    ReportOcclusion();
   }
 
   // PictureInPictureOcclusionObserver:
   void OnOcclusionStateChanged(bool occluded) override {
+    picture_in_picture_occluded_ = occluded;
+    ReportOcclusion();
+
     auto* web_contents = web_view()->GetWebContents();
     if (!web_contents) {
       return;
@@ -88,6 +110,23 @@ class WalletWebUIBubbleDialogView : public WebUIBubbleDialogView,
   }
 
  private:
+  void OnPopupOcclusionChanged(bool occluded) { ReportOcclusion(); }
+
+  // Lets the panel know whether it is covered, so it can ask the user to
+  // confirm before showing a request they may not have been able to see.
+  void ReportOcclusion() {
+    auto* web_contents = web_view() ? web_view()->GetWebContents() : nullptr;
+    auto* web_ui = web_contents ? web_contents->GetWebUI() : nullptr;
+    auto* controller = web_ui ? web_ui->GetController() : nullptr;
+    auto* panel = controller ? controller->GetAs<WalletPanelUI>() : nullptr;
+    if (!panel) {
+      return;
+    }
+    panel->SetOccluded(
+        picture_in_picture_occluded_ ||
+        (popup_occlusion_detector_ && popup_occlusion_detector_->occluded()));
+  }
+
   // WidgetObserver:
   void OnWidgetTreeActivated(views::Widget* root_widget,
                              views::Widget* active_widget) override {
@@ -105,6 +144,10 @@ class WalletWebUIBubbleDialogView : public WebUIBubbleDialogView,
   std::optional<content::WebContents::ScopedIgnoreInputEvents>
       ignore_input_events_;
 
+  bool picture_in_picture_occluded_ = false;
+  // Covers popups, which `occlusion_observation_` does not know about.
+  std::unique_ptr<WalletPanelOcclusionDetector> popup_occlusion_detector_;
+
   ScopedPictureInPictureOcclusionObservation occlusion_observation_{this};
 
   base::ScopedObservation<views::Widget, views::WidgetObserver>
@@ -119,6 +162,7 @@ class WalletWebUIBubbleManager : public WebUIBubbleManagerImpl<WalletPanelUI>,
  public:
   WalletWebUIBubbleManager(views::View* anchor_view,
                            BrowserWindowInterface* browser,
+                           content::WebContents* web_contents,
                            const GURL& webui_url,
                            int task_manager_string_id,
                            bool force_load_on_create)
@@ -127,6 +171,7 @@ class WalletWebUIBubbleManager : public WebUIBubbleManagerImpl<WalletPanelUI>,
                                task_manager_string_id,
                                force_load_on_create),
         browser_(browser),
+        web_contents_(web_contents),
         anchor_view_(anchor_view) {}
 
   bool ShowBubble() {
@@ -172,7 +217,11 @@ class WalletWebUIBubbleManager : public WebUIBubbleManagerImpl<WalletPanelUI>,
     }
     WalletPanelUI* wallet_panel =
         webui->GetController()->template GetAs<WalletPanelUI>();
-    if (!wallet_panel || !browser_) {
+    if (!wallet_panel) {
+      return bubble_view_;
+    }
+    wallet_panel->SetTabWebContents(web_contents_);
+    if (!browser_) {
       return bubble_view_;
     }
     // Redirect popups opened from the panel to open as separate popup windows.
@@ -201,6 +250,7 @@ class WalletWebUIBubbleManager : public WebUIBubbleManagerImpl<WalletPanelUI>,
 
  private:
   const raw_ptr<BrowserWindowInterface> browser_;
+  const raw_ptr<content::WebContents> web_contents_;
   const raw_ptr<views::View> anchor_view_;
   base::WeakPtr<WebUIBubbleDialogView> bubble_view_ = nullptr;
   base::WeakPtrFactory<WalletWebUIBubbleManager> weak_factory_{this};
@@ -238,7 +288,8 @@ WalletBubbleManagerDelegateImpl::WalletBubbleManagerDelegateImpl(
 
   DCHECK(anchor_view);
   webui_bubble_manager_ = std::make_unique<WalletWebUIBubbleManager>(
-      anchor_view, browser, webui_url, IDS_ACCNAME_BRAVE_WALLET_BUTTON,
+      anchor_view, browser, web_contents_, webui_url,
+      IDS_ACCNAME_BRAVE_WALLET_BUTTON,
       /*force_load_on_create=*/false);
 }
 

@@ -16,11 +16,12 @@
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "brave/app/brave_command_ids.h"
 #include "brave/browser/psst/psst_settings_service_factory.h"
-#include "brave/browser/ui/brave_browser_window.h"
-#include "brave/browser/ui/tabs/public/brave_tab_features.h"
+#include "brave/browser/ui/views/infobars/brave_confirm_infobar.h"
 #include "brave/browser/ui/webui/psst/brave_psst_dialog_ui.h"
 #include "brave/components/psst/buildflags/buildflags.h"
 #include "brave/components/psst/core/browser/pref_names.h"
@@ -34,13 +35,13 @@
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
+#include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/views/infobars/confirm_infobar.h"
-#include "chrome/browser/ui/views/infobars/infobar_view.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/location_bar/icon_label_bubble_view.h"
 #include "chrome/browser/ui/views/page_action/page_action_view.h"
-#include "chrome/browser/ui/views/page_action/test_support/page_action_test_accessor.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/infobars/content/content_infobar_manager.h"
@@ -594,14 +595,12 @@ class PsstTabWebContentsObserverBrowserTest : public PlatformBrowserTest {
     ASSERT_NO_FATAL_FAILURE(
         WritePsstSiteScripts(crx_path, "b", "b.test", "b_test"));
 
-    base::RunLoop run_loop;
+    base::test::TestFuture<std::string, std::vector<PsstRule>> rules_loaded;
     PsstRuleRegistry::GetInstance()->LoadRules(
-        crx_path, base::BindLambdaForTesting(
-                      [&run_loop](const std::string& contents,
-                                  const std::vector<PsstRule>& rules) {
-                        run_loop.Quit();
-                      }));
-    run_loop.Run();
+        crx_path,
+        rules_loaded
+            .GetCallback<const std::string&, const std::vector<PsstRule>&>());
+    ASSERT_TRUE(rules_loaded.Wait());
   }
 
   // Writes the user/policy scripts for a PSST rule named `site_name` (e.g.
@@ -728,9 +727,14 @@ class PsstTabWebContentsObserverBrowserTest : public PlatformBrowserTest {
   // or nullptr if it can't be resolved.
   IconLabelBubbleView* GetPsstPageActionViewForBrowser(
       BrowserWindowInterface* target_browser) {
-    return page_actions::PageActionTestAccessor(target_browser,
-                                                kActionShowPsstIcon)
-        .view();
+    auto* const browser_view =
+        BrowserView::GetBrowserViewForBrowser(target_browser);
+    if (!browser_view) {
+      return nullptr;
+    }
+    return static_cast<page_actions::PageActionView*>(
+        browser_view->toolbar_button_provider()->GetPageActionViewInterface(
+            kActionShowPsstIcon));
   }
 
   // Navigates `otr_browser`'s active tab to a PSST-matching URL and verifies
@@ -751,10 +755,7 @@ class PsstTabWebContentsObserverBrowserTest : public PlatformBrowserTest {
     auto* const tab_interface =
         tabs::TabInterface::GetFromContents(otr_web_contents);
     ASSERT_TRUE(tab_interface);
-    auto* const brave_tab_features = tabs::BraveTabFeatures::FromTabFeatures(
-        tab_interface->GetTabFeatures());
-    ASSERT_TRUE(brave_tab_features);
-    EXPECT_FALSE(brave_tab_features->psst_web_contents_observer());
+    EXPECT_FALSE(psst::PsstTabWebContentsObserver::From(tab_interface));
 
     auto* const otr_infobar_manager =
         infobars::ContentInfoBarManager::FromWebContents(otr_web_contents);
@@ -798,7 +799,9 @@ class PsstTabWebContentsObserverBrowserTest : public PlatformBrowserTest {
                 event_flags == ui::EF_LEFT_MOUSE_BUTTON);
 
     actions::ActionItem* const action =
-        actions::ActionManager::Get().FindAction(kActionShowPsstIcon);
+        actions::ActionManager::Get().FindAction(
+            kActionShowPsstIcon,
+            BrowserActions::From(browser())->root_action_item());
     ASSERT_TRUE(action);
 
     ASSERT_NO_FATAL_FAILURE(NavigateAndWaitForPsstIconVisible(url));
@@ -844,7 +847,9 @@ class PsstTabWebContentsObserverBrowserTest : public PlatformBrowserTest {
   // failure.
   views::MenuItemView* RightClickPsstLocationBarIconAndWaitForMenu() {
     actions::ActionItem* const action =
-        actions::ActionManager::Get().FindAction(kActionShowPsstIcon);
+        actions::ActionManager::Get().FindAction(
+            kActionShowPsstIcon,
+            BrowserActions::From(browser())->root_action_item());
     if (!action) {
       return nullptr;
     }
@@ -871,7 +876,9 @@ class PsstTabWebContentsObserverBrowserTest : public PlatformBrowserTest {
   // Waits for the PSST context menu to close.
   void WaitForPsstContextMenuClosed() {
     actions::ActionItem* const action =
-        actions::ActionManager::Get().FindAction(kActionShowPsstIcon);
+        actions::ActionManager::Get().FindAction(
+            kActionShowPsstIcon,
+            BrowserActions::From(browser())->root_action_item());
     ASSERT_TRUE(action);
     ASSERT_TRUE(
         base::test::RunUntil([&]() { return !action->GetIsShowingBubble(); }));
@@ -899,11 +906,12 @@ class PsstTabWebContentsObserverBrowserTest : public PlatformBrowserTest {
   }
 
   // Clicks the OK button to accept `infobar` and continue the flow, so that
-  // ConfirmInfoBar::OkButtonPressed() closes the infobar as it would in
-  // production.
+  // BraveConfirmInfoBar::OkButtonPressed() closes the infobar as it would in
+  // production. The PSST infobar is a BraveConfirmInfoBar (PsstInfoBar), not
+  // upstream's ConfirmInfoBar.
   void ClickInfobarOkButton(infobars::InfoBar* infobar) {
     views::test::ButtonTestApi(
-        static_cast<ConfirmInfoBar*>(infobar)->ok_button_for_testing())
+        static_cast<BraveConfirmInfoBar*>(infobar)->ok_button_for_testing())
         .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
                                     gfx::Point(), base::TimeTicks(),
                                     ui::EF_LEFT_MOUSE_BUTTON,
@@ -911,12 +919,14 @@ class PsstTabWebContentsObserverBrowserTest : public PlatformBrowserTest {
   }
 
   // Clicks the close ("x") button on `infobar`, so that
-  // InfoBarView::CloseButtonPressed() calls delegate()->InfoBarDismissed() and
-  // removes the infobar as it would in production.
+  // BraveConfirmInfoBar::CloseButtonPressed() calls
+  // delegate()->InfoBarDismissed() and removes the infobar as it would in
+  // production. The PSST infobar is a BraveConfirmInfoBar (PsstInfoBar), not
+  // upstream's InfoBarView.
   void ClickInfobarCloseButton(infobars::InfoBar* infobar) {
     views::test::ButtonTestApi(
-        views::Button::AsButton(
-            static_cast<InfoBarView*>(infobar)->close_button()))
+        views::Button::AsButton(static_cast<BraveConfirmInfoBar*>(infobar)
+                                    ->close_button_for_testing()))
         .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
                                     gfx::Point(), base::TimeTicks(),
                                     ui::EF_LEFT_MOUSE_BUTTON,
@@ -1039,6 +1049,129 @@ IN_PROC_BROWSER_TEST_F(PsstTabWebContentsObserverBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(PsstTabWebContentsObserverBrowserTest,
+                       DismissingInfobarSuppressesItForAllSitesForThirtyDays) {
+  GetPrefs()->SetBoolean(prefs::kPsstEnabled, true);
+
+  const GURL url_a = GetEmbeddedTestServer().GetURL("a.test", "/a_test_0.html");
+  const GURL url_b = GetEmbeddedTestServer().GetURL("b.test", "/b_test_0.html");
+
+  infobars::ContentInfoBarManager* manager =
+      infobars::ContentInfoBarManager::FromWebContents(web_contents());
+  InfobarObserver infobar_observer(
+      manager, infobars::InfoBarDelegate::BRAVE_PSST_INFOBAR_DELEGATE);
+
+  // 1. First visit to site a: the infobar is shown, then the user dismisses
+  // it via the close button.
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_a));
+  ASSERT_TRUE(infobar_observer.WaitForInfobarAdded());
+  auto* psst_infobar = GetPsstInfobar(manager);
+  ASSERT_TRUE(psst_infobar);
+  ClickInfobarCloseButton(psst_infobar);
+  ASSERT_TRUE(infobar_observer.WaitForInfobarRemoved());
+  EXPECT_TRUE(GetPsstSettingsService()->IsInfobarDismissalSuppressed());
+
+  // 2. A different PSST-supported site's infobar is also suppressed right
+  // after the dismissal: the suppression applies globally, not just to the
+  // dismissed site.
+  {
+    PsstWebContentsConsoleObserver b_console_observer(
+        web_contents(),
+        {base::StrCat(
+            {kUserScriptLogPrefix,
+             CreateTestUtf16URL(https_server_, "b.test", "/b_test_0.html")})},
+        {});
+    ASSERT_TRUE(content::NavigateToURL(web_contents(), url_b));
+    ASSERT_TRUE(b_console_observer.Wait());
+    EXPECT_TRUE(b_console_observer.CheckMessages());
+    EXPECT_FALSE(GetPsstInfobar(manager));
+  }
+
+  // 3. Just shy of 30 days after the dismissal, the infobar is still
+  // suppressed for site b.
+  GetPrefs()->SetTime(prefs::kPsstInfobarLastDismissedTime,
+                      base::Time::Now() - base::Days(29));
+  ASSERT_TRUE(GetPsstSettingsService()->IsInfobarDismissalSuppressed());
+  {
+    PsstWebContentsConsoleObserver b_console_observer(
+        web_contents(),
+        {base::StrCat(
+            {kUserScriptLogPrefix,
+             CreateTestUtf16URL(https_server_, "b.test", "/b_test_0.html")})},
+        {});
+    ASSERT_TRUE(content::NavigateToURL(web_contents(), url_b));
+    ASSERT_TRUE(b_console_observer.Wait());
+    EXPECT_TRUE(b_console_observer.CheckMessages());
+    EXPECT_FALSE(GetPsstInfobar(manager));
+  }
+
+  // 4. Once 30 days have passed since the dismissal, the infobar is shown
+  // again for site b.
+  GetPrefs()->SetTime(prefs::kPsstInfobarLastDismissedTime,
+                      base::Time::Now() - base::Days(30));
+  ASSERT_FALSE(GetPsstSettingsService()->IsInfobarDismissalSuppressed());
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_b));
+  ASSERT_TRUE(infobar_observer.WaitForInfobarAdded());
+  EXPECT_TRUE(GetPsstInfobar(manager));
+}
+
+IN_PROC_BROWSER_TEST_F(PsstTabWebContentsObserverBrowserTest,
+                       ReviewingSuggestionsSuppressesInfobarForThatOriginOnly) {
+  GetPrefs()->SetBoolean(prefs::kPsstEnabled, true);
+
+  const GURL url_a = GetEmbeddedTestServer().GetURL("a.test", "/a_test_0.html");
+  const GURL url_b = GetEmbeddedTestServer().GetURL("b.test", "/b_test_0.html");
+
+  infobars::ContentInfoBarManager* manager =
+      infobars::ContentInfoBarManager::FromWebContents(web_contents());
+  InfobarObserver infobar_observer(
+      manager, infobars::InfoBarDelegate::BRAVE_PSST_INFOBAR_DELEGATE);
+  content::CreateAndLoadWebContentsObserver new_web_contents_observer;
+
+  // 1. First visit to site a: the infobar is shown.
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_a));
+  ASSERT_TRUE(infobar_observer.WaitForInfobarAdded());
+
+  // 2. Click "Review suggestions" to open the consent dialog, then cancel it
+  // without applying any changes.
+  auto* psst_infobar = GetPsstInfobar(manager);
+  ASSERT_TRUE(psst_infobar);
+  ClickInfobarOkButton(psst_infobar);
+  ASSERT_TRUE(infobar_observer.WaitForInfobarRemoved());
+
+  auto* dialog_wc = WaitForAndGetDialogWebContents(new_web_contents_observer);
+  ASSERT_TRUE(dialog_wc);
+  WaitForPsstDialogUIReady(dialog_wc);
+  DialogCloseObserver dialog_close_observer(dialog_wc);
+  ASSERT_TRUE(CancelModalDialog(dialog_wc));
+  dialog_close_observer.Wait();
+  ASSERT_NO_FATAL_FAILURE(WaitForPsstIconHidden());
+
+  // Opening the dialog records the review suggestion for site a, regardless
+  // of the later cancellation.
+  EXPECT_EQ(GetPsstSettingsService()->GetInfobarReviewSuggestionsCount(
+                url::Origin::Create(url_a)),
+            1);
+
+  // 3. Visiting site a again does not show the infobar: reviewing the
+  // suggestions once is enough to suppress it for that origin.
+  PsstWebContentsConsoleObserver a_revisit_console_observer(
+      web_contents(),
+      {base::StrCat({kUserScriptLogPrefix,
+                     CreateTestUtf16URL(https_server_, "/a_test_0.html")})},
+      {});
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_a));
+  ASSERT_TRUE(a_revisit_console_observer.Wait());
+  EXPECT_TRUE(a_revisit_console_observer.CheckMessages());
+  EXPECT_FALSE(GetPsstInfobar(manager));
+
+  // 4. A different PSST-supported site is unaffected and still shows the
+  // infobar on its first visit.
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_b));
+  ASSERT_TRUE(infobar_observer.WaitForInfobarAdded());
+  EXPECT_TRUE(GetPsstInfobar(manager));
+}
+
+IN_PROC_BROWSER_TEST_F(PsstTabWebContentsObserverBrowserTest,
                        StartScriptHandlerBothScriptsExecuted_SkipOneTarget) {
   GetPrefs()->SetBoolean(prefs::kPsstEnabled, true);
   EXPECT_EQ(GetPrefs()->GetBoolean(prefs::kPsstEnabled), true);
@@ -1104,6 +1237,44 @@ IN_PROC_BROWSER_TEST_F(PsstTabWebContentsObserverBrowserTest,
   EXPECT_EQ(psst_website_settings->consent_status, ConsentStatus::kAllow);
   EXPECT_EQ(psst_website_settings->user_id, kASiteSignedInUserId);
   EXPECT_EQ(psst_website_settings->uids_to_perform, perform_uids);
+}
+
+// The dialog page fetches the site's settings through its Mojo handler and
+// lists them.
+IN_PROC_BROWSER_TEST_F(PsstTabWebContentsObserverBrowserTest,
+                       DialogListsTheSiteSettings) {
+  GetPrefs()->SetBoolean(prefs::kPsstEnabled, true);
+
+  const GURL url = GetEmbeddedTestServer().GetURL("a.test", "/a_test_0.html");
+
+  infobars::ContentInfoBarManager* manager =
+      infobars::ContentInfoBarManager::FromWebContents(web_contents());
+  InfobarObserver infobar_observer(
+      manager, infobars::InfoBarDelegate::BRAVE_PSST_INFOBAR_DELEGATE);
+  content::CreateAndLoadWebContentsObserver new_web_contents_observer;
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  infobar_observer.WaitForInfobarAdded();
+
+  auto infobar =
+      std::ranges::find_if(manager->infobars(), [](infobars::InfoBar* infobar) {
+        return infobar->GetIdentifier() ==
+               infobars::InfoBarDelegate::BRAVE_PSST_INFOBAR_DELEGATE;
+      });
+  ASSERT_TRUE(infobar != manager->infobars().end());
+  ClickInfobarOkButton(*infobar);
+
+  auto* dialog_wc = WaitForAndGetDialogWebContents(new_web_contents_observer);
+  ASSERT_TRUE(dialog_wc);
+  WaitForPsstDialogUIReady(dialog_wc);
+
+  ASSERT_TRUE(base::test::RunUntil([dialog_wc]() {
+    return content::EvalJs(dialog_wc,
+                           "document.body.innerText.includes('a_test_1.html')"
+                           " && document.body.innerText.includes("
+                           "'a_test_2.html')")
+        .ExtractBool();
+  }));
 }
 
 // The PSST icon appears in the location bar after navigating to a matching

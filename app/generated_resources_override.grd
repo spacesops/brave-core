@@ -91,21 +91,20 @@ are declared in tools/grit/grit_args.gni.
   </translations>
   <release seq="1">
     <messages fallback_to_english="true">
+      <if expr="not is_android">
+        <part file="action_synonym_strings_override.grdp" />
+      </if>
+
       <part file="app_management_strings_override.grdp" />
 
       <part file="bookmarks_strings_override.grdp" />
 
       <part file="profiles_strings_override.grdp" />
 
-      <if expr="is_chromeos">
-        <part file="os_settings_strings_override.grdp" />
-        <part file="os_settings_search_tag_strings_override.grdp" />
-        </if>
-
       <part file="settings_strings_override.grdp" />
       <if expr="not is_android">
         <part file="shared_settings_strings_override.grdp" />
-      </if>
+        </if>
 
       <if expr="chrome_root_store_cert_management_ui">
         </if>
@@ -115,10 +114,6 @@ are declared in tools/grit/grit_args.gni.
 
       <if expr="enable_extensions_core">
         <part file="extensions_strings_override.grdp" />
-      </if>
-
-      <if expr="not is_android">
-        <part file="nearby_share_strings_override.grdp" />
       </if>
 
       <if expr="not is_android">
@@ -169,10 +164,6 @@ are declared in tools/grit/grit_args.gni.
           New &amp;Private window
         </message>
 
-        <message name="IDS_INCOGNITO" desc="The text label for the Private button in the block header section of the App Menu">
-          Private
-        </message>
-
         <if expr="not use_titlecase">
           <message name="IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD" desc="The name of the open a link in Private window command">
             Open link in &amp;private window
@@ -206,8 +197,7 @@ are declared in tools/grit/grit_args.gni.
           <if expr="is_macosx">
             </if>
           </if>
-
-        </if>
+      </if>
 
       <if expr="not use_titlecase">
         </if>
@@ -219,19 +209,14 @@ are declared in tools/grit/grit_args.gni.
         </if>
 
       <if expr="not is_android">
-        <message name="IDS_APP_MENU_INCOGNITO" desc="Label for the Private block button in the main App Menu">
-          Private
+        <message name="IDS_APP_MENU_BLOCK_INCOGNITO" desc="Label with a keyboard mnemonic for the Private block button in the main App Menu">
+          &amp;Private
         </message>
-        <if expr="not use_titlecase">
         <if expr="is_win or is_macosx or is_linux">
           </if>
+        <if expr="not use_titlecase">
           </if>
         <if expr="use_titlecase">
-
-
-
-          <if expr="is_win or is_macosx or is_linux">
-              </if>
           </if>
       </if>
 
@@ -242,6 +227,8 @@ are declared in tools/grit/grit_args.gni.
         New Private &amp;tab
       </message>
       <if expr="not use_titlecase">
+        </if>
+      <if expr="is_chromeos">
         </if>
       <if expr="use_titlecase">
         </if>
@@ -260,6 +247,8 @@ are declared in tools/grit/grit_args.gni.
           Visit Web Store
         </message>
         </if>
+      <if expr="is_chromeos">
+        </if>
       <if expr="use_titlecase">
 
         <message name="IDS_EXTENSIONS_SUBMENU_CHROME_WEBSTORE_ITEM" desc="In Title Case: The text for the link in the extensions menu, in the app menu, to visit the Web Store to get more extensions.">
@@ -275,26 +264,11 @@ are declared in tools/grit/grit_args.gni.
         </if>
       <if expr="use_titlecase">
         </if>
-      <if expr="not use_titlecase">
-        </if>
-      <if expr="use_titlecase">
-        </if>
 
-      <if expr="is_chromeos">
-        </if>
       <if expr="is_android">
         </if>
       <if expr="not is_android">
         </if>
-      <if expr="is_chromeos">
-        </if>
-
-      <if expr="is_chromeos">
-        </if>
-
-      <if expr="is_chromeos">
-        </if>
-
       <if expr="use_titlecase">
         </if>
       <if expr="not use_titlecase">
@@ -379,9 +353,7 @@ are declared in tools/grit/grit_args.gni.
         </if>
 
       <if expr="not use_titlecase">
-        </if>
-      <if expr="use_titlecase">
-        </if>
+      </if>
 
       <if expr="is_macosx">
         </if>
@@ -451,13 +423,10 @@ are declared in tools/grit/grit_args.gni.
           Private PDF Subframe: <ph name="SUBFRAME_SITE">$1<ex>https://example.com/document.pdf</ex></ph>
         </message>
       </if>
-      <message name="IDS_TASK_MANAGER_PORTAL_INCOGNITO_PREFIX" desc="The prefix for a Private portal row in the Task Manager (these processes are created when portals is enabled, in Private mode)">
-        Private Portal: <ph name="SUBFRAME_SITE">$1<ex>https://youtube.com/</ex></ph>
-      </message>
       <if expr="not is_android">
         </if>
       <if expr="is_win">
-        </if>
+      </if>
       <if expr="enable_extensions">
         <if expr="reven">
           </if>
@@ -480,15 +449,11 @@ are declared in tools/grit/grit_args.gni.
 
       <if expr="is_chromeos">
         </if>
-      <if expr="is_chromeos">
-        </if>
 
       <if expr="enable_extensions">
         </if>
 
       <if expr="enable_extensions_core">
-        <if expr="is_macosx">
-          </if>
         <if expr="not is_chromeos and not is_macosx">
           </if>
         <if expr="is_chromeos">
@@ -499,9 +464,6 @@ are declared in tools/grit/grit_args.gni.
         <if expr="is_android">
           </if>
 
-        </if>
-
-      <if expr="not is_android">
         </if>
 
       <if expr="enable_extensions_core">
@@ -572,9 +534,7 @@ are declared in tools/grit/grit_args.gni.
       <if expr="use_titlecase">
         </if>
 
-       <if expr="is_android">
-        </if>
-      <if expr="use_titlecase">
+       <if expr="use_titlecase">
         </if>
       <if expr="not use_titlecase">
         </if>
@@ -626,7 +586,6 @@ are declared in tools/grit/grit_args.gni.
         <else>
           </else>
       </if>
-
       <if expr="is_macosx">
         </if>
       <if expr="not is_macosx">
@@ -646,11 +605,6 @@ are declared in tools/grit/grit_args.gni.
         </if>
       <if expr="not use_titlecase">
         </if>
-
-      <if expr="use_titlecase">
-        </if>
-      <if expr="not use_titlecase">
-        </if>
       <if expr="use_titlecase">
         </if>
       <if expr="not use_titlecase">
@@ -717,15 +671,6 @@ are declared in tools/grit/grit_args.gni.
       <if expr="not is_android">
         </if>
 
-      <if expr="_google_chrome">
-        <if expr="not is_android">
-          <if expr="use_titlecase">
-            </if>
-          <if expr="not use_titlecase">
-            </if>
-          </if>
-      </if>
-
       <if expr="not is_android">
         <if expr="use_titlecase">
           </if>
@@ -748,9 +693,6 @@ are declared in tools/grit/grit_args.gni.
           </if>
         <if expr="not use_titlecase">
           </if>
-        </if>
-
-      <if expr="not is_android">
         </if>
 
       <if expr="not is_android">
@@ -770,18 +712,6 @@ are declared in tools/grit/grit_args.gni.
       </message>
       <if expr="enable_extensions_core">
         </if>
-      <message name="IDS_INCOGNITOWINDOW_PROMO_0" desc="Variations option 1. Text shown on promotional UI appearing next to the App Menu button, which encourages users to use it.">
-        You can browse privately using a Private window
-      </message>
-      <message name="IDS_INCOGNITOWINDOW_PROMO_1" desc="Variations option 2. Text shown on promotional UI appearing next to the App Menu button, which encourages users to use it.">
-        Use the web without saving your browsing history with a Private window
-      </message>
-      <message name="IDS_INCOGNITOWINDOW_PROMO_2" desc="Variations option 3. Text shown on promotional UI appearing next to the App Menu button, which encourages users to use it.">
-        Using a shared computer? Try opening a Private window.
-      </message>
-      <message name="IDS_INCOGNITOWINDOW_PROMO_3" desc="Variations option 4. Text shown on promotional UI appearing next to the App Menu button, which encourages users to use it.">
-        To browse privately, click the dots icon menu to open a Private window
-      </message>
       <if expr="use_titlecase">
         </if>
       <if expr="not use_titlecase">
@@ -798,12 +728,11 @@ are declared in tools/grit/grit_args.gni.
         </if>
       <if expr="not use_titlecase">
         </if>
-      <if expr="is_win">
-        </if>
       <if expr="use_titlecase">
         </if>
       <if expr="not use_titlecase">
         </if>
+
       <if expr="use_titlecase">
         </if>
       <if expr="not use_titlecase">
@@ -856,27 +785,22 @@ are declared in tools/grit/grit_args.gni.
         </if>
       <if expr="is_win or is_macosx">
         </if>
-      <if expr="is_macosx">
-        </if>
-      <if expr="not is_macosx">
-        </if>
-      <if expr="not use_titlecase">
-        <if expr="is_chromeos">
-          </if>
-      </if>
-      <if expr="use_titlecase">
-        </if>
-
-
-      <if expr="not use_titlecase">
-        </if>
-      <if expr="use_titlecase">
-        </if>
 
       <if expr="is_macosx">
         </if>
       <if expr="not is_macosx">
         </if>
+      <if expr="not use_titlecase">
+        </if>
+      <if expr="use_titlecase">
+        </if>
+
+
+      <if expr="not use_titlecase">
+        </if>
+      <if expr="use_titlecase">
+        </if>
+
       <if expr="not use_titlecase">
         </if>
       <if expr="use_titlecase">
@@ -888,19 +812,10 @@ are declared in tools/grit/grit_args.gni.
         </if>
 
         <if expr="use_titlecase">
-          </if>
-        <if expr="not use_titlecase">
-          </if>
-
-      <if expr="use_titlecase">
         </if>
       <if expr="not use_titlecase">
         </if>
 
-      <if expr="not use_titlecase">
-        </if>
-      <if expr="use_titlecase">
-        </if>
       <if expr="use_titlecase">
           </if>
         <if expr="not use_titlecase">
@@ -918,9 +833,6 @@ are declared in tools/grit/grit_args.gni.
           </else>
       </if>
 
-      <if expr="is_macosx">
-        </if>
-
       <if expr="is_chromeos">
         </if>
       <if expr="is_win">
@@ -929,10 +841,6 @@ are declared in tools/grit/grit_args.gni.
         <if expr="not is_chromeos and use_titlecase">
           </if>
         <if expr="not is_chromeos and not use_titlecase">
-          </if>
-        <if expr="is_chromeos and use_titlecase">
-          </if>
-        <if expr="is_chromeos and not use_titlecase">
           </if>
       </if> <if expr="(not is_android or enable_extensions_core) and not is_chromeos">
         </if>
@@ -966,23 +874,12 @@ are declared in tools/grit/grit_args.gni.
       <if expr="not is_android">
         </if>
 
-      <if expr="not use_titlecase">
+      <if expr="is_chromeos">
         </if>
 
       <if expr="use_titlecase">
-        </if>
-
-
-      <if expr="use_titlecase">
-        </if>
-      <if expr="not use_titlecase">
-        </if>
+      </if>
       <if expr="toolkit_views">
-        </if>
-
-      <if expr="use_titlecase">
-        </if>
-      <if expr="not use_titlecase">
         </if>
 
       <if expr="not is_android">
@@ -997,32 +894,17 @@ are declared in tools/grit/grit_args.gni.
           </if>
         <if expr="not is_chromeos">
           </if>
+        <if expr="is_chromeos">
+          </if>
         </if>
 
       <if expr="not use_titlecase">
-        <if expr="is_chromeos">
-          </if>
         </if>
 
       <if expr="use_titlecase">
-        <if expr="is_macosx">
-          </if>
-        <if expr="not is_macosx">
-          </if>
-        <if expr="is_chromeos">
-          </if>
         </if>
 
       <if expr="is_win or is_macosx or is_linux or is_chromeos">
-        </if>
-
-      <if expr="not use_titlecase">
-        </if>
-      <if expr="use_titlecase">
-        </if>
-      <if expr="not use_titlecase">
-        </if>
-      <if expr="use_titlecase">
         </if>
 
       <if expr="not is_chromeos and not is_android">
@@ -1034,20 +916,14 @@ are declared in tools/grit/grit_args.gni.
         </if>
 
         <if expr="use_titlecase">
-          </if>
-        <if expr="not use_titlecase">
-          </if>
-
-        <if expr="use_titlecase">
-          </if>
-        <if expr="not use_titlecase">
-          </if>
-      </if>
-
-      <if expr="not is_chromeos and not is_android">
+          <then>
+            </then>
+          <else>
+            </else>
+        </if>
         </if>
 
-      <if expr="is_chromeos">
+      <if expr="not is_chromeos and not is_android">
         </if>
 
       <if expr="is_win">
@@ -1075,16 +951,6 @@ are declared in tools/grit/grit_args.gni.
       <if expr="not use_titlecase">
         </if>
 
-      <if expr="use_titlecase">
-        </if>
-      <if expr="not use_titlecase">
-        </if>
-
-      <if expr="is_chromeos">
-        </if>
-
-      <if expr="not is_chromeos">
-        </if>
       <if expr="is_chromeos">
         </if>
       <if expr="use_titlecase">
@@ -1104,14 +970,15 @@ are declared in tools/grit/grit_args.gni.
       </if>
       <if expr="is_chromeos">
         </if>
-      <if expr="is_chromeos">
-        </if>
 
       <if expr="toolkit_views">
       <if expr="not use_titlecase">
           </if>
         <if expr="use_titlecase">
           </if>
+        </if>
+
+      <if expr="not is_android">
         </if>
 
       <if expr="not is_chromeos">
@@ -1143,8 +1010,6 @@ are declared in tools/grit/grit_args.gni.
       <if expr="is_macosx or is_chromeos or is_win">
         </if>
 
-      <if expr="is_android">
-        </if>
       <if expr="use_titlecase">
         </if>
       <if expr="not use_titlecase">
@@ -1173,17 +1038,7 @@ are declared in tools/grit/grit_args.gni.
       <if expr="use_titlecase">
         </if>
 
-      <if expr="not is_android">
-        <if expr="use_titlecase">
-          </if>
-        <if expr="not use_titlecase">
-          </if>
-        </if>
-
       <if expr="is_chromeos">
-        </if>
-
-      <if expr="toolkit_views">
         </if>
       <if expr="is_chromeos">
         </if>
@@ -1191,20 +1046,10 @@ are declared in tools/grit/grit_args.gni.
         </if>
       <if expr="not is_chromeos and not is_macosx and toolkit_views">
         </if>
-      <if expr="is_chromeos">
-        </if>
-
       <if expr="not is_android">
-      <if expr="is_chromeos">
-        <then>
-          </then>
-        <else>
-          </else>
-      </if>
+      <if expr="not is_chromeos">
+        </if>
     </if>
-
-    <if expr="is_chromeos">
-      </if>
 
     <if expr="is_win">
       </if>
@@ -1223,19 +1068,10 @@ are declared in tools/grit/grit_args.gni.
     <if expr="not is_android">
       </if>
 
-    <if expr="not is_android">
-      </if>
-
     <if expr="is_win">
       </if>
 
     <if expr="is_win or is_macosx or is_linux or is_chromeos">
-      </if>
-
-    <if expr="is_android">
-        </if>
-
-    <if expr="is_android">
       </if>
 
     <if expr="not is_android">
@@ -1243,9 +1079,6 @@ are declared in tools/grit/grit_args.gni.
         </if>
       <if expr="is_chromeos">
         </if>
-      <message name="IDS_RELAUNCH_RECOMMENDED_BODY_SCHEDULE" desc="The body text for the scheduled restart reminder bubble dialog." translateable="false">
-        Restart now to finish updating, or restart next time you're idle for 5 minutes. Your open tabs and windows will restore. Private windows won't reopen.
-      </message>
       </if>
 
     <if expr="not is_android and not is_chromeos">
@@ -1253,6 +1086,11 @@ are declared in tools/grit/grit_args.gni.
         {COUNT, plural,
           =1 {Your Private window won't reopen.}
           other {Your # Private windows won't reopen.}}
+      </message>
+      <message name="IDS_IDLE_TIMEOUT_INCOGNITO_AND_ISOLATED" desc="The text in the Idle Timeout dialog variant when there are Private and Isolated windows open. This warns the user that Private and Isolated windows will close automatically, and their content will be lost.">
+        {COUNT, plural,
+          =1 {There is Private or Isolated window open. It won't reopen.}
+          other {There are # Private and Isolated windows open across profiles. They won't reopen.}}
       </message>
       </if>
 
@@ -1268,13 +1106,15 @@ are declared in tools/grit/grit_args.gni.
       <message name="IDS_WEBAUTHN_CREATE_PASSKEY_EXTRA_INCOGNITO" desc="Additional body text on a dialog prompting the user to create a passkey for signing into a website. Refer to Glossary for the meaning of 'passkey'; do not translate it as 'password'.">
          This passkey will only be saved on this device. It will remain on this device after you close all Private windows.
       </message>
+      <if expr="is_macosx">
+        </if>
+      <if expr="is_win or is_chromeos">
+        </if>
+
       </if>
 
    <message name="IDS_INCOGNITO_PROFILE_MENU_TITLE" desc="The title of the Private version of profile menu.">
       Private
-    </message>
-    <message name="IDS_INCOGNITO_PROFILE_MENU_CLOSE_BUTTON" desc="The text of the button offering to close all Private windows.">
-      Exit Private
     </message>
 
     <message name="IDS_INCOGNITO_CLEAR_BROWSING_DATA_DIALOG_PRIMARY_TEXT" desc="The primary text of the delete browsing data dialog which is shown in Private when users invokes a delete browsing data action in Private. The text describes how Private users can delete the browsing data by closing all Private windows.">
@@ -1283,13 +1123,13 @@ are declared in tools/grit/grit_args.gni.
     <message name="IDS_INCOGNITO_CLEAR_BROWSING_DATA_DIALOG_SECONDARY_TEXT" desc="The secondary text of the clear browsing data dialog which is shown in Private when users invokes a clear browsing data action in Private. The text describes how the clear browsing data action affects only the Private windows.">
       This only affects Private windows
     </message>
-    <message name="IDS_INCOGNITO_HISTORY_BUBBLE_PRIMARY_TEXT" desc="Header in bubble view that states visited sites aren't saved in Private mode.">
+    <message name="IDS_INCOGNITO_HISTORY_BUBBLE_PRIMARY_TEXT" desc="Header in bubble view that states visited sites aren't saved in Private mode." formatter_data="android_java">
       Sites you visit aren’t saved in Private
     </message>
-    <message name="IDS_INCOGNITO_HISTORY_BUBBLE_SECONDARY_TEXT" desc="Description in bubble view that states closing all Private tabs is necessary to delete Private browsing history from the device,">
+    <message name="IDS_INCOGNITO_HISTORY_BUBBLE_SECONDARY_TEXT" desc="Description in bubble view that states closing all Private tabs is necessary to delete Private browsing history from the device," formatter_data="android_java">
       To delete Private browsing history from your device, close all Private tabs
     </message>
-    <message name="IDS_INCOGNITO_HISTORY_BUBBLE_CLOSE_INCOGNITO_BUTTON_TEXT" desc="Text of button in bubble view for calling to the close all private tabs action.">
+    <message name="IDS_INCOGNITO_HISTORY_BUBBLE_CLOSE_INCOGNITO_BUTTON_TEXT" desc="Text of button in bubble view for calling to the close all private tabs action." formatter_data="android_java">
       Close Private
     </message>
     <if expr="not is_android or enable_extensions_core">
@@ -1298,16 +1138,10 @@ are declared in tools/grit/grit_args.gni.
     </if>
     <if expr="not use_titlecase">
       </if>
-    <if expr="is_cfm">
-      </if>
-
     <if expr="use_titlecase">
       </if>
     <if expr="not use_titlecase">
       </if>
-    <if expr="is_chromeos">
-      </if>
-
     <if expr="not is_android">
       <if expr="use_titlecase">
         </if>
@@ -1319,10 +1153,6 @@ are declared in tools/grit/grit_args.gni.
         </if>
     </if>
     <if expr="not is_android">
-      <if expr="use_titlecase">
-        </if>
-      <if expr="not use_titlecase">
-        </if>
       <if expr="use_titlecase">
         </if>
       <if expr="not use_titlecase">
@@ -1364,40 +1194,35 @@ are declared in tools/grit/grit_args.gni.
         </if>
       <if expr="not use_titlecase">
         </if>
-      </if>
-
-    <if expr="is_android">
-      </if>
-
-    <if expr="is_chromeos">
+      <if expr="use_titlecase">
         </if>
-
-    <if expr="is_chromeos">
+      <if expr="not use_titlecase">
         </if>
+      </if>
 
     <if expr="is_android">
         </if>
 
-    <if expr="is_chromeos">
+    <if expr="enable_smart_card">
       </if>
 
-    <if expr="is_chromeos">
-      </if>
-
-  <if expr="is_chromeos">
-      </if>
-
-    <if expr="enable_pdf">
+  <if expr="enable_pdf">
       </if>
 
     <if expr="is_win">
       </if>
 
     <if expr="enable_webui_ntp">
-      </if>
+      <if expr="is_macosx">
+        </if>
+      <if expr="not is_macosx">
+        </if>
+    </if>
 
     <if expr="is_linux or is_macosx or is_win">
       </if>
-    </messages>
+    <if expr="is_chromeos">
+      </if>
+  </messages>
 </release>
 </grit>

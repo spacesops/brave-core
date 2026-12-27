@@ -10,6 +10,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/test_future.h"
 #include "brave/browser/brave_browser_features.h"
+#include "brave/browser/ui/browser_commands.h"
 #include "brave/browser/url_sanitizer/url_sanitizer_service_factory.h"
 #include "brave/components/url_sanitizer/core/browser/url_sanitizer_service.h"
 #include "brave/ui/base/clipboard/test/privacy_capturing_test_clipboard.h"
@@ -17,6 +18,7 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
@@ -80,13 +82,13 @@ class BraveOmniboxViewViewsTest : public InProcessBrowserTest {
   }
 
   void SetSanitizerRules(const std::string& matchers) {
-    base::RunLoop loop;
+    base::test::TestFuture<void> initialized;
 
     auto* url_sanitizer_service =
         brave::URLSanitizerServiceFactory::GetForBrowserContext(
             browser()->GetProfile());
     url_sanitizer_service->SetInitializationCallbackForTesting(
-        loop.QuitClosure());
+        initialized.GetCallback());
     brave::URLSanitizerComponentInstaller::RawConfig config;
     config.matchers = matchers;
     auto* component_intaller =
@@ -94,7 +96,7 @@ class BraveOmniboxViewViewsTest : public InProcessBrowserTest {
             url_sanitizer_service);
     component_intaller->OnConfigReady(config);
 
-    loop.Run();
+    ASSERT_TRUE(initialized.Wait());
   }
 
  private:
@@ -233,12 +235,15 @@ IN_PROC_BROWSER_TEST_F(BraveOmniboxViewViewsTest, CopyCleanURLToClipboardTest) {
   SetSanitizerRules(R"([
     { "include": [ "*://*/*"], "params": ["utm_content"] }
   ])");
-  const std::string test_url(
-      "https://dev-pages.bravesoftware.com/clean-urls/"
-      "?brave_testing1=foo&brave_testing2=bar&brave_testing3=keep&&;b&"
-      "d&utm_content=removethis&e=&f=g&=end");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL(test_url)));
+  // Committed URL must differ from the omnibox selection so a fallthrough to
+  // GetVisibleURL() would copy the wrong value (brave-browser#62875).
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("chrome://newtab")));
 
+  const std::u16string typed_url(
+      u"https://dev-pages.bravesoftware.com/clean-urls/"
+      u"?brave_testing1=foo&brave_testing2=bar&brave_testing3=keep&&;b&"
+      u"d&utm_content=removethis&e=&f=g&=end");
+  omnibox_view()->SetUserText(typed_url);
   omnibox_view()->SelectAll(true);
   omnibox_view()->ExecuteCommand(IDC_COPY_CLEAN_LINK, 0);
   ui::Clipboard* clipboard = ui::Clipboard::GetForCurrentThread();
@@ -249,6 +254,36 @@ IN_PROC_BROWSER_TEST_F(BraveOmniboxViewViewsTest, CopyCleanURLToClipboardTest) {
             "https://dev-pages.bravesoftware.com/clean-urls/"
             "?brave_testing1=foo&brave_testing2=bar&brave_testing3=keep&&;b&d&"
             "e=&f=g&=end");
+}
+
+IN_PROC_BROWSER_TEST_F(BraveOmniboxViewViewsTest, CleanLinkCommands) {
+  SetSanitizerRules(R"([
+    { "include": [ "*://*/*"], "params": ["utm_content"] }
+  ])");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL("https://dev-pages.bravesoftware.com/clean-urls/"
+                      "?brave_testing1=foo&utm_content=removethis")));
+
+  browser()->GetTabStripModel()->GetActiveWebContents()->Focus();
+  EXPECT_FALSE(brave::HasSelectedURL(browser()));
+
+  omnibox_view()->SetFocus(true);
+  omnibox_view()->SelectAll(false);
+  ASSERT_TRUE(omnibox_view()->IsSelectAll());
+  EXPECT_TRUE(brave::HasSelectedURL(browser()));
+
+  SetClipboardText(ui::ClipboardBuffer::kCopyPaste, u"");
+  brave::CleanAndCopySelectedURL(browser());
+  EXPECT_EQ(
+      "https://dev-pages.bravesoftware.com/clean-urls/"
+      "?brave_testing1=foo",
+      ui::clipboard_test_util::ReadAsciiText(
+          ui::Clipboard::GetForCurrentThread(), ui::ClipboardBuffer::kCopyPaste,
+          /*data_dst=*/nullptr));
+
+  omnibox_view()->SetUserText(u"not a url");
+  omnibox_view()->SelectAll(false);
+  EXPECT_FALSE(brave::HasSelectedURL(browser()));
 }
 
 // A clean link copied from a private window must not leak into the OS clipboard
@@ -342,7 +377,6 @@ IN_PROC_BROWSER_TEST_F(BraveOmniboxViewViewsTest, DoNotSanitizeInternalURLS) {
   SetSanitizerRules(R"([
     { "include": [ "*://*/*"], "params": ["utm_ad"] }
   ])");
-  base::RunLoop().RunUntilIdle();
 
   omnibox_view()->SelectAll(true);
   omnibox_view()->ExecuteCommand(

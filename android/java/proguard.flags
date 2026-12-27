@@ -10,7 +10,6 @@
 -keep class org.chromium.chrome.browser.ChromeTabbedActivity {
     *** mLayoutManager;
     *** mMultiInstanceManager;
-    *** hideOverview(...);
     *** maybeHandleUrlIntent(...);
 }
 
@@ -53,7 +52,6 @@
 
 -keep class org.chromium.chrome.browser.tabmodel.TabCollectionTabModelImpl {
     *** shouldGroupWithParent(...);
-    *** isTabModelRestored(...);
 }
 
 -keep class org.chromium.chrome.browser.omnibox.suggestions.editurl.EditUrlSuggestionProcessor {
@@ -66,10 +64,6 @@
 
 -keep class org.chromium.chrome.browser.tasks.tab_management.IncognitoTabSwitcherPane {
     *** mReferenceButtonData;
-}
-
--keep class org.chromium.chrome.browser.undo_tab_close_snackbar.UndoBarController {
-    *** showUndoBar(...);
 }
 
 -keep class org.chromium.chrome.browser.tabbed_mode.TabbedNavigationBarColorController {

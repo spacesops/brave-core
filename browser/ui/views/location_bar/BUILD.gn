@@ -3,7 +3,10 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this file,
 # You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import("//brave/components/commander/common/buildflags/buildflags.gni")
+import("//brave/components/playlist/core/common/buildflags/buildflags.gni")
 import("//build/config/features.gni")
+import("//extensions/buildflags/buildflags.gni")
 
 assert(toolkit_views)
 
@@ -29,6 +32,7 @@ source_set("location_bar") {
     "//brave/browser/ui:brave_tab_prefs",
     "//brave/browser/ui/page_info",
     "//brave/browser/ui/tabs:tabs_public",
+    "//brave/browser/ui/views:view_shadow",
     "//brave/browser/ui/views/page_info",
     "//brave/components/brave_search_conversion",
     "//brave/components/commander/browser",
@@ -56,6 +60,20 @@ source_set("location_bar") {
     "//ui/gfx",
     "//ui/views",
   ]
+
+  public_deps = [ "//brave/components/playlist/core/common/buildflags" ]
+
+  if (enable_commander) {
+    deps += [ "//brave/browser/ui/commander" ]
+  }
+
+  if (enable_extensions) {
+    deps += [ "//brave/browser/ui/views/brave_actions" ]
+  }
+
+  if (enable_playlist_webui) {
+    deps += [ "//brave/browser/ui/views/playlist" ]
+  }
 }
 
 source_set("browser_tests") {
@@ -69,14 +87,23 @@ source_set("browser_tests") {
     "//base",
     "//brave/components/brave_search_conversion",
     "//chrome/browser",
+    "//chrome/browser/favicon",
     "//chrome/browser/search_engines",
-    "//chrome/browser/ui",
     "//chrome/browser/ui:view_ids",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/common",
     "//chrome/test",
     "//chrome/test:test_support",
+    "//chrome/test/base:browser_test_waiters",
+    "//components/favicon/core",
+    "//components/favicon_base",
+    "//components/history/core/browser",
+    "//components/omnibox/browser",
     "//components/prefs",
+    "//components/vector_icons",
+    "//ui/base",
     "//ui/base:test_support",
+    "//ui/gfx",
+    "//ui/gfx:test_support",
   ]
 }

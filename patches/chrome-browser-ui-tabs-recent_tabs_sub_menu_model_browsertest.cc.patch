@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ui/tabs/recent_tabs_sub_menu_model_browsertest.cc b/chrome/browser/ui/tabs/recent_tabs_sub_menu_model_browsertest.cc
-index dda3597fc95f7793eaefbdbe6e152615c101303c..bca741ba99155440a1368a1bb5a2a87735971711 100644
+index cef5075787370bfb5b693efb4f7ef7a09ac7ddba..0fb95bbad1ea2ca6071bea971893d741a80976b2 100644
 --- a/chrome/browser/ui/tabs/recent_tabs_sub_menu_model_browsertest.cc
 +++ b/chrome/browser/ui/tabs/recent_tabs_sub_menu_model_browsertest.cc
-@@ -204,6 +204,9 @@ class RecentTabsSubMenuModelTest : public InProcessBrowserTest {
+@@ -216,6 +216,9 @@ class RecentTabsSubMenuModelTest : public InProcessBrowserTest {
      return new_browser;
    }
  
@@ -10,5 +10,5 @@ index dda3597fc95f7793eaefbdbe6e152615c101303c..bca741ba99155440a1368a1bb5a2a877
 +  void VerifyModel(const ui::MenuModel* model, base::span<const ModelData> data);
 +
   private:
+   base::test::ScopedFeatureList focus_feature_list_;
    std::unique_ptr<syncer::DataTypeProcessor> sync_processor_;
- };

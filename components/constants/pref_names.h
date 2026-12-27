@@ -11,20 +11,14 @@
 
 inline constexpr char kBraveAutofillPrivateWindows[] =
     "brave.autofill_private_windows";
+inline constexpr char kBravePasswordManagerFillEnabled[] =
+    "brave.password_manager.fill_enabled";
 inline constexpr char kManagedBraveShieldsDisabledForUrls[] =
     "brave.managed_shields_disabled";
 inline constexpr char kManagedBraveShieldsEnabledForUrls[] =
     "brave.managed_shields_enabled";
 inline constexpr char kManagedDefaultBraveFingerprintingV2[] =
     "brave.profile.managed_default_content_settings.brave_fingerprinting_v2";
-inline constexpr char kAdsBlocked[] = "brave.stats.ads_blocked";
-// We no longer update this pref, but we keep it around for now because it's
-// added to kAdsBlocked when being displayed.
-inline constexpr char kTrackersBlocked[] = "brave.stats.trackers_blocked";
-inline constexpr char kJavascriptBlocked[] = "brave.stats.javascript_blocked";
-inline constexpr char kHttpsUpgradesStat[] = "brave.stats.https_upgrades";
-inline constexpr char kFingerprintingBlocked[] =
-    "brave.stats.fingerprinting_blocked";
 inline constexpr char kLastCheckYMD[] = "brave.stats.last_check_ymd";
 inline constexpr char kLastCheckWOY[] = "brave.stats.last_check_woy";
 inline constexpr char kLastCheckMonth[] = "brave.stats.last_check_month";
@@ -73,8 +67,6 @@ inline constexpr char kNewTabPageClockFormat[] =
 inline constexpr char kNewTabPageShowStats[] = "brave.new_tab_page.show_stats";
 inline constexpr char kNewTabPageShowRewards[] =
     "brave.new_tab_page.show_rewards";
-inline constexpr char kNewTabPageShowBraveVPN[] =
-    "brave.new_tab_page.show_brave_vpn";
 inline constexpr char kNewTabPageHideAllWidgets[] =
     "brave.new_tab_page.hide_all_widgets";
 inline constexpr char kNewTabPageShowsOptions[] =
@@ -121,12 +113,15 @@ inline constexpr char kSafetynetStatus[] = "safetynet.status";
 // Google Ads click id from the Play Store install referrer.
 inline constexpr char kReferralAndroidGbraid[] =
     "brave.referral.android_gbraid";
+// Wall-clock time the first_open conversion was reported, so second_open
+// can echo back the identical value.
+inline constexpr char kReferralAndroidFirstOpenTimestamp[] =
+    "brave.referral.android_first_open_timestamp";
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
 inline constexpr char kEnableWindowClosingConfirm[] =
     "brave.enable_window_closing_confirm";
-inline constexpr char kEnableClosingLastTab[] = "brave.enable_closing_last_tab";
 inline constexpr char kShowFullscreenReminder[] =
     "brave.show_fullscreen_reminder";
 #endif

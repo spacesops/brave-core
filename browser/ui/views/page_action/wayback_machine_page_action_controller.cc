@@ -10,16 +10,21 @@
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "brave/browser/infobars/wayback_machine_infobar_delegate.h"
 #include "brave/browser/ui/color/brave_color_id.h"
 #include "brave/browser/ui/views/page_action/wayback_machine_bubble_view.h"
 #include "brave/components/brave_wayback_machine/brave_wayback_machine_tab_helper.h"
 #include "brave/components/brave_wayback_machine/brave_wayback_machine_utils.h"
 #include "brave/components/brave_wayback_machine/features.h"
 #include "brave/components/vector_icons/vector_icons.h"
+#include "chrome/browser/net/profile_network_context_service.h"
+#include "chrome/browser/net/profile_network_context_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "components/user_prefs/user_prefs.h"
@@ -42,7 +47,6 @@ namespace page_actions {
 
 namespace {
 
-constexpr int kIconSize = 16;
 constexpr int kBadgeSize = 8;
 
 // Mirrors the legacy WaybackIconImageSource: draws the base icon plus a small
@@ -92,7 +96,24 @@ views::BubbleAnchor GetAnchorForBubble(tabs::TabInterface& tab) {
       kActionShowWaybackMachine);
 }
 
+bool HasDirectConnection(content::WebContents* contents) {
+  if (!contents) {
+    return false;
+  }
+  auto* service = ProfileNetworkContextServiceFactory::GetForContext(
+      contents->GetBrowserContext());
+  return service && service->IsProxyConfigured() == false;
+}
+
 }  // namespace
+
+DEFINE_USER_DATA(WaybackMachinePageActionController);
+
+// static
+WaybackMachinePageActionController* WaybackMachinePageActionController::From(
+    tabs::TabInterface* tab) {
+  return tab ? Get(tab->GetUnownedUserDataHost()) : nullptr;
+}
 
 WaybackMachinePageActionController::WaybackMachinePageActionController(
     tabs::TabInterface& tab,
@@ -100,7 +121,8 @@ WaybackMachinePageActionController::WaybackMachinePageActionController(
     : tab_(tab),
       page_action_controller_(
           static_cast<page_actions::PageActionControllerImpl&>(
-              page_action_controller)) {}
+              page_action_controller)),
+      scoped_unowned_user_data_(tab.GetUnownedUserDataHost(), *this) {}
 
 WaybackMachinePageActionController::~WaybackMachinePageActionController() {
   if (bubble_tracker_.view()) {
@@ -116,6 +138,10 @@ void WaybackMachinePageActionController::Init() {
         self->UpdatePageAction(tab->GetContents());
       },
       base::Unretained(this)));
+  will_deactivate_subscription_ = tab_->RegisterWillDeactivate(
+      base::IgnoreArgs<tabs::TabInterface*>(base::BindRepeating(
+          &WaybackMachinePageActionController::ResetAutoCheck,
+          base::Unretained(this))));
   will_discard_contents_subscription_ =
       tab_->RegisterWillDiscardContents(base::BindRepeating(
           [](WaybackMachinePageActionController* self, tabs::TabInterface*,
@@ -141,21 +167,29 @@ WaybackMachinePageActionController::GetBubbleViewForTesting() {
 void WaybackMachinePageActionController::OnWaybackStateChanged(
     WaybackState state) {
   UpdatePageAction(tab_->GetContents());
-  if (state == WaybackState::kNeedToCheck) {
-    MaybeAutoShowBubble();
-  } else if (state == WaybackState::kFound) {
-    NavigateToSnapshot();
-  }
-}
-
-void WaybackMachinePageActionController::NavigateToSnapshot() {
-  content::WebContents* contents = tab_->GetContents();
-  if (!contents) {
-    return;
-  }
-  auto* tab_helper = BraveWaybackMachineTabHelper::FromWebContents(contents);
-  if (tab_helper && tab_helper->wayback_state() == WaybackState::kFound) {
-    tab_helper->NavigateToSnapshot();
+  switch (state) {
+    case WaybackState::kNeedToCheck:
+      if (auto* tab_helper = BraveWaybackMachineTabHelper::From(&tab_.get());
+          tab_helper && tab_helper->CanAutoCheck() &&
+          HasDirectConnection(tab_->GetContents())) {
+        is_auto_checking_ = true;
+        tab_helper->FetchSnapshotInfo();
+      } else {
+        MaybeAutoShowBubble();
+      }
+      break;
+    case WaybackState::kFetching:
+      break;
+    case WaybackState::kFound:
+      if (std::exchange(is_auto_checking_, false)) {
+        MaybeShowInfoBar();
+      }
+      break;
+    case WaybackState::kInitial:
+    case WaybackState::kNotAvailable:
+    case WaybackState::kLoaded:
+      ResetAutoCheck();
+      break;
   }
 }
 
@@ -170,7 +204,7 @@ void WaybackMachinePageActionController::ShowBubble(actions::ActionItem* item,
     return;
   }
 
-  auto* tab_helper = BraveWaybackMachineTabHelper::FromWebContents(contents);
+  auto* tab_helper = BraveWaybackMachineTabHelper::From(&tab_.get());
   if (!tab_helper) {
     return;
   }
@@ -194,6 +228,7 @@ void WaybackMachinePageActionController::ShowBubble(actions::ActionItem* item,
   bubble_view->ShowForReason(user_gesture
                                  ? LocationBarBubbleDelegateView::USER_GESTURE
                                  : LocationBarBubbleDelegateView::AUTOMATIC);
+  ResetAutoCheck();
 }
 
 void WaybackMachinePageActionController::MaybeAutoShowBubble() {
@@ -226,13 +261,33 @@ void WaybackMachinePageActionController::MaybeAutoShowBubble() {
   ShowBubble(item, /*user_gesture=*/false);
 }
 
+void WaybackMachinePageActionController::MaybeShowInfoBar() {
+  if (!tab_->IsActivated()) {
+    return;
+  }
+  auto* tab_helper = BraveWaybackMachineTabHelper::From(&tab_.get());
+  if (!tab_helper || tab_helper->wayback_state() != WaybackState::kFound) {
+    return;
+  }
+  WaybackMachineInfoBarDelegate::Create(tab_->GetContents(),
+                                        *tab_helper->snapshot_info());
+}
+
+void WaybackMachinePageActionController::ResetAutoCheck() {
+  is_auto_checking_ = false;
+  if (content::WebContents* contents = tab_->GetContents()) {
+    WaybackMachineInfoBarDelegate::Remove(contents);
+  }
+}
+
 void WaybackMachinePageActionController::AttachToTabHelper(
     content::WebContents* contents) {
   wayback_state_changed_subscription_ = {};
+  ResetAutoCheck();
   if (!contents) {
     return;
   }
-  auto* tab_helper = BraveWaybackMachineTabHelper::FromWebContents(contents);
+  auto* tab_helper = BraveWaybackMachineTabHelper::From(&tab_.get());
   if (!tab_helper) {
     return;
   }
@@ -255,7 +310,7 @@ void WaybackMachinePageActionController::UpdatePageAction(
     return;
   }
 
-  auto* tab_helper = BraveWaybackMachineTabHelper::FromWebContents(contents);
+  auto* tab_helper = BraveWaybackMachineTabHelper::From(&tab_.get());
   if (!tab_helper) {
     page_action_controller_->Hide(kActionShowWaybackMachine);
     return;
@@ -275,12 +330,15 @@ void WaybackMachinePageActionController::UpdatePageAction(
         kActionShowWaybackMachine,
         ui::ImageModel::FromVectorIcon(
             kLeoCalendarTimeIcon,
-            color_provider.GetColor(kColorToolbarButtonIcon), kIconSize));
+            color_provider.GetColor(kColorToolbarButtonIcon)));
     return;
   }
 
+  // Badged images are drawn as-is, so build them at the size PageActionView
+  // uses for vector icons.
   const gfx::IconDescription icon_description(
-      kLeoCalendarTimeIcon, kIconSize,
+      kLeoCalendarTimeIcon,
+      GetLayoutConstant(LayoutConstant::kLocationBarTrailingIconSize),
       color_provider.GetColor(kColorToolbarButtonIcon));
   const gfx::IconDescription badge_description(
       kLeoDesktopVpnErrorColorIcon, kBadgeSize,

@@ -4,8 +4,8 @@
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import * as React from 'react'
-import Icon from '@brave/leo/react/icon'
-import ProgressRing from '@brave/leo/react/progressRing'
+import Icon from '@brave/nala/react/icon'
+import ProgressRing from '@brave/nala/react/progressRing'
 
 import {
   BrowserProfile,
@@ -75,8 +75,11 @@ export function ImportStatusView(props: Props) {
       <div className='data-types'>
         <h4>{headerText()}</h4>
         <div className='list'>
-          {dataTypes.map((type) => (
-            <div key={type}>
+          {dataTypes.map((type, index) => (
+            <div
+              key={type}
+              style={{ '--index': index } as React.CSSProperties}
+            >
               {progressIndicator()}
               <div className='data-type-name'>
                 <ImportDataTypeName dataType={type} />

@@ -1,13 +1,13 @@
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/sync/settings/ManageSyncSettings.java b/chrome/android/java/src/org/chromium/chrome/browser/sync/settings/ManageSyncSettings.java
-index a884928aef52a524b84951cc59520546deccb946..7210eebfd922a4c8cd9dd0040592d654e51281a8 100644
+index 18e0e430cca792ce54e2c612030318e754c3431a..df14e90faf27e3379ca2db0786a8f061bac119d5 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/sync/settings/ManageSyncSettings.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/sync/settings/ManageSyncSettings.java
-@@ -202,10 +202,10 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
+@@ -209,10 +209,10 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
      private boolean mShouldUpdatePrefs;
  
      /** Maps {@link UserSelectableType} to the corresponding preference. */
--    private Map<Integer, ChromeSwitchPreference> mSyncTypeSwitchPreferencesMap = new HashMap<>();
-+    protected Map<Integer, ChromeSwitchPreference> mSyncTypeSwitchPreferencesMap = new HashMap<>();
+-    private SparseArray<ChromeSwitchPreference> mSyncTypeSwitchPreferencesMap = new SparseArray<>();
++    protected SparseArray<ChromeSwitchPreference> mSyncTypeSwitchPreferencesMap = new SparseArray<>();
  
 -    private Preference mGoogleActivityControls;
 -    private Preference mSyncEncryption;
@@ -16,7 +16,7 @@ index a884928aef52a524b84951cc59520546deccb946..7210eebfd922a4c8cd9dd0040592d654
      private @Nullable SignoutButtonPreference mSignOutPreference;
  
      private final SettableMonotonicObservableSupplier<String> mPageTitle =
-@@ -314,6 +314,7 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
+@@ -321,6 +321,7 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
  
      @Override
      public boolean onPreferenceChange(Preference preference, Object newValue) {
@@ -24,26 +24,26 @@ index a884928aef52a524b84951cc59520546deccb946..7210eebfd922a4c8cd9dd0040592d654
          if (mSyncService.isUsingExplicitPassphrase()
                  && preference
                          .getKey()
-@@ -386,6 +387,9 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
+@@ -399,6 +400,9 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
+     }
+ 
+     private void setupCentralAccountCardPreference(Profile profile) {
++        if (getIdentityManager(profile).getPrimaryAccountInfo() == null) {
++            return;
++        }
          CentralAccountCardPreference centralAccountCardPreference =
                  findPreference(PREF_CENTRAL_ACCOUNT_CARD_PREFERENCE);
          IdentityManager identityManager = getIdentityManager(profile);
-+        if (identityManager.getPrimaryAccountInfo() == null) {
-+            return;
-+        }
-         centralAccountCardPreference.initialize(
-                 assumeNonNull(identityManager.getPrimaryAccountInfo()),
-                 ProfileDataCache.createWithDefaultImageSizeAndNoBadge(
-@@ -566,7 +570,7 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
+@@ -610,7 +614,7 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
       * this state.
       */
      private void updateSyncPreferences() {
 -        @Nullable AccountInfo primaryAccount = getIdentityManager().getPrimaryAccountInfo();
-+        @Nullable AccountInfo primaryAccount = new AccountInfo.Builder("", new org.chromium.google_apis.gaia.GaiaId("")).build();
++        @Nullable AccountInfo primaryAccount = new AccountInfo.Builder("", new org.chromium.google_apis.gaia.GaiaId("none")).build();
          // May happen if account is removed from the device while this screen is shown.
          if (primaryAccount == null) {
              finishCurrentSettings();
-@@ -1002,6 +1006,7 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
+@@ -1050,6 +1054,7 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
  
      /** Whether there is no primary account, leaving this page with nothing to describe. */
      private boolean isSignedOut() {

@@ -4,7 +4,7 @@
 // you can obtain one at https://mozilla.org/MPL/2.0/.
 
 import * as React from 'react'
-import Button from '@brave/leo/react/button'
+import Button from '@brave/nala/react/button'
 
 // Selectors
 import { useSafeUISelector } from '../../../common/hooks/use-safe-selector'
@@ -193,6 +193,7 @@ export const Swap = () => {
           tokenColor={tokenColor}
           fullWidth={true}
           justifyContent='space-between'
+          isSidePanel={isSidePanel}
         >
           <ToSectionWrapper fullWidth={true}>
             <ToAsset

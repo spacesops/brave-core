@@ -28,14 +28,17 @@ const TOOLS: Mojom.ToolInfo[] = [
   { name: 'cancel_cart', description: 'Remove all items from the cart.' },
 ]
 
-async function renderToolsAttachments(tools: Mojom.ToolInfo[]) {
+async function renderToolsAttachments(
+  tools: Mojom.ToolInfo[],
+  content: Mojom.AssociatedContent = CONTENT,
+) {
   const getContentTools = jest.fn(() => Promise.resolve({ tools }))
   const setToolsAttached = jest.fn()
   await act(async () => {
     render(
       <MockContext conversationHandler={{ getContentTools }}>
         <ToolsAttachments
-          toolsContent={[CONTENT]}
+          toolsContent={[content]}
           setToolsAttached={setToolsAttached}
         />
       </MockContext>,

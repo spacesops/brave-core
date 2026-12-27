@@ -33,7 +33,6 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.app.ChromeActivity;
-import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.TabBookmarker;
@@ -51,7 +50,7 @@ import org.chromium.chrome.browser.data_sharing.DataSharingTabManager;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.findinpage.FindToolbarManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
-import org.chromium.chrome.browser.glic.GlicButtonDelegate;
+import org.chromium.chrome.browser.glic.toolbar_button.GlicButtonDelegate;
 import org.chromium.chrome.browser.homepage.HomepageManager;
 import org.chromium.chrome.browser.hub.HubManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
@@ -59,6 +58,7 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.merchant_viewer.MerchantTrustSignalsCoordinator;
 import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcher;
+import org.chromium.chrome.browser.ntp.BraveNewTabPage;
 import org.chromium.chrome.browser.omnibox.LocationBar;
 import org.chromium.chrome.browser.omnibox.OmniboxChipManager;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionDelegateImpl;
@@ -68,12 +68,14 @@ import org.chromium.chrome.browser.readaloud.ReadAloudController;
 import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObscuringHandler;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tab_ui.TabModelDotInfo;
+import org.chromium.chrome.browser.tab_ui.undo_tab_close_snackbar.UndoBarThrottle;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
-import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tasks.tab_management.GroupWindowChecker;
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupUiOneshotSupplier;
 import org.chromium.chrome.browser.theme.BottomUiThemeColorProvider;
 import org.chromium.chrome.browser.theme.ThemeColorProvider;
@@ -104,7 +106,6 @@ import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
 import org.chromium.chrome.browser.ui.edge_to_edge.TopInsetProvider;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.system.StatusBarColorController;
-import org.chromium.chrome.browser.undo_tab_close_snackbar.UndoBarThrottle;
 import org.chromium.components.browser_ui.accessibility.PageZoomManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
@@ -113,6 +114,7 @@ import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.embedder_support.contextmenu.ContextMenuPopulatorFactory;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.omnibox.AutocompleteInput;
+import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.content_public.browser.selection.SelectionDropdownMenuDelegate;
 import org.chromium.misc_metrics.mojom.MiscAndroidMetrics;
 import org.chromium.ui.base.ActivityResultTracker;
@@ -274,7 +276,6 @@ public class BraveToolbarManager extends ToolbarManager
             @Nullable OmniboxChipManager omniboxChipManager,
             @Nullable BottomBarHostManager bottomBarHostManager,
             @Nullable ActionRegistry actionRegistry,
-            @Nullable OneshotSupplier<String> countrySupplier,
             GlicButtonDelegate toggleGlicCallback,
             boolean suppressTabStripAtStart,
             @Nullable OneshotSupplier<HubManager> hubManagerSupplier) {
@@ -338,7 +339,6 @@ public class BraveToolbarManager extends ToolbarManager
                 omniboxChipManager,
                 bottomBarHostManager,
                 actionRegistry,
-                countrySupplier,
                 toggleGlicCallback,
                 suppressTabStripAtStart,
                 hubManagerSupplier);
@@ -414,9 +414,10 @@ public class BraveToolbarManager extends ToolbarManager
 
         mTabGroupUiOneshotSupplier =
                 new TabGroupUiOneshotSupplier(
-                        mActivityTabProvider,
+                        mActivityTabProvider.asObservable(),
                         mTabModelSelector,
                         mActivity,
+                        mWindowAndroid,
                         mBottomControls.findViewById(R.id.bottom_container_slot),
                         mBrowserControlsSizer,
                         mScrimManager,
@@ -453,7 +454,21 @@ public class BraveToolbarManager extends ToolbarManager
                                 id -> ((ChromeActivity) mActivity).onOptionsItemSelected(id, null),
                                 mProfileSupplier,
                                 mTabModelSelectorSupplier,
-                                TabWindowManagerSingleton.getInstance()),
+                                (tabModel, currentTabGroupId) -> {
+                                    Profile modelProfile = tabModel.getProfile();
+                                    if (modelProfile == null) {
+                                        return false;
+                                    }
+                                    TabGroupSyncService syncService =
+                                            !modelProfile.isOffTheRecord()
+                                                    ? TabGroupSyncServiceFactory.getForProfile(
+                                                            modelProfile)
+                                                    : null;
+                                    GroupWindowChecker windowChecker =
+                                            new GroupWindowChecker(
+                                                    mActivity, syncService, tabModel);
+                                    return windowChecker.hasOtherGroups(currentTabGroupId);
+                                }),
                         mActivityTabProvider,
                         mToolbarTabController::openHomepage,
                         mCallbackController.makeCancelable(
@@ -483,15 +498,19 @@ public class BraveToolbarManager extends ToolbarManager
                             return readAloud != null && readAloud.isRestoringPlayer();
                         });
         if (mInitializedWithNative) {
-            Runnable closeAllTabsAction =
-                    () -> {
-                        mTabModelSelector
-                                .getModel(mIncognitoStateProvider.isIncognitoSelected())
-                                .getTabRemover()
-                                .closeTabs(TabClosureParams.closeAllTabs().build(), false);
-                    };
-
             assert (mActivity instanceof ChromeActivity);
+            Runnable closeAllTabsAction =
+                    () ->
+                            ((ChromeActivity) mActivity)
+                                    .getMenuOrKeyboardActionController()
+                                    .onMenuOrKeyboardAction(
+                                            mIncognitoStateProvider.isIncognitoSelected()
+                                                    ? R.id.close_all_incognito_tabs_menu_id
+                                                    : R.id.close_all_tabs_menu_id,
+                                            false,
+                                            /* menuItemData= */ null,
+                                            /* triggeringMotion= */ null);
+
             OnClickListener wrappedNewTabClickHandler =
                     v -> {
                         recordNewTabClick();
@@ -523,6 +542,7 @@ public class BraveToolbarManager extends ToolbarManager
         mTabGroupUiBottomControlsCoordinatorSupplier.set(bottomControlsCoordinator);
         mBottomControls.setBottomControlsCoordinatorSupplier(
                 mTabGroupUiBottomControlsCoordinatorSupplier);
+        updateBookmarkButtonStatus();
         updateBraveBottomControlsVisibility();
         if (mIsBraveBottomControlsVisible) {
             mBottomControls.setVisibility(View.VISIBLE);
@@ -647,6 +667,20 @@ public class BraveToolbarManager extends ToolbarManager
         if (isToolbarPhone()) {
             updateBraveBottomControlsVisibility(hasFocus);
         }
+        if (hasFocus) {
+            dismissNtpTopSitesTooltip();
+        }
+    }
+
+    // The NTP's top-sites tooltip is a floating popup, not part of the NTP's own view
+    // hierarchy, so it does not participate in the omnibox-focus animation that fades/hides the
+    // rest of the NTP content - it must be dismissed explicitly here instead.
+    private void dismissNtpTopSitesTooltip() {
+        Tab tab = mActivityTabProvider.get();
+        if (tab == null || !(tab.getNativePage() instanceof BraveNewTabPage)) {
+            return;
+        }
+        ((BraveNewTabPage) tab.getNativePage()).dismissTopSitesTooltip();
     }
 
     private void registerHubLayoutObserver() {

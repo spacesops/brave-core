@@ -19,6 +19,7 @@ import {
   SendZecTransactionParams,
   SendCardanoTransactionParams,
   SendPolkadotTransactionParams,
+  PanelState,
   SerializableTransactionInfo,
   SPLTransferFromParams,
   TransactionInfoLookup,
@@ -51,7 +52,6 @@ import { makeSerializableTransaction } from '../../../utils/model-serialization-
 import { getCoinFromTxDataUnion } from '../../../utils/network-utils'
 import { TX_CACHE_TAGS } from '../../../utils/query-cache-utils'
 import { sortTransactionByDate } from '../../../utils/tx-utils'
-import { getIsBraveWalletOrigin } from '../../../utils/string-utils'
 import {
   signLedgerEthereumTransaction,
   signLedgerFilecoinTransaction,
@@ -73,6 +73,12 @@ interface ProcessSignSolTransactionsRequestPayload {
 }
 
 interface ProcessSignCardanoTransactionRequestPayload {
+  approved: boolean
+  id: number
+  error: string | null
+}
+
+interface ProcessSignPolkadotTransactionRequestPayload {
   approved: boolean
   id: number
   error: string | null
@@ -495,7 +501,11 @@ export const transactionEndpoints = ({
           }
 
           if (panelHandler) {
-            navigateToConnectHardwareWallet(store)
+            navigateToConnectHardwareWallet(store, {
+              type: 'signSolTransactions',
+              id: arg.request.id,
+              accountUniqueKey: arg.request.fromAccountId.uniqueKey,
+            })
           }
 
           // Send serialized requests to hardware keyring to sign.
@@ -528,6 +538,26 @@ export const transactionEndpoints = ({
             payload,
             panelHandler,
           )
+
+          // The request is finished, and retry will not run a signSolTransactions
+          // operation. Leave the hardware panel when another request is still
+          // queued so its own confirmation can show. Skip this when the queue
+          // is empty: processSignSolTransactionsRequest already closed the
+          // panel, and navigateToMain would open it again. Read the bound
+          // operation after the pending-request lookup so a cancel that opens
+          // a newer hardware operation is not cleared by this completion.
+          const hasPendingRequests = await getHasPendingRequests()
+          const { panel } = store.getState() as { panel: PanelState }
+          const operation = panel.hardwareWalletOperation
+          if (
+            hasPendingRequests
+            && operation?.type === 'signSolTransactions'
+            && operation.id === arg.request.id
+            && operation.accountUniqueKey
+              === arg.request.fromAccountId.uniqueKey
+          ) {
+            store.dispatch(PanelActions.navigateToMain())
+          }
 
           return {
             data: {
@@ -597,6 +627,98 @@ export const transactionEndpoints = ({
         }
       },
       invalidatesTags: ['PendingSignCardanoTransactionRequests'],
+    }),
+
+    getPendingSignPolkadotTransactionRequests: query<
+      BraveWallet.SignPolkadotTransactionRequest[],
+      void
+    >({
+      queryFn: async (arg, { endpoint }, extraOptions, baseQuery) => {
+        try {
+          const { data: api } = baseQuery(undefined)
+          const { walletInfo } = await api.walletHandler.getWalletInfo()
+          if (!walletInfo.isPolkadotEnabled) {
+            return { data: [] }
+          }
+
+          const { requests } =
+            await api.polkadotWalletService.getPendingSignPolkadotTransactionRequests()
+
+          return {
+            data: requests,
+          }
+        } catch (error) {
+          return handleEndpointError(
+            endpoint,
+            'Failed to get pending Sign Polkadot Transaction Requests',
+            error,
+          )
+        }
+      },
+      providesTags: ['PendingSignPolkadotTransactionRequests'],
+    }),
+
+    processSignPolkadotTransactionRequest: mutation<
+      /** success */
+      true,
+      ProcessSignPolkadotTransactionRequestPayload
+    >({
+      queryFn: async (arg, { endpoint }, extraOptions, baseQuery) => {
+        try {
+          const { data: api } = baseQuery(undefined)
+
+          await processSignPolkadotTransactionRequest(
+            api.polkadotWalletService,
+            arg,
+            api.panelHandler,
+          )
+
+          return {
+            data: true,
+          }
+        } catch (error) {
+          return handleEndpointError(
+            endpoint,
+            'Failed to Sign Polkadot Transaction',
+            error,
+          )
+        }
+      },
+      invalidatesTags: ['PendingSignPolkadotTransactionRequests'],
+    }),
+
+    // Decodes the call data and prices the request. Null means the browser
+    // could not describe it, which must keep the Sign control gated rather than
+    // falling back to an undescribed signature.
+    getPolkadotSignRequestDetails: query<
+      BraveWallet.PolkadotSignRequestDetails | null,
+      number
+    >({
+      queryFn: async (requestId, { endpoint }, extraOptions, baseQuery) => {
+        try {
+          const { panelHandler } = baseQuery(undefined).data
+
+          if (!panelHandler) {
+            throw new Error('panelHandler is only available from the panel')
+          }
+
+          const { details } =
+            await panelHandler.getPolkadotSignRequestDetails(requestId)
+
+          return {
+            data: details ?? null,
+          }
+        } catch (error) {
+          return handleEndpointError(
+            endpoint,
+            `Failed to get Polkadot sign request details - id: ${requestId}`,
+            error,
+          )
+        }
+      },
+      providesTags: (res, err, arg) => [
+        { type: 'PolkadotSignRequestDetails', id: arg },
+      ],
     }),
 
     // BTC
@@ -1211,7 +1333,11 @@ export const transactionEndpoints = ({
             foundAccount.hardware
 
           if (apiProxy.panelHandler) {
-            navigateToConnectHardwareWallet(store)
+            navigateToConnectHardwareWallet(store, {
+              type: 'transaction',
+              id: txInfo.id,
+              accountUniqueKey: txInfo.fromAccountId.uniqueKey,
+            })
           }
 
           if (hardwareAccount.vendor === BraveWallet.HardwareVendor.kLedger) {
@@ -1677,8 +1803,7 @@ export const transactionEndpoints = ({
         const { ui } = api.getState() as { ui: { isMobile: boolean } }
         // Desktop-only: wallet-origin txs confirm in-page. Mobile (Android /
         // iOS) still opens the native approve panel for all origins.
-        const isWalletOrigin =
-          !!arg.originInfo && getIsBraveWalletOrigin(arg.originInfo)
+        const isWalletOrigin = !arg.dappOriginInfo
         if (pageHandler && (ui.isMobile || !isWalletOrigin)) {
           pageHandler.showApprovePanelUI()
         }
@@ -1842,6 +1967,24 @@ async function processSignCardanoTransactionRequest(
   panelHandler: BraveWallet.PanelHandlerRemote | undefined,
 ) {
   braveWalletService.notifySignCardanoTransactionRequestProcessed(
+    arg.approved,
+    arg.id,
+    arg.error || null,
+  )
+
+  const hasPendingRequests = await getHasPendingRequests()
+
+  if (!hasPendingRequests) {
+    panelHandler?.closeUI()
+  }
+}
+
+async function processSignPolkadotTransactionRequest(
+  polkadotWalletService: BraveWallet.PolkadotWalletServiceRemote,
+  arg: ProcessSignPolkadotTransactionRequestPayload,
+  panelHandler: BraveWallet.PanelHandlerRemote | undefined,
+) {
+  polkadotWalletService.notifySignPolkadotTransactionRequestProcessed(
     arg.approved,
     arg.id,
     arg.error || null,

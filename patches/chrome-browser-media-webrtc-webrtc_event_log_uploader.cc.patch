@@ -1,12 +1,21 @@
 diff --git a/chrome/browser/media/webrtc/webrtc_event_log_uploader.cc b/chrome/browser/media/webrtc/webrtc_event_log_uploader.cc
-index e5b3e11c7a88a5a42160c983a59aa93d2e6d08be..a359f7cd1e62651c30f97ab89ffdb5ea435ace30 100644
+index ff49f661cf890f9b89774e59c86b54bddfb9892f..a1eb2456850b9a8a2cbf17f5d01982b767effe80 100644
 --- a/chrome/browser/media/webrtc/webrtc_event_log_uploader.cc
 +++ b/chrome/browser/media/webrtc/webrtc_event_log_uploader.cc
-@@ -281,6 +281,7 @@ bool WebRtcEventLogUploaderImpl::PrepareUploadData(std::string* upload_data) {
+@@ -234,6 +234,7 @@ void WebRtcEventLogUploaderImpl::Cancel() {
+ }
+ 
+ bool WebRtcEventLogUploaderImpl::PrepareUploadData(std::string* upload_data) {
++  return false;
+   CHECK(task_runner_->RunsTasksInCurrentSequence(), base::NotFatalUntil::M161);
+ 
+   std::string log_file_contents;
+@@ -282,6 +283,8 @@ bool WebRtcEventLogUploaderImpl::PrepareUploadData(std::string* upload_data) {
  }
  
  void WebRtcEventLogUploaderImpl::StartUpload(const std::string& upload_data) {
-+  return; // feature disabled in Brave
-   DCHECK(task_runner_->RunsTasksInCurrentSequence());
++  ReportResult(/*upload_successful=*/false);
++  return;
+   CHECK(task_runner_->RunsTasksInCurrentSequence(), base::NotFatalUntil::M161);
  
    auto resource_request = std::make_unique<network::ResourceRequest>();

@@ -47,7 +47,9 @@ void BindColumnTypes(const mojom::DBActionInfoPtr& mojom_db_action) {
       mojom::DBBindColumnType::kString,  // advertiser_id
       mojom::DBBindColumnType::kString,  // segment
       mojom::DBBindColumnType::kString,  // target_url
-      mojom::DBBindColumnType::kTime     // created_at
+      mojom::DBBindColumnType::kTime,    // created_at
+      mojom::DBBindColumnType::kBool,    // has_order_id
+      mojom::DBBindColumnType::kBool     // has_order_value
   };
 }
 
@@ -74,6 +76,8 @@ size_t BindColumns(const mojom::DBActionInfoPtr& mojom_db_action,
     BindColumnString(mojom_db_action, index++, ad_event.target_url.spec());
     BindColumnTime(mojom_db_action, index++,
                    ad_event.created_at.value_or(base::Time()));
+    BindColumnBool(mojom_db_action, index++, ad_event.has_order_id);
+    BindColumnBool(mojom_db_action, index++, ad_event.has_order_value);
 
     ++row_count;
   }
@@ -125,9 +129,11 @@ std::string BuildInsertSql(const mojom::DBActionInfoPtr& mojom_db_action,
             advertiser_id,
             segment,
             target_url,
-            created_at
+            created_at,
+            has_order_id,
+            has_order_value
           ) VALUES $2)",
-      {kTableName, BuildBindColumnPlaceholders(/*column_count=*/10, row_count)},
+      {kTableName, BuildBindColumnPlaceholders(/*column_count=*/12, row_count)},
       nullptr);
 }
 
@@ -140,6 +146,19 @@ void Insert(const mojom::DBTransactionInfoPtr& mojom_db_transaction,
   mojom_db_action->type = mojom::DBActionInfo::Type::kExecuteWithBindings;
   mojom_db_action->sql = BuildInsertSql(mojom_db_action, ad_events);
   mojom_db_transaction->actions.push_back(std::move(mojom_db_action));
+}
+
+void MigrateToV66(const mojom::DBTransactionInfoPtr& mojom_db_transaction) {
+  CHECK(mojom_db_transaction);
+
+  // Whether a `kConversion` event had an order ID/value attached to it.
+  Execute(mojom_db_transaction, R"(
+      ALTER TABLE ad_events
+        ADD COLUMN has_order_id INTEGER NOT NULL DEFAULT 0)");
+
+  Execute(mojom_db_transaction, R"(
+      ALTER TABLE ad_events
+        ADD COLUMN has_order_value INTEGER NOT NULL DEFAULT 0)");
 }
 
 }  // namespace
@@ -232,7 +251,9 @@ void AdEvents::Get(mojom::AdType mojom_ad_type,
             advertiser_id,
             segment,
             target_url,
-            created_at
+            created_at,
+            has_order_id,
+            has_order_value
           FROM
             $1
           WHERE
@@ -365,15 +386,17 @@ void AdEvents::GetUnexpired(base::TimeDelta time_window,
             advertiser_id,
             segment,
             target_url,
-            created_at
+            created_at,
+            has_order_id,
+            has_order_value
           FROM
             $1
           WHERE
-            creative_set_id IN (
+            campaign_id IN (
               SELECT
-                creative_set_id
+                campaign_id
               FROM
-                creative_set_conversions
+                campaign_conversions
             )
             OR created_at > $2
           ORDER BY
@@ -405,17 +428,19 @@ void AdEvents::GetUnexpired(mojom::AdType mojom_ad_type,
             advertiser_id,
             segment,
             target_url,
-            created_at
+            created_at,
+            has_order_id,
+            has_order_value
           FROM
             $1
           WHERE
             type = '$2'
             AND (
-              creative_set_id IN (
+              campaign_id IN (
                 SELECT
-                  creative_set_id
+                  campaign_id
                 FROM
-                  creative_set_conversions
+                  campaign_conversions
               )
               OR created_at > $3
             )
@@ -447,11 +472,11 @@ void AdEvents::PurgeExpired(ResultCallback callback) const {
             DELETE FROM
               $1
             WHERE
-              creative_set_id NOT IN (
+              campaign_id NOT IN (
                 SELECT
-                  creative_set_id
+                  campaign_id
                 FROM
-                  creative_set_conversions
+                  campaign_conversions
               )
               AND (
                 (type != 'new_tab_page_ad' AND created_at <= $2)
@@ -581,7 +606,9 @@ void AdEvents::Create(const mojom::DBTransactionInfoPtr& mojom_db_transaction) {
         advertiser_id TEXT,
         segment TEXT,
         target_url TEXT NOT NULL,
-        created_at TIMESTAMP NOT NULL
+        created_at TIMESTAMP NOT NULL,
+        has_order_id INTEGER NOT NULL DEFAULT 0,
+        has_order_value INTEGER NOT NULL DEFAULT 0
       ))");
 
   // Optimize database query for `GetUnexpired`, and `PurgeExpired` from
@@ -624,6 +651,11 @@ void AdEvents::Migrate(const mojom::DBTransactionInfoPtr& mojom_db_transaction,
   CHECK(mojom_db_transaction);
 
   switch (to_version) {
+    case 66: {
+      MigrateToV66(mojom_db_transaction);
+      break;
+    }
+
     default: {
       // No migration needed.
       break;

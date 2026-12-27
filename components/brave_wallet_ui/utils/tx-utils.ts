@@ -20,7 +20,6 @@ import {
   NATIVE_EVM_ASSET_CONTRACT_ADDRESS,
   UNKNOWN_TOKEN_COINGECKO_ID,
 } from '../common/constants/magics'
-import { SwapExchangeProxy } from '../common/constants/registry'
 
 // utils
 import { getLocale } from '../../common/locale'
@@ -30,7 +29,10 @@ import {
   getTypedSolanaTxInstructions,
   TypedSolanaInstructionWithParams,
 } from './solana-instruction-utils'
-import { findTokenByContractAddress } from './asset-utils'
+import {
+  findTokenByChainAndContractAddress,
+  findTokenByContractAddress,
+} from './asset-utils'
 import Amount from './amount'
 import { getCoinFromTxDataUnion, TxDataPresence } from './network-utils'
 import { toProperCase } from './string-utils'
@@ -124,7 +126,7 @@ export interface ParsedTransaction
   erc721TokenId?: string
   intent: string
   chainId: string
-  originInfo?: BraveWallet.OriginInfo | undefined
+  dappOriginInfo?: BraveWallet.OriginInfo | undefined
 
   // Value
   value: string
@@ -152,8 +154,6 @@ export interface ParsedTransaction
   // Swap
   isSwap?: boolean
   swapInfo?: ParsedSwapInfo
-  // sending to 0x Exchange Proxy
-  isSendingToZeroXExchangeProxy: boolean
 
   // Solana Dapp Instructions
   instructions?: TypedSolanaInstructionWithParams[]
@@ -577,10 +577,12 @@ export const findTransactionToken = <
     )
   }
 
-  // Solana Dapps, Filecoin & EVM
-  return findTokenByContractAddress(
-    // tx interacts with the contract address
+  // Solana Dapps, Filecoin & EVM. Match the chain too: the same contract
+  // address can be a watched asset with different decimals on another chain.
+  return findTokenByChainAndContractAddress(
     getTransactionInteractionAddress(tx),
+    tx.chainId,
+    tx.fromAccountId.coin,
     tokensList,
   )
 }
@@ -635,7 +637,12 @@ export const parseSwapInfo = ({
     swapInfo.sourceTokenAddress === NATIVE_EVM_ASSET_CONTRACT_ADDRESS
       ? sourceNativeAsset
       : swapInfo.sourceTokenAddress
-        ? findTokenByContractAddress(swapInfo.sourceTokenAddress, tokensList)
+        ? findTokenByChainAndContractAddress(
+            swapInfo.sourceTokenAddress,
+            swapInfo.sourceChainId,
+            swapInfo.sourceCoin,
+            tokensList,
+          )
           // token not found
           // return a "faked" coin (will need to "discover" it later)
           || ({
@@ -660,8 +667,10 @@ export const parseSwapInfo = ({
     swapInfo.destinationTokenAddress === NATIVE_EVM_ASSET_CONTRACT_ADDRESS
       ? destinationNativeAsset
       : swapInfo.destinationTokenAddress
-        ? findTokenByContractAddress(
+        ? findTokenByChainAndContractAddress(
             swapInfo.destinationTokenAddress,
+            swapInfo.destinationChainId,
+            swapInfo.destinationCoin,
             tokensList,
           )
           // token not found
@@ -829,7 +838,7 @@ export function getTransactionTransferredValue(
     const wei = new Amount(amount)
     return {
       wei,
-      normalized: wei.divideByDecimals(token?.decimals ?? 18),
+      normalized: token ? wei.divideByDecimals(token.decimals) : Amount.empty(),
     }
   }
 
@@ -906,7 +915,6 @@ export function getTransactionTransferredValue(
 
   // Solana
   // Filecoin Txs
-  // to.toLowerCase() === SwapExchangeProxy:
   // ETHSend
   // SolanaSystemTransfer
   // Other
@@ -1660,10 +1668,6 @@ export const getIsRevokeApprovalTx = (tx: TransactionInfo): boolean => {
 }
 
 export const isSwapTransaction = (tx: TransactionInfo) => {
-  if (getTransactionToAddress(tx).toLowerCase() === SwapExchangeProxy) {
-    return true
-  }
-
   const isTxTypeSwap = [
     BraveWallet.TransactionType.ETHSwap,
     BraveWallet.TransactionType.SolanaSwap,
@@ -1978,10 +1982,6 @@ export const parseTransactionWithoutPrices = ({
     transactionNetwork,
   })
 
-  const isSendingToZeroXExchangeProxy =
-    tx.txDataUnion.ethTxData1559?.baseData.to.toLowerCase()
-    === SwapExchangeProxy
-
   const formattedSendCurrencyTotal = getTransactionFormattedSendCurrencyTotal({
     normalizedTransferredValue,
     sourceToken,
@@ -2012,7 +2012,6 @@ export const parseTransactionWithoutPrices = ({
     isEIP1559Transaction,
     isFilecoinTransaction: isFilecoinTransaction(tx),
     isCardanoTransaction: isCardanoTransaction(tx),
-    isSendingToZeroXExchangeProxy,
     isSolanaDappTransaction: isSolanaDappTransaction(tx),
     isSolanaSPLTransaction: isSolanaSplTransaction(tx),
     isSolanaTransaction: isSolanaTransaction(tx),
@@ -2021,7 +2020,7 @@ export const parseTransactionWithoutPrices = ({
     maxPriorityFeePerGas,
     missingGasLimitError,
     nonce: getTransactionNonce(tx),
-    originInfo: tx.originInfo,
+    dappOriginInfo: tx.dappOriginInfo,
     recipient: to,
     recipientLabel: getAddressLabel(to, accounts),
     sameAddressError,
@@ -2114,6 +2113,42 @@ export const isCancelTransaction = (
   return (
     hasZeroValue && hasEmptyData && isSelfSend && hasSubmittedTxWithSameNonce
   )
+}
+
+/**
+ * Detects ERC-721/ERC-1155 `setApprovalForAll(operator, approved)` transactions
+ * that are *granting* approval (approved === true).
+ *
+ * The calldata is decoded in core (eth_data_parser.cc); here we only read the
+ * resulting txType and txArgs, mirroring how every other ERC type is handled.
+ * Revoking approval (approved === false) is intentionally not flagged.
+ */
+export const isSetApprovalForAllTransaction = (
+  tx: Pick<TransactionInfo, 'txType' | 'txArgs'>,
+): boolean => {
+  if (tx.txType !== BraveWallet.TransactionType.ERC721SetApprovalForAll) {
+    return false
+  }
+
+  // txArgs: [address operator, bool approved ("0x1" or "0x0")]
+  const [, approved] = tx.txArgs
+  return approved === '0x1'
+}
+
+/**
+ * Returns the operator address being granted approval in a
+ * `setApprovalForAll` transaction, or an empty string for any other type.
+ */
+export const getSetApprovalForAllOperator = (
+  tx: Pick<TransactionInfo, 'txType' | 'txArgs'>,
+): string => {
+  if (tx.txType !== BraveWallet.TransactionType.ERC721SetApprovalForAll) {
+    return ''
+  }
+
+  // txArgs: [address operator, bool approved]
+  const [operator] = tx.txArgs
+  return operator ?? ''
 }
 
 export const parseTransactionWithPrices = ({
@@ -2214,6 +2249,9 @@ export function getTransactionTypeName(txType: BraveWallet.TransactionType) {
 
     case BraveWallet.TransactionType.ERC721TransferFrom:
       return getLocale(S.BRAVE_WALLET_TRANSACTION_TYPE_NAME_NFT_TRANSFER)
+
+    case BraveWallet.TransactionType.ERC721SetApprovalForAll:
+      return getLocale(S.BRAVE_WALLET_APPROVAL_FOR_ALL_WARNING_TITLE)
 
     case BraveWallet.TransactionType.ETHFilForwarderTransfer:
       return getLocale(S.BRAVE_WALLET_TRANSACTION_TYPE_NAME_FORWARD_FIL)

@@ -6,7 +6,6 @@
 #include "brave/components/brave_wallet/browser/polkadot/polkadot_provider_impl.h"
 
 #include <memory>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -15,6 +14,7 @@
 #include "brave/components/brave_wallet/browser/keyring_service.h"
 #include "brave/components/brave_wallet/browser/polkadot/polkadot_api_impl.h"
 #include "brave/components/brave_wallet/browser/polkadot/polkadot_dapp_utils.h"
+#include "brave/components/brave_wallet/browser/polkadot/polkadot_wallet_service.h"
 #include "components/grit/brave_components_strings.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -39,9 +39,11 @@ mojom::PolkadotProviderErrorBundlePtr InternalError() {
 
 PolkadotProviderImpl::PolkadotProviderImpl(
     KeyringService& keyring_service,
+    PolkadotWalletService& polkadot_wallet_service,
     BraveWalletProviderDelegateFactory delegate_factory,
     const url::Origin& origin)
     : keyring_service_(keyring_service),
+      polkadot_wallet_service_(polkadot_wallet_service),
       delegate_factory_(std::move(delegate_factory)),
       origin_(origin) {
   keyring_service_->AddObserver(
@@ -64,7 +66,7 @@ void PolkadotProviderImpl::RequestPolkadotPermissions(
   // Basically copy-paste what the CardanoProviderImpl is doing for permission
   // requests.
 
-  std::vector<std::string> allowed_accounts;
+  std::vector<mojom::AccountIdPtr> allowed_accounts;
   auto state = EvaluatePermissionsState(allowed_accounts);
 
   switch (state) {
@@ -103,19 +105,15 @@ void PolkadotProviderImpl::RequestPolkadotPermissions(
       delegate_->ShowPanel(origin_);
       return;
 
-    case PermissionCheckResult::kGetAllowedAccountsFailed:
-      return std::move(callback).Run(mojo::NullRemote(), InternalError());
-
     case PermissionCheckResult::kHasAllowedAccounts:
       return OnRequestPolkadotPermissions(std::move(callback),
                                           mojom::RequestPermissionsError::kNone,
-                                          allowed_accounts);
+                                          std::move(allowed_accounts));
 
     case PermissionCheckResult::kNeedsPermissionRequest:
-      auto polkadot_account_ids =
-          GetPolkadotAccountPermissionIdentifiers(keyring_service());
+      auto polkadot_account_ids = GetPolkadotDappAccountIds(keyring_service());
       return delegate_->RequestPermissions(
-          mojom::CoinType::DOT, polkadot_account_ids, origin,
+          polkadot_account_ids, origin,
           base::BindOnce(&PolkadotProviderImpl::OnRequestPolkadotPermissions,
                          weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
   }
@@ -123,7 +121,7 @@ void PolkadotProviderImpl::RequestPolkadotPermissions(
 
 PolkadotProviderImpl::PermissionCheckResult
 PolkadotProviderImpl::EvaluatePermissionsState(
-    std::vector<std::string>& allowed_accounts) {
+    std::vector<mojom::AccountIdPtr>& allowed_accounts) {
   if (!delegate_->IsTabVisible()) {
     return PermissionCheckResult::kTabInactive;
   }
@@ -137,7 +135,7 @@ PolkadotProviderImpl::EvaluatePermissionsState(
     return PermissionCheckResult::kWalletNotCreated;
   }
 
-  auto polkadot_account_ids = GetPolkadotAccountPermissionIdentifiers(keyring);
+  auto polkadot_account_ids = GetPolkadotDappAccountIds(keyring);
   if (polkadot_account_ids.empty()) {
     return PermissionCheckResult::kNoAccounts;
   }
@@ -146,17 +144,11 @@ PolkadotProviderImpl::EvaluatePermissionsState(
     return PermissionCheckResult::kWalletLocked;
   }
 
-  auto allowed_accounts_value =
-      delegate_->GetAllowedAccounts(mojom::CoinType::DOT, polkadot_account_ids);
-  if (!allowed_accounts_value) {
-    return PermissionCheckResult::kGetAllowedAccountsFailed;
-  }
+  allowed_accounts = delegate_->GetAllowedAccounts(polkadot_account_ids);
 
-  if (allowed_accounts_value->empty()) {
+  if (allowed_accounts.empty()) {
     return PermissionCheckResult::kNeedsPermissionRequest;
   }
-
-  allowed_accounts = std::move(*allowed_accounts_value);
 
   return PermissionCheckResult::kHasAllowedAccounts;
 }
@@ -164,7 +156,7 @@ PolkadotProviderImpl::EvaluatePermissionsState(
 void PolkadotProviderImpl::OnRequestPolkadotPermissions(
     EnableCallback callback,
     mojom::RequestPermissionsError error,
-    const std::optional<std::vector<std::string>>& allowed_accounts) {
+    std::vector<mojom::AccountIdPtr> allowed_accounts) {
   if (error != mojom::RequestPermissionsError::kNone) {
     switch (error) {
       case mojom::RequestPermissionsError::kRequestInProgress:
@@ -189,7 +181,8 @@ void PolkadotProviderImpl::OnRequestPolkadotPermissions(
   mojo::PendingRemote<mojom::PolkadotApi> polkadot_api_remote;
   polkadot_api_receivers_.Add(
       std::make_unique<PolkadotApiImpl>(
-          *keyring_service(), delegate_factory_.Run(), std::move(account_id)),
+          *keyring_service(), *polkadot_wallet_service(),
+          delegate_factory_.Run(), std::move(account_id), origin_),
       polkadot_api_remote.InitWithNewPipeAndPassReceiver());
 
   std::move(callback).Run(std::move(polkadot_api_remote), nullptr);
@@ -201,8 +194,13 @@ void PolkadotProviderImpl::Unlocked() {
                                std::move(pending_request_permissions_origin_));
   }
 }
+
 KeyringService* PolkadotProviderImpl::keyring_service() {
   return &keyring_service_.get();
+}
+
+PolkadotWalletService* PolkadotProviderImpl::polkadot_wallet_service() {
+  return &polkadot_wallet_service_.get();
 }
 
 }  // namespace brave_wallet

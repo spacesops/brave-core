@@ -5,9 +5,9 @@
 
 #include "chrome/browser/ui/unload_controller.h"
 
+#include "brave/browser/ui/tabs/brave_tab_prefs.h"
 #include "brave/browser/ui/tabs/shared_pinned_tab_service.h"
 #include "brave/browser/ui/tabs/shared_pinned_tab_service_factory.h"
-#include "brave/components/constants/pref_names.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "components/prefs/pref_service.h"
@@ -38,8 +38,16 @@ namespace sidebar {
 // The web panel is backed by a pinned tab, so it must be closed before the
 // session service and the tab restore service snapshot the window. Otherwise
 // it comes back as an ordinary pinned tab on restore.
-void MaybeCloseWebPanel(BrowserWindowInterface* browser);
+void MaybeCloseWebPanelForShutdown(BrowserWindowInterface* browser);
 
 }  // namespace sidebar
+
+// Defined in brave/browser/workspaces/workspace_service.cc.
+//
+// True when |window| is one the workspaces feature hid in order to show
+// another. Such a window is still open as far as Chromium is concerned, so
+// without this it would count towards IsLastWindow() and make the window the
+// user is actually looking at look like it is not the last one.
+bool IsWindowPutAwayByWorkspaces(BrowserWindowInterface* window);
 
 #include <chrome/browser/ui/unload_controller.cc>

@@ -1,20 +1,28 @@
 diff --git a/chrome/browser/ui/android/bottombar/BUILD.gn b/chrome/browser/ui/android/bottombar/BUILD.gn
-index 1068fb1c5dcb8f181ab3a63609afd4045d08b765..6ecef5ea56d8bfb61bc3814485dd7b07b01dde3c 100644
+index 7e9e983b97eba91bf9d3ab63c7ecb17007cbfbfe..c6cc8968969f7af8f938a10746744c5058458f2e 100644
 --- a/chrome/browser/ui/android/bottombar/BUILD.gn
 +++ b/chrome/browser/ui/android/bottombar/BUILD.gn
-@@ -33,6 +33,7 @@ android_library("config_java") {
-   sources = [ "java/src/org/chromium/chrome/browser/ui/bottombar/BottomBarConfigUtils.java" ]
-   deps = [
-     "//base:build_info_java",
+@@ -40,6 +40,7 @@ android_library("config_java") {
+     "//base:metrics_java",
+     "//base:resetters_java",
+     "//base:tristate_java",
 +    "//brave/browser/ui/android/bottombar:prefs_java",
      "//build/android:build_java",
      "//chrome/browser/flags:java",
      "//chrome/browser/preferences:java",
-@@ -58,6 +59,7 @@ android_library("metrics_java") {
+@@ -67,6 +68,7 @@ android_library("metrics_java") {
  
  android_library("java") {
    sources = [
 +    "//brave/browser/ui/android/bottombar/java/src/org/chromium/chrome/browser/ui/bottombar/BraveBottomBarButtonManager.java",
-     "java/src/org/chromium/chrome/browser/ui/bottombar/AiModeActionCoordinator.java",
      "java/src/org/chromium/chrome/browser/ui/bottombar/AppMenuActionButtonBinder.java",
      "java/src/org/chromium/chrome/browser/ui/bottombar/BottomBar.java",
+     "java/src/org/chromium/chrome/browser/ui/bottombar/BottomBarActionEligibility.java",
+@@ -147,6 +149,7 @@ android_library("container_java") {
+     ":java_resources",
+     "//base:base_java",
+     "//base:supplier_java",
++    "//brave/browser/ui/android/bottombar:java",
+     "//build/android:build_java",
+     "//chrome/browser/browser_controls/android:java",
+     "//chrome/browser/omaha/android:ui_java",

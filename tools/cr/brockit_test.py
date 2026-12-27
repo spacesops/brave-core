@@ -6,8 +6,11 @@
 
 from __future__ import annotations
 
+import argparse
+import itertools
 import os
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 import shutil
@@ -851,6 +854,67 @@ class BrockitTest(unittest.TestCase):
         self.assertNotIn('not_l10n.txt', committed_files)
 
 
+class OrphanedOverridesTest(unittest.TestCase):
+    """Tests for `find_orphaned_overrides`."""
+
+    def setUp(self):
+        self.repo = FakeChromiumRepo()
+        self.repo.setup()
+        self.addCleanup(self.repo.cleanup)
+        chromium = self.repo.chromium
+        for path in ('a/kept.cc', 'a/gone.cc', 'a/moved.h', 'b/other.cc'):
+            self.repo.write_and_stage_file(path, f'// {path}\n', chromium)
+        self.repo.commit('Add files', chromium)
+        self.repo.add_tag('1.0.0.1')
+        for path in ('a/kept.cc', 'a/gone.cc', 'a/moved.h', 'gen/made.cc'):
+            self.repo.write_and_stage_file(
+                f'chromium_src/{path}',
+                f'#include "src/{path}"\n',
+                self.repo.brave,
+            )
+        self.repo.commit('Add overrides', self.repo.brave)
+
+    def _git(self, *args: str) -> str:
+        return self.repo._run_git_command(list(args), self.repo.chromium)
+
+    def test_groups_renamed_and_deleted_overrides_by_culprit(self):
+        chromium = self.repo.chromium
+        self.repo.delete_file('a/gone.cc', chromium)
+        self.repo.delete_file('b/other.cc', chromium)
+        deleted = self.repo.commit('Delete gone', chromium)
+        (chromium / 'c').mkdir()
+        self._git('mv', 'a/moved.h', 'c/moved.h')
+        moved = self.repo.commit('Move moved', chromium)
+        self.repo.add_tag('1.0.0.2')
+
+        groups = brockit.find_orphaned_overrides('1.0.0.1', '1.0.0.2')
+
+        self.assertEqual(list(groups), [deleted, moved])
+        details, orphans = groups[deleted]
+        self.assertIn('Delete gone', details)
+        self.assertNotIn('a/gone.cc', details)
+        self.assertEqual(
+            orphans,
+            [brockit.OrphanedOverride(Path('chromium_src/a/gone.cc'), deleted)],
+        )
+        self.assertEqual(
+            groups[moved][1],
+            [
+                brockit.OrphanedOverride(
+                    Path('chromium_src/a/moved.h'), moved, 'c/moved.h'
+                )
+            ],
+        )
+
+    def test_nothing_when_no_overridden_file_goes(self):
+        self.repo.delete_file('b/other.cc', self.repo.chromium)
+        self.repo.commit('Delete other', self.repo.chromium)
+        self.repo.add_tag('1.0.0.2')
+        self.assertEqual(
+            brockit.find_orphaned_overrides('1.0.0.1', '1.0.0.2'), {}
+        )
+
+
 class MarkChangeTaskTest(unittest.TestCase):
     """Tests for the `reassign` and `drop` change-marking commands."""
 
@@ -899,6 +963,82 @@ class MarkChangeTaskTest(unittest.TestCase):
         )
         with self.assertRaises(brockit.InvalidInputException):
             brockit.Drop().execute(change='HEAD')
+
+    def test_drop_revert_carries_the_revert(self):
+        """`--revert` reverts the target in the `drop!` commit: the tree goes
+        back to before the target, even with later commits in between."""
+        short_hash = self._make_target('A change to drop')
+        full_hash = self._git('rev-parse', 'HEAD')
+        self.fake_chromium_src.write_and_stage_file(
+            'later.txt', 'later', self.brave
+        )
+        self.fake_chromium_src.commit('A later change', self.brave)
+
+        brockit.Drop(revert=True).execute(change=short_hash)
+
+        self.assertEqual(
+            self._git('log', '-1', '--format=%B').strip(),
+            f'drop!{short_hash}! A change to drop\n\n'
+            f'This reverts commit {full_hash}.',
+        )
+        self.assertEqual(
+            self._git('diff', '--name-only', f'{full_hash}~1', 'HEAD'),
+            'later.txt',
+        )
+        self.assertEqual(self._git('status', '--porcelain'), '')
+
+    def test_drop_revert_also_reverts_the_target_fixups(self):
+        """The target's `fixup!` commits are reverted with it; a
+        message-only `amend!` has nothing to revert and isn't listed."""
+        short_hash = self._make_target('A change to drop')
+        full_hash = self._git('rev-parse', 'HEAD')
+        self.fake_chromium_src.write_and_stage_file(
+            'foo.txt', 'fixed', self.brave
+        )
+        self.fake_chromium_src.commit('fixup! A change to drop', self.brave)
+        fixup = self._git('rev-parse', 'HEAD')
+        self._git(
+            'commit',
+            '-q',
+            '--allow-empty',
+            '-m',
+            'amend! A change to drop\n\nA better message',
+        )
+        self.fake_chromium_src.write_and_stage_file(
+            'later.txt', 'later', self.brave
+        )
+        self.fake_chromium_src.commit('A later change', self.brave)
+
+        brockit.Drop(revert=True).execute(change=short_hash)
+
+        self.assertEqual(
+            self._git('log', '-1', '--format=%B').strip(),
+            f'drop!{short_hash}! A change to drop\n\n'
+            f'This reverts commit {full_hash}.\n\n'
+            'It also reverts its fixups:\n'
+            f'{fixup[:12]} fixup! A change to drop',
+        )
+        self.assertEqual(
+            self._git('diff', '--name-only', f'{full_hash}~1', 'HEAD'),
+            'later.txt',
+        )
+        self.assertEqual(self._git('status', '--porcelain'), '')
+
+    def test_drop_revert_conflict_commits_nothing(self):
+        """A revert that conflicts with a later commit is aborted, and the
+        branch is left as it was."""
+        short_hash = self._make_target('A change to drop')
+        self.fake_chromium_src.write_and_stage_file(
+            'foo.txt', 'changed again', self.brave
+        )
+        self.fake_chromium_src.commit('A later change', self.brave)
+        head = self._git('rev-parse', 'HEAD')
+
+        with self.assertRaises(brockit.InvalidInputException):
+            brockit.Drop(revert=True).execute(change=short_hash)
+
+        self.assertEqual(self._git('rev-parse', 'HEAD'), head)
+        self.assertEqual(self._git('status', '--porcelain'), '')
 
 
 # The CI labels every PR opened by `GitHubIssue` must carry. They are stored
@@ -1796,6 +1936,510 @@ class MergeTest(unittest.TestCase):
 
         with self.assertRaises(brockit.InvalidInputException):
             brockit.Merge.create().execute(dry_run=True)
+
+
+class RebasePlanTest(unittest.TestCase):
+    """Tests for `RebasePlan`."""
+
+    def setUp(self):
+        self.fake_chromium_src = FakeChromiumRepo()
+        self.fake_chromium_src.setup()
+        self.addCleanup(self.fake_chromium_src.cleanup)
+        self.brave = self.fake_chromium_src.brave
+        self.fake_chromium_src.update_brave_version('151.0.7049.1')
+        self.base = self._git('rev-parse', 'HEAD')
+        self._git('checkout', '-b', 'cr149')
+        self.fake_chromium_src.update_brave_version('152.0.7204.1')
+
+    def _git(self, *args: str) -> str:
+        return self.fake_chromium_src._run_git_command(list(args), self.brave)
+
+    def _commit(self, *subjects: str) -> None:
+        for subject in subjects:
+            self.fake_chromium_src.commit_empty(subject, self.brave)
+
+    def _capture(self, **kwargs) -> brockit.RebasePlan:
+        head = self._git('rev-parse', 'HEAD')
+        plan = brockit.RebasePlan.capture(self.base, 'cr149', **kwargs)
+        # Capturing never touches the branch.
+        self.assertEqual(self._git('rev-parse', 'HEAD'), head)
+        self.assertFalse(brockit.repository.brave.is_rebase_in_progress())
+        return plan
+
+    @staticmethod
+    def _subject(entry) -> str:
+        # `<command> <hash> # <subject>[ # <note>]`
+        return entry.out.split('#', 2)[1].strip()
+
+    def _commands(self, entries: list) -> list[tuple[str, str]]:
+        return [(entry.command, self._subject(entry)) for entry in entries]
+
+    def test_current_plan_lists_the_branch_in_order(self):
+        self._commit('[cr149] Feature A', 'fixup! [cr149] Feature A')
+        plan = self._capture()
+        self.assertEqual(
+            [self._subject(entry) for entry in plan.current][-2:],
+            ['[cr149] Feature A', 'fixup! [cr149] Feature A'],
+        )
+        self.assertTrue(all(e.command == 'pick' for e in plan.current))
+
+    def test_canonical_branch_does_not_change(self):
+        self._commit('[cr149] Feature A')
+        plan = self._capture(pinned_squashed=True)
+        self.assertFalse(plan.changes)
+        self.assertEqual(
+            self._commands(plan.current), self._commands(plan.rewritten)
+        )
+
+    def test_autosquash_changes_a_pending_fixup(self):
+        self._commit('[cr149] Feature A', 'fixup! [cr149] Feature A')
+        plan = self._capture()
+        self.assertTrue(plan.changes)
+        self.assertEqual(
+            self._commands(plan.rewritten)[-1],
+            ('fixup', 'fixup! [cr149] Feature A'),
+        )
+
+    def test_pinned_squashed_squashes_minor_bumps(self):
+        bump = 'Update from Chromium 152.0.7204.1 to Chromium 152.0.7204.2.'
+        self._commit(bump)
+        self.assertFalse(self._capture().changes)
+        plan = self._capture(pinned_squashed=True)
+        self.assertTrue(plan.changes)
+        self.assertIn(('squash', bump), self._commands(plan.rewritten))
+
+    def test_discard_recyclable_drops_regen_commits(self):
+        self._commit(
+            'Update patches from Chromium 152.0.7204.1 to '
+            'Chromium 152.0.7204.2.'
+        )
+        self.assertFalse(self._capture().changes)
+        plan = self._capture(discard_recyclable=True)
+        self.assertTrue(plan.changes)
+        self.assertEqual(len(plan.rewritten), len(plan.current) - 1)
+
+    def test_wip_commits_are_kept(self):
+        self._commit('[cr149] Feature A', '[cr149][WIP] Not done yet')
+        self.assertFalse(self._capture(pinned_squashed=True).changes)
+
+
+class RebaseDryRunTest(unittest.TestCase):
+    """Tests for `rebase --dry-run`."""
+
+    def setUp(self):
+        self.fake_chromium_src = FakeChromiumRepo()
+        self.fake_chromium_src.setup()
+        self.addCleanup(self.fake_chromium_src.cleanup)
+        self.brave = self.fake_chromium_src.brave
+        self.remote = self.fake_chromium_src.remote / 'brave'
+        # A `cr149` branch on `origin/master`, with its single version bump.
+        self.fake_chromium_src.create_brave_remote()
+        self._git(
+            'config', 'receive.denyCurrentBranch', 'ignore', repo=self.remote
+        )
+        self.fake_chromium_src.update_brave_version('151.0.7049.1')
+        self._git('push', '--force', 'origin', 'HEAD:master')
+        self._git('checkout', '-b', 'cr149')
+        self._git('branch', '--set-upstream-to=origin/master')
+        self.fake_chromium_src.update_brave_version('152.0.7204.1')
+
+    def _git(self, *args: str, repo: Path | None = None) -> str:
+        return self.fake_chromium_src._run_git_command(
+            list(args), repo or self.brave
+        )
+
+    def _dry_run(self, **kwargs) -> None:
+        head = self._git('rev-parse', 'HEAD')
+        try:
+            brockit.Rebase().execute(dry_run=True, **kwargs)
+        finally:
+            # Nothing is rebased, either way.
+            self.assertEqual(self._git('rev-parse', 'HEAD'), head)
+            self.assertFalse(brockit.repository.brave.is_rebase_in_progress())
+
+    def test_canonical_branch_needs_no_rebase(self):
+        self.fake_chromium_src.commit_empty('[cr149] Feature A', self.brave)
+        self._dry_run(squash_minor_bumps=True)
+
+    def test_unsquashed_minor_bumps_need_a_rebase(self):
+        self.fake_chromium_src.commit_empty(
+            'Update from Chromium 152.0.7204.1 to Chromium 152.0.7204.2.',
+            self.brave,
+        )
+        with self.assertRaises(brockit.RebaseNeededException):
+            self._dry_run(squash_minor_bumps=True)
+
+    def test_minor_bumps_stay_without_squash_minor_bumps(self):
+        self.fake_chromium_src.commit_empty(
+            'Update from Chromium 152.0.7204.1 to Chromium 152.0.7204.2.',
+            self.brave,
+        )
+        self._dry_run()
+
+    def test_pending_fixup_needs_a_rebase(self):
+        self.fake_chromium_src.commit_empty('[cr149] Feature A', self.brave)
+        self.fake_chromium_src.commit_empty(
+            'fixup! [cr149] Feature A', self.brave
+        )
+        with self.assertRaises(brockit.RebaseNeededException):
+            self._dry_run(squash_minor_bumps=True)
+
+    def test_commit_with_another_branchs_tag_needs_a_rebase(self):
+        self.fake_chromium_src.commit_empty('[cr150] Feature A', self.brave)
+        with self.assertRaises(brockit.RebaseNeededException):
+            self._dry_run(squash_minor_bumps=True)
+        self._dry_run()
+
+    def test_wip_commit_needs_no_rebase(self):
+        self.fake_chromium_src.commit_empty('[cr149] Feature A', self.brave)
+        self.fake_chromium_src.commit_empty(
+            '[cr149][WIP] Not done yet', self.brave
+        )
+        self._dry_run(squash_minor_bumps=True)
+
+    def test_commits_before_the_branch_start_need_a_rebase(self):
+        """The rebase takes the branch's commits from before its bump, not
+        from the merge-base, so it drops a commit ahead of the bump."""
+        self._git('checkout', '-B', 'cr149', 'origin/master')
+        self._git('branch', '--set-upstream-to=origin/master')
+        self.fake_chromium_src.commit_empty('Stray', self.brave)
+        self.fake_chromium_src.update_brave_version('152.0.7204.1')
+        with self.assertRaises(brockit.RebaseNeededException) as caught:
+            self._dry_run(squash_minor_bumps=True)
+        self.assertIn('not ', str(caught.exception))
+
+    def test_moved_base_needs_a_rebase(self):
+        self.fake_chromium_src.commit_empty('[cr149] Feature A', self.brave)
+        self._git('checkout', '-b', '_tmp_upstream', 'origin/master')
+        self.fake_chromium_src.commit_empty('Upstream change', self.brave)
+        self._git('push', 'origin', 'HEAD:master')
+        self._git('fetch', 'origin')
+        self._git('checkout', 'cr149')
+        with self.assertRaises(brockit.RebaseNeededException):
+            self._dry_run(squash_minor_bumps=True)
+
+    def _main(self, outcome: Exception | None) -> int:
+        with (
+            patch.object(sys, 'argv', ['brockit.py', 'rebase', '--dry-run']),
+            patch.object(brockit.Rebase, 'execute', side_effect=outcome),
+        ):
+            return brockit.main()
+
+    def test_exit_codes_tell_a_needed_rebase_from_a_failure(self):
+        self.assertEqual(self._main(None), 0)
+        self.assertEqual(
+            self._main(brockit.RebaseNeededException('needs a rebase')), 2
+        )
+        self.assertEqual(
+            self._main(brockit.InvalidInputException('no upstream')), 1
+        )
+
+
+class FetchChromiumDashVersionTest(unittest.TestCase):
+    """Tests for `fetch_chromium_dash_version`, and its retries."""
+
+    def setUp(self):
+        self.requests = 0
+
+    @staticmethod
+    def _reply(version: str | None = '158.0.8127.4', status: int = 200):
+        reply = MagicMock(status_code=status)
+        reply.json.return_value = [{'version': version}] if version else []
+        if status >= 400:
+            reply.raise_for_status.side_effect = brockit.requests.HTTPError(
+                f'{status}', response=reply
+            )
+        return reply
+
+    def _fetch(self, *replies):
+        """Fetches `beta` with ChromiumDash answering *replies* in order, and
+        a release for every request after them."""
+        answers = itertools.chain(replies, itertools.repeat(self._reply()))
+        with (
+            patch.object(
+                brockit.requests, 'get', side_effect=answers
+            ) as request,
+            patch.object(brockit.time, 'sleep') as sleep,
+        ):
+            try:
+                return brockit.fetch_chromium_dash_version('beta'), sleep
+            finally:
+                self.requests = request.call_count
+
+    def test_highest_version_across_platforms(self):
+        version, sleep = self._fetch(self._reply('158.0.8127.2'))
+        self.assertEqual(version, brockit.Version('158.0.8127.4'))
+        self.assertEqual(self.requests, 5)
+        sleep.assert_not_called()
+
+    def test_transient_failures_are_retried(self):
+        version, sleep = self._fetch(
+            brockit.requests.ConnectionError('reset'),
+            self._reply(status=503),
+        )
+        self.assertEqual(version, brockit.Version('158.0.8127.4'))
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [5, 10])
+
+    def test_a_reply_without_a_release_is_retried(self):
+        version, sleep = self._fetch(self._reply(version=None))
+        self.assertEqual(version, brockit.Version('158.0.8127.4'))
+        sleep.assert_called_once_with(5)
+
+    def test_gives_up_after_three_tries(self):
+        with self.assertRaises(brockit.BadOutcomeException):
+            self._fetch(*[brockit.requests.Timeout('slow')] * 3)
+        self.assertEqual(self.requests, 3)
+
+    def test_client_errors_are_not_retried(self):
+        with self.assertRaises(brockit.BadOutcomeException):
+            self._fetch(self._reply(status=404))
+        self.assertEqual(self.requests, 1)
+
+
+class ShowTest(unittest.TestCase):
+    def setUp(self):
+        self.solved_refs: list[str] = []
+
+    def _show(self, **kwargs) -> list[str]:
+        args = argparse.Namespace(
+            package_version=None,
+            from_ref_value=None,
+            from_ref_hash=None,
+            log_link=False,
+            chromium_version_label=None,
+            gerrit_ccs=None,
+        )
+        for key, value in kwargs.items():
+            setattr(args, key, value)
+        with (
+            patch.object(
+                brockit, '_solve_brave_ref', side_effect=lambda ref: ref
+            ) as solve,
+            patch.object(
+                brockit.Version,
+                'from_git',
+                side_effect=lambda ref: f'version-at-{ref}',
+            ),
+            patch.object(brockit.console, 'print') as print_mock,
+        ):
+            brockit.show(args)
+        self.solved_refs = [c.args[0] for c in solve.call_args_list]
+        return [c.args[0] for c in print_mock.call_args_list]
+
+    def test_package_version_at_ref(self):
+        self.assertEqual(
+            self._show(package_version='origin/master'),
+            ['upstream version: version-at-origin/master'],
+        )
+        self.assertEqual(self.solved_refs, ['origin/master'])
+
+    def test_package_version_not_requested(self):
+        self.assertEqual(self._show(), [])
+
+    def test_from_ref_hash_prints_the_full_hash(self):
+        brave = MagicMock(run_git=lambda *args: f'full-{args[-1]}')
+        with patch.object(brockit.repository, 'brave', brave):
+            lines = self._show(from_ref_hash='@previous-major')
+        self.assertEqual(['base commit: full-@previous-major'], lines)
+        self.assertEqual(self.solved_refs, ['@previous-major'])
+
+    def test_gerrit_ccs_are_the_staff_of_the_major(self):
+        """The same people the pull request is assigned to, by Gerrit
+        username, alternating with the major's parity."""
+        self.assertEqual(
+            self._show(gerrit_ccs=160),
+            ['gerrit ccs: cdesouza,erogul,alexey'],
+        )
+        self.assertEqual(
+            self._show(gerrit_ccs=159),
+            ['gerrit ccs: cdesouza,mkarolinskiy,artem'],
+        )
+
+
+class RebaseHookTest(unittest.TestCase):
+    """`--internal-rebase-*` flags parse strictly, so a step this Brockit
+    doesn't know fails rather than passing for done."""
+
+    def assert_rejected(self, argv: list[str]) -> None:
+        with patch('sys.stderr'), self.assertRaises(SystemExit) as raised:
+            brockit.RebaseHook.parse(argv)
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_rejects_an_unknown_flag(self):
+        self.assert_rejected(
+            ['--internal-rebase-carry-change-id=aaa', '--internal-rebase-new']
+        )
+
+    def test_rejects_an_abbreviated_flag(self):
+        self.assert_rejected(
+            [
+                '--internal-rebase-plan-squash',
+                '--internal-rebase-crash-sequence-editor=vi',
+                'todo',
+            ]
+        )
+
+    def test_carry_change_id_runs_without_a_file(self):
+        args = brockit.RebaseHook.parse(
+            ['--internal-rebase-carry-change-id=aaa,bbb']
+        )
+        self.assertEqual(args.internal_rebase_carry_change_id, 'aaa,bbb')
+        self.assertIsNone(args.file)
+
+    def test_plan_rewrite_takes_the_todo_file(self):
+        args = brockit.RebaseHook.parse(
+            [
+                '--internal-rebase-plan-squash-pinned',
+                '--internal-rebase-crash-sequence-editor=vi',
+                'path/to/git-rebase-todo',
+            ]
+        )
+        self.assertTrue(args.internal_rebase_plan_squash_pinned)
+        self.assertEqual(args.file, Path('path/to/git-rebase-todo'))
+
+    def test_plan_rewrite_needs_a_crash_editor(self):
+        self.assert_rejected(['--internal-rebase-plan-squash-pinned', 'todo'])
+
+    def test_message_fix_needs_the_message_file(self):
+        self.assert_rejected(
+            [
+                '--internal-rebase-fix-message',
+                '--internal-rebase-crash-msg-editor=vi',
+            ]
+        )
+
+    def test_capture_needs_a_destination(self):
+        self.assert_rejected(['--internal-rebase-capture-plan', 'todo'])
+
+    def test_brockit_exits_with_an_error_on_an_unknown_flag(self):
+        result = subprocess.run(
+            [sys.executable, brockit.__file__, '--internal-rebase-new'],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('--internal-rebase-new', result.stderr)
+
+
+class ChangeIdGenTest(unittest.TestCase):
+    def setUp(self):
+        self.repo = FakeChromiumRepo()
+        self.repo.setup()
+        self.addCleanup(self.repo.cleanup)
+        self.repo.update_brave_version('1.0.0.0')
+        self._git('checkout', '-q', '-b', 'cr2')
+
+    def _git(self, *args: str) -> str:
+        return self.repo._run_git_command(list(args), self.repo.brave)
+
+    def _commit(self, message: str, name: str | None = None) -> str:
+        if name is None:
+            self._git('commit', '-q', '--allow-empty', '-m', message)
+        else:
+            self.repo.write_and_stage_file(name, f'{name}\n', self.repo.brave)
+            self._git('commit', '-q', '-m', message)
+        return self._git('rev-parse', 'HEAD')
+
+    def _messages(self) -> list[str]:
+        # Unstripped, as `_git` strips what git prints.
+        return [
+            subprocess.run(
+                ['git', 'cat-file', 'commit', commit],
+                cwd=self.repo.brave,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.split('\n\n', 1)[1]
+            for commit in self._git(
+                'rev-list', '--reverse', 'master..HEAD'
+            ).splitlines()
+        ]
+
+    def test_adds_change_ids_only_where_missing(self):
+        bump = self.repo.update_brave_version('2.0.0.0')
+        bump_subject = self._git('log', '-1', '--format=%s', bump)
+        plain = self._commit('Add own.txt\n\nWith a body.', 'own.txt')
+        self._commit('Add kept.txt\n\nChange-Id: I' + 'a' * 40, 'kept.txt')
+        self._commit('fixup! Add own.txt', 'fixup.txt')
+        self._commit(f'drop!{plain[:12]}! Add own.txt')
+        self._commit(f'reassign!{plain[:12]}! Add own.txt')
+        trees = self._git('log', '--format=%T %an %ae %ad', 'master..HEAD')
+        self.repo.write_file('dirty.txt', 'dirty\n', self.repo.brave)
+
+        brockit.ChangeIdGen().execute(to_ref='master')
+
+        derived = brockit.pinned_commits.derived_change_id('cr2', bump_subject)
+        self.assertIsNotNone(derived)
+        plain_id = brockit.rebase.new_change_id(
+            plain, 'Add own.txt\n\nWith a body.'
+        )
+        self.assertEqual(
+            self._messages(),
+            [
+                f'{bump_subject}\n\nChange-Id: {derived}\n',
+                f'Add own.txt\n\nWith a body.\n\nChange-Id: {plain_id}\n',
+                'Add kept.txt\n\nChange-Id: I' + 'a' * 40 + '\n',
+                'fixup! Add own.txt\n',
+                f'drop!{plain[:12]}! Add own.txt\n',
+                f'reassign!{plain[:12]}! Add own.txt\n',
+            ],
+        )
+        self.assertEqual(
+            self._git('log', '--format=%T %an %ae %ad', 'master..HEAD'), trees
+        )
+        self.assertEqual(
+            (self.repo.brave / 'dirty.txt').read_text(encoding='utf-8'),
+            'dirty\n',
+        )
+
+        head = self._git('rev-parse', 'HEAD')
+        brockit.ChangeIdGen().execute(to_ref='master')
+        self.assertEqual(self._git('rev-parse', 'HEAD'), head)
+
+    _UPSTREAM_ID = 'I' + 'c' * 40
+
+    def _culprit_message(self, indent: str) -> str:
+        culprit = 'd' * 40
+        return (
+            'Follow upstream\n\nChromium changes:\n'
+            f'https://chromium.googlesource.com/chromium/src/+/{culprit}\n\n'
+            f'commit {culprit}\n'
+            'Author: Someone <someone@chromium.org>\n'
+            'Date:   Mon Nov 9 10:06:38 2026 -0800\n\n'
+            f'{indent}Upstream change\n\n'
+            f'{indent}Change-Id: {self._UPSTREAM_ID}'
+        )
+
+    def test_indents_culprits_quoted_without_it(self):
+        self.repo.update_brave_version('2.0.0.0')
+        commit = self._commit(self._culprit_message(''), 'own.txt')
+
+        brockit.ChangeIdGen().execute(to_ref='master')
+
+        indented = self._culprit_message('    ')
+        change_id = brockit.rebase.new_change_id(commit, indented)
+        self.assertEqual(
+            self._messages()[-1], f'{indented}\n\nChange-Id: {change_id}\n'
+        )
+
+    def test_rebase_steps_indent_culprits_quoted_without_it(self):
+        """`brockit rebase`'s plan counts such a commit as having no
+        Change-Id, and its `exec` step indents the quote and gives one."""
+        self.repo.update_brave_version('2.0.0.0')
+        commit = self._commit(self._culprit_message(''), 'own.txt')
+        self.assertFalse(brockit.Rebase.has_change_id(commit))
+
+        brockit.Rebase.carry_change_id([commit])
+
+        indented = self._culprit_message('    ')
+        change_id = brockit.rebase.new_change_id(commit, indented)
+        self.assertEqual(
+            self._messages()[-1], f'{indented}\n\nChange-Id: {change_id}\n'
+        )
+        self.assertTrue(
+            brockit.Rebase.has_change_id(self._git('rev-parse', 'HEAD'))
+        )
 
 
 if __name__ == '__main__':

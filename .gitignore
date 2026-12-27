@@ -25,6 +25,11 @@ vendor/omaha/
 node_modules/
 patches/**/*.patchinfo
 /tools/recipes/.recipe_deps/
+# Logs and reports of tools/cr/autolift runs.
+/.autolift/
+/third_party/android_deps/libs/com_android_tools_common/
+/third_party/android_deps/libs/com_android_tools_layoutlib_layoutlib_api/
+/third_party/android_deps/libs/com_android_tools_sdk_common/
 /third_party/argon2/src
 /third_party/boringtun/.cargo-home/
 /third_party/boringtun/target/
@@ -45,12 +50,14 @@ patches/**/*.patchinfo
 /third_party/node/win/
 /third_party/node/*.tar.gz
 /third_party/opengrep/bin/
+/third_party/pixz/
 /third_party/wintun/
 /third_party/ast-grep-intermediate/
 /third_party/ast-grep-src/
 /third_party/tree-sitter-gn-src/
 /third_party/ast-grep/ast-grep-*
 /third_party/updater/mac/
+/third_party/updater/omaha3/
 *.xcodeproj
 !/ios/brave-ios/App/*.xcodeproj
 *.swp
@@ -112,9 +119,11 @@ buildServer.json
 .claude/CLAUDE.md
 .claude/worktrees/
 
-# Generated agent-skill discovery dir. Source of truth is agents/skills/;
-# .claude/skills/ is populated with symlinks by agents/skills/setup.py on sync.
+# Generated agent-skill discovery dirs. Source of truth is agents/skills/;
+# .claude/skills/ and .agents/skills/ are populated with symlinks by
+# agents/skills/setup.py on sync.
 .claude/skills/
+.agents/skills/
 
 # Skill-eval harness scratch (harvested results, python caches).
 agents/testing/.last_run/

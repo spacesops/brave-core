@@ -1,8 +1,8 @@
 diff --git a/components/private_ai/features.cc b/components/private_ai/features.cc
-index 19098ac71a00026d56b622a373e900011e650a09..43622ebfe22e8c0d15675b3bdcb6347058bf17ab 100644
+index ac2b9a5b9800ce08097c127b73e496b891b6929d..3c09e3f047a73a68a0162e402ad826f7648b9d76 100644
 --- a/components/private_ai/features.cc
 +++ b/components/private_ai/features.cc
-@@ -9,7 +9,13 @@
+@@ -11,7 +11,13 @@
  
  namespace private_ai {
  

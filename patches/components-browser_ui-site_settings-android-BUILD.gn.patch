@@ -1,8 +1,8 @@
 diff --git a/components/browser_ui/site_settings/android/BUILD.gn b/components/browser_ui/site_settings/android/BUILD.gn
-index 273fb740be3f97fdcd946a6f31528244d0e39fda..6af485297b4de97a15c6c5914b39a482c093d5bc 100644
+index 0cffab4031da7af71164f7bfd681cb33d4995912..7e86887e3d7f3486eda717a4903e1099430b1664 100644
 --- a/components/browser_ui/site_settings/android/BUILD.gn
 +++ b/components/browser_ui/site_settings/android/BUILD.gn
-@@ -111,6 +111,7 @@ android_library("java") {
+@@ -110,6 +110,7 @@ android_library("java") {
      "java/src/org/chromium/components/browser_ui/site_settings/WebsitePreferenceBridge.java",
      "java/src/org/chromium/components/browser_ui/site_settings/WebsiteRowPreference.java",
    ]
@@ -10,7 +10,7 @@ index 273fb740be3f97fdcd946a6f31528244d0e39fda..6af485297b4de97a15c6c5914b39a482
  
    resources_package = "org.chromium.components.browser_ui.site_settings"
    deps = [
-@@ -155,6 +156,7 @@ android_library("java") {
+@@ -154,6 +155,7 @@ android_library("java") {
      "//ui/android:ui_utils_java",
      "//url:gurl_java",
    ]

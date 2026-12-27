@@ -7,18 +7,24 @@
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "brave/browser/ui/bookmark/bookmark_helper.h"
 #include "brave/browser/ui/browser_commands.h"
 #include "brave/browser/ui/split_view/split_view_features.h"
+#include "brave/browser/ui/views/brave_layout_provider.h"
 #include "brave/browser/ui/views/frame/brave_browser_view.h"
+#include "brave/browser/ui/views/frame/split_view/brave_contents_container_outline.h"
 #include "brave/browser/ui/views/frame/split_view/brave_contents_container_view.h"
 #include "brave/browser/ui/views/frame/split_view/brave_multi_contents_view.h"
 #include "brave/browser/ui/views/frame/split_view/brave_multi_contents_view_mini_toolbar.h"
+#include "brave/browser/ui/views/tabs/brave_tab_strip_layout_helper.h"
 #include "brave/common/pref_names.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/search/search.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -31,14 +37,13 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
-#include "chrome/browser/ui/views/frame/multi_contents_background_view.h"
+#include "chrome/browser/ui/views/frame/contents_capture_border_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_resize_area.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h"
 #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
-#include "chrome/browser/ui/webui/ntp/new_tab_ui.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -62,6 +67,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkRegion.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/compositor/layer.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
@@ -71,10 +77,16 @@
 #include "ui/views/border.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/layout/layout_provider.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
 namespace {
+
+constexpr int kSplitViewDividerThickness =
+    MultiContentsResizeArea::kHandleResizeAxisSize +
+    MultiContentsResizeArea::kHandleResizeAxisPadding;
+
 ui::MouseEvent GetDummyEvent() {
   return ui::MouseEvent(ui::EventType::kMousePressed, gfx::PointF(),
                         gfx::PointF(), base::TimeTicks::Now(), 0, 0);
@@ -369,7 +381,7 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, BraveMultiContentsViewTest) {
   EXPECT_FALSE(
       browser_view->top_container_separator_for_testing()->GetVisible());
   EXPECT_TRUE(split_view_separator()->GetVisible());
-  EXPECT_EQ(kRoundedCornersContentsViewMargin,
+  EXPECT_EQ(kSplitViewDividerThickness,
             split_view_separator()->GetPreferredSize().width());
 
   // Check corner radius.
@@ -382,8 +394,14 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, BraveMultiContentsViewTest) {
       multi_contents_view->contents_container_views_for_testing()[1]);
   ASSERT_TRUE(start_contents_container_view);
   ASSERT_TRUE(end_contents_container_view);
-  EXPECT_FALSE(
-      multi_contents_view->background_view_for_testing()->GetVisible());
+
+  // The capture border has to keep the highest z-order, which
+  // ContentsContainerView::GetChildrenInZOrder() only DCHECKs. Brave inserts
+  // the reader mode toolbar ahead of it, so assert the invariant here too.
+  EXPECT_EQ(start_contents_container_view->children().back(),
+            start_contents_container_view->capture_contents_border_view());
+  EXPECT_EQ(end_contents_container_view->children().back(),
+            end_contents_container_view->capture_contents_border_view());
 
   // Brave zeroes kSplitViewContentInset via chromium_src so that
   // MultiContentsView doesn't add insets — padding is handled by Brave's
@@ -394,33 +412,69 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, BraveMultiContentsViewTest) {
   EXPECT_EQ(multi_contents_view->height(),
             end_contents_container_view->height());
 
-  FullscreenController* fullscreen_controller =
-      ExclusiveAccessManager::From(browser())->fullscreen_controller();
-  fullscreen_controller->set_is_tab_fullscreen_for_testing(true);
-  brave_browser_view()->InvalidateLayout();
-  RunScheduledLayouts();
-  EXPECT_EQ(gfx::RoundedCornersF(),
-            start_contents_container_view->GetCornerRadius(true));
-  fullscreen_controller->set_is_tab_fullscreen_for_testing(false);
-  brave_browser_view()->InvalidateLayout();
-  RunScheduledLayouts();
-
   auto* start_contents_web_view =
       multi_contents_view->start_contents_view_for_testing();
   auto* end_contents_web_view =
       multi_contents_view->end_contents_view_for_testing();
   ASSERT_TRUE(start_contents_web_view);
   ASSERT_TRUE(end_contents_web_view);
-  EXPECT_EQ(start_contents_web_view->layer()->rounded_corner_radii(),
-            start_contents_container_view->GetCornerRadius(false));
-  EXPECT_EQ(end_contents_web_view->layer()->rounded_corner_radii(),
-            end_contents_container_view->GetCornerRadius(false));
 
-  // Check borders.
-  EXPECT_EQ(gfx::Insets(BraveContentsContainerView::kBorderThickness),
+  // In tab fullscreen the contents fill the window, so they aren't rounded.
+  FullscreenController* fullscreen_controller =
+      ExclusiveAccessManager::From(browser())->fullscreen_controller();
+  fullscreen_controller->set_is_tab_fullscreen_for_testing(true);
+  brave_browser_view()->InvalidateLayout();
+  RunScheduledLayouts();
+  EXPECT_EQ(gfx::RoundedCornersF(),
+            start_contents_web_view->layer()->rounded_corner_radii());
+  fullscreen_controller->set_is_tab_fullscreen_for_testing(false);
+  brave_browser_view()->InvalidateLayout();
+  RunScheduledLayouts();
+
+  // Otherwise each pane is rounded, and the corners meeting the split divider
+  // use the smaller adjacent-edge radius rather than the window radius.
+  const float adjacent_edge_radius =
+      views::LayoutProvider::Get()->GetCornerRadiusMetric(
+          ExtendedShapeContextTokens::kRoundedCornersBorderRadius);
+  const auto start_radii =
+      start_contents_web_view->layer()->rounded_corner_radii();
+  const auto end_radii = end_contents_web_view->layer()->rounded_corner_radii();
+  EXPECT_FALSE(start_radii.IsEmpty());
+  EXPECT_FALSE(end_radii.IsEmpty());
+  EXPECT_EQ(adjacent_edge_radius, start_radii.upper_right());
+  EXPECT_EQ(adjacent_edge_radius, start_radii.lower_right());
+  EXPECT_EQ(adjacent_edge_radius, end_radii.upper_left());
+  EXPECT_EQ(adjacent_edge_radius, end_radii.lower_left());
+
+  // Check borders. The new split tab is the active one.
+  using OutlineStyle = BraveContentsContainerOutline::Style;
+  auto outline_style = [](BraveContentsContainerView* container) {
+    return views::AsViewClass<BraveContentsContainerOutline>(
+               container->contents_outline_view())
+        ->style_for_testing();
+  };
+  EXPECT_EQ(OutlineStyle::kSplitInactive,
+            outline_style(start_contents_container_view));
+  EXPECT_EQ(OutlineStyle::kSplitActive,
+            outline_style(end_contents_container_view));
+
+  // Both panes reserve the same inset although the inactive one strokes
+  // thinner, so that activating a pane doesn't shift its contents.
+  EXPECT_EQ(gfx::Insets(BraveContentsContainerOutline::kSplitBorderThickness),
             start_contents_container_view->GetBorder()->GetInsets());
-  EXPECT_EQ(gfx::Insets(BraveContentsContainerView::kBorderThickness),
+  EXPECT_EQ(gfx::Insets(BraveContentsContainerOutline::kSplitBorderThickness),
             end_contents_container_view->GetBorder()->GetInsets());
+  EXPECT_LT(BraveContentsContainerOutline::GetStrokeThickness(
+                OutlineStyle::kSplitInactive),
+            BraveContentsContainerOutline::GetBorderThickness(
+                OutlineStyle::kSplitInactive));
+
+  // The outline clips the mini toolbar to the ring it strokes, so that no
+  // sliver of web contents can surface along the seam between the two.
+  EXPECT_FALSE(
+      start_contents_container_view->mini_toolbar()->clip_path().isEmpty());
+  EXPECT_FALSE(
+      end_contents_container_view->mini_toolbar()->clip_path().isEmpty());
 
   // Tolerate a 1px rounding asymmetry: GetViewSizes uses std::round(0.5 *
   // (available_size - resize_width)), which gives one side an extra pixel
@@ -458,7 +512,7 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, ResizeAreaSizeAfterLayoutChange) {
   NewSplitTab();
   RunScheduledLayouts();
 
-  EXPECT_EQ(kRoundedCornersContentsViewMargin,
+  EXPECT_EQ(kSplitViewDividerThickness,
             split_view_separator()->GetPreferredSize().width());
 
   auto* tab_strip_model = browser()->tab_strip_model();
@@ -469,13 +523,13 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, ResizeAreaSizeAfterLayoutChange) {
   tab_strip_model->UpdateSplitLayout(*split_id,
                                      split_tabs::SplitTabLayout::kStacked);
   RunScheduledLayouts();
-  EXPECT_EQ(kRoundedCornersContentsViewMargin,
+  EXPECT_EQ(kSplitViewDividerThickness,
             split_view_separator()->GetPreferredSize().height());
 
   tab_strip_model->UpdateSplitLayout(*split_id,
                                      split_tabs::SplitTabLayout::kSideBySide);
   RunScheduledLayouts();
-  EXPECT_EQ(kRoundedCornersContentsViewMargin,
+  EXPECT_EQ(kSplitViewDividerThickness,
             split_view_separator()->GetPreferredSize().width());
 }
 
@@ -574,20 +628,20 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, MiniToolbarStyleTest) {
   NewSplitTab();
 
   auto* mini_toolbar = active_mini_toolbar();
-  auto* menu_button = mini_toolbar->close_button_for_testing();
+  auto* close_button = mini_toolbar->close_button_for_testing();
 
   mini_toolbar->SetStyle(ToolbarStyle::kSplit);
   mini_toolbar->UpdateState(/*is_active*/ true, /*is_highlighted*/ false);
-  EXPECT_TRUE(menu_button->GetVisible());
+  EXPECT_TRUE(close_button->GetVisible());
 
-  // The menu button acts on the split, so it is offered only by a split.
   mini_toolbar->SetStyle(ToolbarStyle::kWebPanel);
   mini_toolbar->UpdateState(/*is_active*/ true, /*is_highlighted*/ false);
-  EXPECT_FALSE(menu_button->GetVisible());
+  EXPECT_TRUE(close_button->GetVisible());
 
+  // A standalone contents area is the whole tab, so it isn't closable here.
   mini_toolbar->SetStyle(ToolbarStyle::kStandalone);
   mini_toolbar->UpdateState(/*is_active*/ true, /*is_highlighted*/ false);
-  EXPECT_FALSE(menu_button->GetVisible());
+  EXPECT_FALSE(close_button->GetVisible());
 }
 
 class SplitViewWithRoundedCornersTest : public SplitViewBrowserTest {
@@ -614,23 +668,35 @@ IN_PROC_BROWSER_TEST_F(SplitViewWithRoundedCornersTest, ContentsOutlineTest) {
            gfx::Insets(kRoundedCornersContentsOutlineThickness);
   };
 
+  // The insets only report what a style reserves, so also check whether the
+  // outline view is actually drawn.
+  auto outline_drawn = [](BrowserView* browser_view) {
+    return BraveContentsContainerView::From(
+               browser_view->GetActiveContentsContainerView())
+        ->contents_outline_view()
+        ->GetVisible();
+  };
+
   // Outline if split tab is not active.
   RunScheduledLayouts();
   EXPECT_TRUE(has_contents_outline(brave_browser_view()));
+  EXPECT_TRUE(outline_drawn(brave_browser_view()));
 
   chrome::NewSplitTab(browser(), split_tabs::SplitTabLayout::kSideBySide,
                       split_tabs::SplitTabCreatedSource::kToolbarButton);
 
   auto* tab_strip_model = browser()->tab_strip_model();
 
-  // No outline if split tab is active.
+  // Split border instead of the subtle outline if split tab is active.
   EXPECT_TRUE(IsActiveTabSplit(tab_strip_model));
   EXPECT_FALSE(has_contents_outline(brave_browser_view()));
+  EXPECT_TRUE(outline_drawn(brave_browser_view()));
 
   // Outline if split tab is not active.
   chrome::AddTabAt(browser(), GURL(), -1, /*foreground*/ true);
   EXPECT_FALSE(IsActiveTabSplit(tab_strip_model));
   EXPECT_TRUE(has_contents_outline(brave_browser_view()));
+  EXPECT_TRUE(outline_drawn(brave_browser_view()));
 
   // Turn off the rounded corners.
   browser()->GetProfile()->GetPrefs()->SetBoolean(kWebViewRoundedCorners,
@@ -639,9 +705,14 @@ IN_PROC_BROWSER_TEST_F(SplitViewWithRoundedCornersTest, ContentsOutlineTest) {
   // Outline should be gone.
   RunScheduledLayouts();
   EXPECT_FALSE(has_contents_outline(brave_browser_view()));
+  EXPECT_FALSE(outline_drawn(brave_browser_view()));
+
+  // Split view turns the rounded corners back on regardless of the pref, so
+  // the split border is unaffected.
   browser()->tab_strip_model()->ActivateTabAt(0);
   EXPECT_TRUE(IsActiveTabSplit(tab_strip_model));
   EXPECT_FALSE(has_contents_outline(brave_browser_view()));
+  EXPECT_TRUE(outline_drawn(brave_browser_view()));
 
   // Turn on the rounded corners.
   browser()->GetProfile()->GetPrefs()->SetBoolean(kWebViewRoundedCorners, true);
@@ -738,22 +809,23 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, SplitTabInsetsTest) {
   // Get normal tab's border insets.
   const auto insets = tab_strip()->tab_at(1)->GetBorder()->GetInsets();
 
-  // Check split tab's first & second tabs' insets are different.
-  // value 4 here is copied from |kPaddingForVerticalTabInTile| in
-  // chromium_src/chrome/browser/ui/views/tabs/tab_style_views.cc.
+  // Split tabs' contents are inset by the tile's padding on the outer edge, and
+  // by half of the gap between the tabs on the inner edge.
+  constexpr int kOuter = tabs::kSplitViewTilePadding;
+  constexpr int kInner = tabs::kSplitViewTilePadding / 2;
   EXPECT_EQ(tab_strip()->tab_at(2)->GetBorder()->GetInsets(),
-            insets + gfx::Insets::TLBR(4, 0, 0, 0));
+            insets + gfx::Insets::TLBR(kOuter, 0, kInner, 0));
   EXPECT_EQ(tab_strip()->tab_at(3)->GetBorder()->GetInsets(),
-            insets + gfx::Insets::TLBR(0, 0, 4, 0));
+            insets + gfx::Insets::TLBR(kInner, 0, kOuter, 0));
 
   SwapActiveSplitTab();
   EXPECT_EQ(2, tab_strip()->GetActiveIndex());
 
   // Check split tabs have proper insets after swap
   EXPECT_EQ(tab_strip()->tab_at(2)->GetBorder()->GetInsets(),
-            insets + gfx::Insets::TLBR(4, 0, 0, 0));
+            insets + gfx::Insets::TLBR(kOuter, 0, kInner, 0));
   EXPECT_EQ(tab_strip()->tab_at(3)->GetBorder()->GetInsets(),
-            insets + gfx::Insets::TLBR(0, 0, 4, 0));
+            insets + gfx::Insets::TLBR(kInner, 0, kOuter, 0));
 
   // Check pinned split tabs have same insets with other pinned tab
   chrome::PinTab(browser());
@@ -831,8 +903,10 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, BookmarksBarVisibilityTest) {
 
   // Wait newly created tab to get its valid url via GetLastCommittedURL().
   EXPECT_TRUE(content::WaitForLoadStop(GetWebContentsAt(1)));
-  EXPECT_FALSE(NewTabUI::IsNewTab(GetWebContentsAt(0)->GetLastCommittedURL()));
-  EXPECT_TRUE(NewTabUI::IsNewTab(GetWebContentsAt(1)->GetLastCommittedURL()));
+  EXPECT_FALSE(
+      search::IsNewTabOrigin(GetWebContentsAt(0)->GetLastCommittedURL()));
+  EXPECT_TRUE(
+      search::IsNewTabOrigin(GetWebContentsAt(1)->GetLastCommittedURL()));
   EXPECT_EQ(1, tab_strip_model->active_index());
   EXPECT_EQ(BookmarkBar::HIDDEN,
             BookmarkBarController::From(browser())->bookmark_bar_state());
@@ -958,12 +1032,12 @@ class LoadObserver : public content::WebContentsObserver {
 
 IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, SplitViewReloadTest) {
   NewSplitTab();
+  auto* tab_strip_model = browser()->tab_strip_model();
+  ASSERT_EQ(2, tab_strip_model->count());
   content::WaitForLoadStop(GetWebContentsAt(0));
   content::WaitForLoadStop(GetWebContentsAt(1));
 
-  auto* tab_strip_model = browser()->tab_strip_model();
   EXPECT_EQ(1, tab_strip_model->active_index());
-  EXPECT_EQ(2, tab_strip_model->count());
   EXPECT_TRUE(IsSplitTabAt(0));
   EXPECT_TRUE(IsSplitTabAt(1));
 
@@ -972,7 +1046,7 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, SplitViewReloadTest) {
     LoadObserver observer_0(GetWebContentsAt(0));
     LoadObserver observer_1(GetWebContentsAt(1));
 
-    chrome::Reload(browser(), WindowOpenDisposition::CURRENT_TAB);
+    chrome::Reload(browser(), ui::mojom::WindowOpenDisposition::kCurrentTab);
     content::WaitForLoadStop(GetWebContentsAt(0));
     content::WaitForLoadStop(GetWebContentsAt(1));
 
@@ -982,9 +1056,9 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, SplitViewReloadTest) {
 
   // Create another active tab.
   chrome::AddTabAt(browser(), GURL(), -1, /*foreground*/ true);
+  ASSERT_EQ(3, tab_strip_model->count());
   content::WaitForLoadStop(GetWebContentsAt(2));
   EXPECT_EQ(2, tab_strip_model->active_index());
-  EXPECT_EQ(3, tab_strip_model->count());
   EXPECT_FALSE(IsSplitTabAt(2));
 
   // Check only non-split active tab is loaded.
@@ -993,7 +1067,7 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, SplitViewReloadTest) {
     LoadObserver observer_1(GetWebContentsAt(1));
     LoadObserver observer_2(GetWebContentsAt(2));
 
-    chrome::Reload(browser(), WindowOpenDisposition::CURRENT_TAB);
+    chrome::Reload(browser(), ui::mojom::WindowOpenDisposition::kCurrentTab);
     content::WaitForLoadStop(GetWebContentsAt(0));
     content::WaitForLoadStop(GetWebContentsAt(1));
     content::WaitForLoadStop(GetWebContentsAt(2));
@@ -1010,7 +1084,7 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, SplitViewReloadTest) {
     LoadObserver observer_1(GetWebContentsAt(1));
     LoadObserver observer_2(GetWebContentsAt(2));
 
-    chrome::Reload(browser(), WindowOpenDisposition::CURRENT_TAB);
+    chrome::Reload(browser(), ui::mojom::WindowOpenDisposition::kCurrentTab);
     content::WaitForLoadStop(GetWebContentsAt(0));
     content::WaitForLoadStop(GetWebContentsAt(1));
     content::WaitForLoadStop(GetWebContentsAt(2));
@@ -1029,7 +1103,7 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, SplitViewReloadTest) {
     LoadObserver observer_1(GetWebContentsAt(1));
     LoadObserver observer_2(GetWebContentsAt(2));
 
-    chrome::Reload(browser(), WindowOpenDisposition::CURRENT_TAB);
+    chrome::Reload(browser(), ui::mojom::WindowOpenDisposition::kCurrentTab);
     content::WaitForLoadStop(GetWebContentsAt(0));
     content::WaitForLoadStop(GetWebContentsAt(1));
     content::WaitForLoadStop(GetWebContentsAt(2));
@@ -1044,8 +1118,8 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, SplitViewCloseTabTest) {
   NewSplitTab();
 
   auto* tab_strip_model = browser()->tab_strip_model();
+  ASSERT_EQ(2, tab_strip_model->count());
   EXPECT_EQ(1, tab_strip_model->active_index());
-  EXPECT_EQ(2, tab_strip_model->count());
   EXPECT_TRUE(IsSplitTabAt(0));
   EXPECT_TRUE(IsSplitTabAt(1));
 
@@ -1059,8 +1133,8 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, SplitViewCloseTabTest) {
   chrome::AddTabAt(browser(), GURL(), -1, /*foreground*/ true);
   NewSplitTab();
 
+  ASSERT_EQ(3, tab_strip_model->count());
   EXPECT_EQ(2, tab_strip_model->active_index());
-  EXPECT_EQ(3, tab_strip_model->count());
   EXPECT_TRUE(IsSplitTabAt(1));
   EXPECT_TRUE(IsSplitTabAt(2));
   chrome::AddTabAt(browser(), GURL(), -1, /*foreground*/ true);
@@ -1123,8 +1197,12 @@ class SplitViewLinkTest : public SplitViewBrowserTest {
       response->set_code(net::HTTP_OK);
       response->set_content_type("text/html");
       response->set_content(BuildEchoRequestPage(request));
+    } else if (request.relative_url == "/favicon.ico") {
+      // Requested by the browser for every page; none is served.
+      response->set_code(net::HTTP_NOT_FOUND);
     } else {
-      return nullptr;
+      NOTREACHED() << "Unhandled request: " << request.relative_url
+                   << " body: " << request.content;
     }
     return response;
   }
@@ -1250,12 +1328,12 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
   // Set up split view
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  EXPECT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(2, tab_strip_model->count());
   EXPECT_TRUE(IsSplitTabAt(0));
   EXPECT_TRUE(IsSplitTabAt(1));
 
   // Link the split view
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
   EXPECT_TRUE(IsSplitViewLinked());
 
   // Navigate left pane to test page
@@ -1289,12 +1367,12 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
   // Set up split view
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  EXPECT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(2, tab_strip_model->count());
   EXPECT_TRUE(IsSplitTabAt(0));
   EXPECT_TRUE(IsSplitTabAt(1));
 
   // Don't link the split view
-  SetSplitViewLinked(false);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(false));
   EXPECT_FALSE(IsSplitViewLinked());
 
   // Navigate left pane to test page
@@ -1354,12 +1432,12 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
   // Set up split view
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  EXPECT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(2, tab_strip_model->count());
   EXPECT_TRUE(IsSplitTabAt(0));
   EXPECT_TRUE(IsSplitTabAt(1));
 
   // Link the split view
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
   EXPECT_TRUE(IsSplitViewLinked());
 
   // Navigate left pane to test page
@@ -1390,12 +1468,12 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
   // Set up split view
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  EXPECT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(2, tab_strip_model->count());
   EXPECT_TRUE(IsSplitTabAt(0));
   EXPECT_TRUE(IsSplitTabAt(1));
 
   // Don't link the split view
-  SetSplitViewLinked(false);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(false));
   EXPECT_FALSE(IsSplitViewLinked());
 
   // Navigate left pane to test page
@@ -1442,10 +1520,10 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest, PostFormDoesNotRedirect) {
   // Set up split view
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  EXPECT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(2, tab_strip_model->count());
 
   // Link the split view
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
   EXPECT_TRUE(IsSplitViewLinked());
 
   // Navigate left pane to test page
@@ -1470,10 +1548,10 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
   // Set up split view
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  EXPECT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(2, tab_strip_model->count());
 
   // Link the split view
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
   EXPECT_TRUE(IsSplitViewLinked());
 
   // Navigate left pane to test page
@@ -1508,10 +1586,10 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest, RightPaneNavigationDoesNotRedirect) {
   // Set up split view
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  EXPECT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(2, tab_strip_model->count());
 
   // Link the split view
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
   EXPECT_TRUE(IsSplitViewLinked());
 
   // Navigate right pane to test page
@@ -1536,12 +1614,12 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
   // Set up split view
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  EXPECT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(2, tab_strip_model->count());
   EXPECT_TRUE(IsSplitTabAt(0));
   EXPECT_TRUE(IsSplitTabAt(1));
 
   // Link the split view
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
   EXPECT_TRUE(IsSplitViewLinked());
 
   // Navigate left pane to test page
@@ -1604,12 +1682,12 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest, WindowOpenVariationsWhenRedirected) {
   // Set up split view
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  EXPECT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(2, tab_strip_model->count());
   EXPECT_TRUE(IsSplitTabAt(0));
   EXPECT_TRUE(IsSplitTabAt(1));
 
   // Link the split view
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
   EXPECT_TRUE(IsSplitViewLinked());
 
   // Navigate left pane to test page
@@ -1698,12 +1776,12 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
   // Set up split view
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  EXPECT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(2, tab_strip_model->count());
   EXPECT_TRUE(IsSplitTabAt(0));
   EXPECT_TRUE(IsSplitTabAt(1));
 
   // Link the split view
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
   EXPECT_TRUE(IsSplitViewLinked());
 
   // Navigate left pane to test page
@@ -1822,11 +1900,11 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
 // split view a CSRF bypass.
 IN_PROC_BROWSER_TEST_F(SplitViewLinkTest, CrossSiteLinkRedirectKeepsInitiator) {
   NewSplitTab();
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
   ASSERT_TRUE(IsSplitViewLinked());
 
   const GURL echo_url = GetSecureEchoRequestURL("b.com");
-  SetSameSiteCookies(echo_url);
+  ASSERT_NO_FATAL_FAILURE(SetSameSiteCookies(echo_url));
 
   content::WebContents* left_pane = GetLeftPaneContents();
   ASSERT_TRUE(left_pane);
@@ -1836,7 +1914,8 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest, CrossSiteLinkRedirectKeepsInitiator) {
   content::WebContents* right_pane = GetRightPaneContents();
   ASSERT_TRUE(right_pane);
   content::TestNavigationObserver right_pane_observer(right_pane);
-  ClickLinkTo(left_pane, echo_url, /*target_blank=*/false);
+  ASSERT_NO_FATAL_FAILURE(
+      ClickLinkTo(left_pane, echo_url, /*target_blank=*/false));
   right_pane_observer.Wait();
 
   ASSERT_EQ(echo_url, right_pane->GetLastCommittedURL());
@@ -1850,11 +1929,11 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
                        CrossSiteTargetBlankLinkRedirectKeepsInitiator) {
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
   ASSERT_TRUE(IsSplitViewLinked());
 
   const GURL echo_url = GetSecureEchoRequestURL("b.com");
-  SetSameSiteCookies(echo_url);
+  ASSERT_NO_FATAL_FAILURE(SetSameSiteCookies(echo_url));
 
   content::WebContents* left_pane = GetLeftPaneContents();
   ASSERT_TRUE(left_pane);
@@ -1864,7 +1943,8 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
   content::WebContents* right_pane = GetRightPaneContents();
   ASSERT_TRUE(right_pane);
   content::TestNavigationObserver right_pane_observer(right_pane);
-  ClickLinkTo(left_pane, echo_url, /*target_blank=*/true);
+  ASSERT_NO_FATAL_FAILURE(
+      ClickLinkTo(left_pane, echo_url, /*target_blank=*/true));
   right_pane_observer.Wait();
 
   ASSERT_EQ(echo_url, right_pane->GetLastCommittedURL());
@@ -1879,11 +1959,11 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
 IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
                        SameOriginLinkRedirectStillSendsStrictCookies) {
   NewSplitTab();
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
   ASSERT_TRUE(IsSplitViewLinked());
 
   const GURL echo_url = GetSecureEchoRequestURL("example.com");
-  SetSameSiteCookies(echo_url);
+  ASSERT_NO_FATAL_FAILURE(SetSameSiteCookies(echo_url));
 
   content::WebContents* left_pane = GetLeftPaneContents();
   ASSERT_TRUE(left_pane);
@@ -1893,7 +1973,8 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
   content::WebContents* right_pane = GetRightPaneContents();
   ASSERT_TRUE(right_pane);
   content::TestNavigationObserver right_pane_observer(right_pane);
-  ClickLinkTo(left_pane, echo_url, /*target_blank=*/false);
+  ASSERT_NO_FATAL_FAILURE(
+      ClickLinkTo(left_pane, echo_url, /*target_blank=*/false));
   right_pane_observer.Wait();
 
   ASSERT_EQ(echo_url, right_pane->GetLastCommittedURL());
@@ -1907,9 +1988,10 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkTest,
 class SplitViewLinkDisabledTest : public SplitViewLinkTest {
  public:
   SplitViewLinkDisabledTest() {
-    // Override parent class to explicitly disable the split view link feature
-    // Reset as disabled is by default.
+    // Override parent class to explicitly disable the split view link feature.
     scoped_features_.Reset();
+    scoped_features_.InitAndDisableFeature(
+        split_view::features::kSplitViewLink);
   }
   ~SplitViewLinkDisabledTest() override = default;
 };
@@ -1921,12 +2003,12 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkDisabledTest,
   // Set up split view
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  EXPECT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(2, tab_strip_model->count());
   EXPECT_TRUE(IsSplitTabAt(0));
   EXPECT_TRUE(IsSplitTabAt(1));
 
   // Link the split view
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
 
   // Navigate left pane to test page
   content::WebContents* left_pane = GetLeftPaneContents();
@@ -1962,12 +2044,12 @@ IN_PROC_BROWSER_TEST_F(SplitViewLinkDisabledTest,
   // Set up split view
   NewSplitTab();
   auto* tab_strip_model = browser()->tab_strip_model();
-  EXPECT_EQ(2, tab_strip_model->count());
+  ASSERT_EQ(2, tab_strip_model->count());
   EXPECT_TRUE(IsSplitTabAt(0));
   EXPECT_TRUE(IsSplitTabAt(1));
 
   // Link the split view
-  SetSplitViewLinked(true);
+  ASSERT_NO_FATAL_FAILURE(SetSplitViewLinked(true));
 
   // Navigate left pane to test page
   content::WebContents* left_pane = GetLeftPaneContents();

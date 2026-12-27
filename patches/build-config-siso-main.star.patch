@@ -1,8 +1,8 @@
 diff --git a/build/config/siso/main.star b/build/config/siso/main.star
-index b777c2ed5f1d500b0d3bddaf114d0f3e9c8a2389..56795c571bbf60c6a1f3bd3f5f4c235e05f2c9b2 100644
+index 6bc080f0b3059664bc750ddffe4011ccf5dc0377..a589138ea1f22a99f86700f9a19f584d9f6613bc 100644
 --- a/build/config/siso/main.star
 +++ b/build/config/siso/main.star
-@@ -24,6 +24,7 @@ load("./rust.star", "rust")
+@@ -23,6 +23,7 @@ load("./rust.star", "rust")
  load("./simple.star", "simple")
  load("./typescript_all.star", "typescript_all")
  load("./windows.star", chromium_windows = "chromium")
@@ -10,8 +10,8 @@ index b777c2ed5f1d500b0d3bddaf114d0f3e9c8a2389..56795c571bbf60c6a1f3bd3f5f4c235e
  
  def __setup_python(ctx, step_config):
      for rule in step_config["rules"]:
-@@ -140,6 +141,7 @@ def init(ctx):
-     handlers.update(reclient.handlers)
+@@ -128,6 +129,7 @@ def init(ctx):
+     handlers.update(simple.handlers)
      handlers.update(typescript_all.handlers)
  
 +    brave_siso_config.configure(ctx, step_config, filegroups, handlers)

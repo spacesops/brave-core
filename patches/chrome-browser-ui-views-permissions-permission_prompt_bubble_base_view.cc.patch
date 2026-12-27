@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc b/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
-index f827abf5fcb02c6dfa9625bd8bd67aae60b891c1..93b198b57403d8bb5c8d0b95ab13678988fafffc 100644
+index ce603d5375a2a90756d126d1442a4769261e8a00..88783c89b1469e0dfa96db4c4f824259a8ae7081 100644
 --- a/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
 +++ b/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
-@@ -88,6 +88,7 @@ PermissionPromptBubbleBaseView::~PermissionPromptBubbleBaseView() = default;
+@@ -90,6 +90,7 @@ PermissionPromptBubbleBaseView::~PermissionPromptBubbleBaseView() = default;
  void PermissionPromptBubbleBaseView::CreatePermissionButtons(
      const std::u16string& allow_always_text,
      const std::u16string& block_text) {
@@ -10,7 +10,7 @@ index f827abf5fcb02c6dfa9625bd8bd67aae60b891c1..93b198b57403d8bb5c8d0b95ab136789
    if (delegate_) {
      if (std::optional<std::u16string> explanation =
              GetSubAppsPermissionExplanation(
-@@ -179,6 +180,20 @@ void PermissionPromptBubbleBaseView::CreatePermissionButtons(
+@@ -181,6 +182,20 @@ void PermissionPromptBubbleBaseView::CreatePermissionButtons(
      SetButtonStyle(ui::mojom::DialogButton::kOk, ui::ButtonStyle::kTonal);
      SetButtonStyle(ui::mojom::DialogButton::kCancel, ui::ButtonStyle::kTonal);
    }
@@ -31,7 +31,7 @@ index f827abf5fcb02c6dfa9625bd8bd67aae60b891c1..93b198b57403d8bb5c8d0b95ab136789
  }
  
  void PermissionPromptBubbleBaseView::CreateExtraTextLabel(
-@@ -201,6 +216,7 @@ void PermissionPromptBubbleBaseView::Show() {
+@@ -203,6 +218,7 @@ void PermissionPromptBubbleBaseView::Show() {
  }
  
  void PermissionPromptBubbleBaseView::CreateWidget() {
@@ -39,7 +39,7 @@ index f827abf5fcb02c6dfa9625bd8bd67aae60b891c1..93b198b57403d8bb5c8d0b95ab136789
    CHECK(GetNativeWindow());
  
    UpdateAnchorPosition();
-@@ -215,6 +231,8 @@ void PermissionPromptBubbleBaseView::CreateWidget() {
+@@ -217,6 +233,8 @@ void PermissionPromptBubbleBaseView::CreateWidget() {
    }
  
    widget->SetZOrderSublevel(ChromeWidgetSublevel::kSublevelSecurity);

@@ -4,9 +4,9 @@
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import * as React from 'react'
-import ButtonMenu from '@brave/leo/react/buttonMenu'
-import Button from '@brave/leo/react/button'
-import Icon from '@brave/leo/react/icon'
+import ButtonMenu from '@brave/nala/react/buttonMenu'
+import Button from '@brave/nala/react/button'
+import Icon from '@brave/nala/react/icon'
 import { ConversationContext } from '../../state/conversation_context'
 import { AIChatContext } from '../../state/ai_chat_context'
 import { shouldDisableAttachmentsButton } from '../../../common/conversation_history_utils'
@@ -36,8 +36,8 @@ type Props = Pick<
     onSelectWorkspaceFolder?: () => void
   }
 
-// On Android we don't run the SandboxedTextExtractor or PdfExtractor, so we need some mime protections.
-const accept =
+// Android needs `accept` for `capture` to open the camera.
+const cameraAccept =
   // <if expr="is_android">
   'image/*,application/pdf'
 // <else>
@@ -75,10 +75,10 @@ export default function AttachmentButtonMenu(props: Props) {
           </Button>
         </div>
         <leo-menu-item
+          data-testid='attach-file'
           onClick={async () => {
             const files = await pickFiles({
               multiple: true,
-              accept,
             })
             if (files.length > 0) {
               props.attachFiles(files)
@@ -116,7 +116,7 @@ export default function AttachmentButtonMenu(props: Props) {
             onClick={async () => {
               const files = await pickFiles({
                 capture: 'environment',
-                accept,
+                accept: cameraAccept,
               })
               if (files.length > 0) {
                 props.attachFiles(files)

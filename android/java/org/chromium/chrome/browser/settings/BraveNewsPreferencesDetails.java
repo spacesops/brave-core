@@ -107,10 +107,6 @@ public class BraveNewsPreferencesDetails extends BravePreferenceFragment
             publisherList = BraveNewsUtils.getPopularSources();
             mPageTitle.set(getString(R.string.popular));
         } else if (mBraveNewsPreferencesType.equalsIgnoreCase(
-                BraveNewsPreferencesType.Suggestions.toString())) {
-            publisherList = BraveNewsUtils.getSuggestionsPublisherList();
-            mPageTitle.set(getString(R.string.suggestions));
-        } else if (mBraveNewsPreferencesType.equalsIgnoreCase(
                 BraveNewsPreferencesType.Channels.toString())) {
             mPageTitle.set(getString(R.string.channels));
             channelsList = BraveNewsUtils.getChannelList();
@@ -358,6 +354,9 @@ public class BraveNewsPreferencesDetails extends BravePreferenceFragment
                     getActivity(),
                     assumeNonNull(mSearchViewObserver),
                     this::onSearchQueryChanged);
+            // The search view is open as soon as this page shows, so the settings host has to hide
+            // its own search box, which would otherwise overlap this one.
+            assumeNonNull(mSearchViewObserver).onUpdated(true);
         }
     }
 
@@ -403,6 +402,16 @@ public class BraveNewsPreferencesDetails extends BravePreferenceFragment
                 () -> {
                     initBraveNewsController(null);
                 });
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (mSearchViewObserver != null
+                && mBraveNewsPreferencesType.equalsIgnoreCase(
+                        BraveNewsPreferencesType.Search.toString())) {
+            mSearchViewObserver.onUpdated(false);
+        }
+        super.onDestroyView();
     }
 
     @Override

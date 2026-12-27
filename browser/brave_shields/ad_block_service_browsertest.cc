@@ -5,15 +5,16 @@
 
 #include "brave/browser/brave_shields/ad_block_service_browsertest.h"
 
+#include <atomic>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/base64.h"
 #include "base/check.h"
+#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
@@ -33,23 +34,22 @@
 #include "brave/browser/brave_shields/ad_block_browser_test_helper.h"
 #include "brave/browser/net/brave_ad_block_tp_network_delegate_helper.h"
 #include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
-#include "brave/components/brave_shields/content/browser/ad_block_custom_filters_provider.h"
-#include "brave/components/brave_shields/content/browser/ad_block_engine.h"
-#include "brave/components/brave_shields/content/browser/ad_block_engine_wrapper.h"
-#include "brave/components/brave_shields/content/browser/ad_block_service.h"
-#include "brave/components/brave_shields/content/browser/ad_block_subscription_service_manager.h"
-#include "brave/components/brave_shields/content/browser/ad_block_subscription_service_manager_observer.h"
-#include "brave/components/brave_shields/content/test/ad_block_service_test_observer.h"
-#include "brave/components/brave_shields/content/test/test_filters_provider.h"
 #include "brave/components/brave_shields/core/browser/ad_block_component_service_manager.h"
+#include "brave/components/brave_shields/core/browser/ad_block_custom_filters_provider.h"
 #include "brave/components/brave_shields/core/browser/ad_block_default_resource_provider.h"
+#include "brave/components/brave_shields/core/browser/ad_block_engine.h"
+#include "brave/components/brave_shields/core/browser/ad_block_engine_wrapper.h"
+#include "brave/components/brave_shields/core/browser/ad_block_service.h"
+#include "brave/components/brave_shields/core/browser/ad_block_subscription_service_manager.h"
+#include "brave/components/brave_shields/core/browser/ad_block_subscription_service_manager_observer.h"
 #include "brave/components/brave_shields/core/browser/brave_shields_utils.h"
 #include "brave/components/brave_shields/core/browser/filter_list_catalog_entry.h"
 #include "brave/components/brave_shields/core/common/brave_shield_constants.h"
 #include "brave/components/brave_shields/core/common/features.h"
 #include "brave/components/brave_shields/core/common/pref_names.h"
+#include "brave/components/brave_shields/core/test/ad_block_service_test_observer.h"
+#include "brave/components/brave_shields/core/test/test_filters_provider.h"
 #include "brave/components/constants/brave_paths.h"
-#include "brave/components/constants/pref_names.h"
 #include "brave/components/de_amp/common/pref_names.h"
 #include "brave/components/playlist/core/common/buildflags/buildflags.h"
 #include "brave/components/speedreader/common/buildflags/buildflags.h"
@@ -62,11 +62,19 @@
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
+#include "content/common/features.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "crypto/sha2.h"
+#include "net/base/features.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "net/test/embedded_test_server/install_default_websocket_handlers.h"
 #include "net/test/test_data_directory.h"
 #include "services/network/host_resolver.h"
@@ -127,6 +135,7 @@ using brave_shields::features::kBraveAdblockDefault1pBlocking;
 using brave_shields::features::kBraveAdblockProceduralFiltering;
 using brave_shields::features::kBraveAdblockScriptletDebugLogs;
 using brave_shields::features::kCosmeticFilteringJsPerformance;
+using brave_shields::prefs::kAdsBlocked;
 
 namespace {
 
@@ -141,7 +150,14 @@ void WaitForSelectorBlocked(const content::ToRenderFrameHost& target,
 }  // namespace
 
 AdBlockServiceTest::AdBlockServiceTest()
-    : https_server_(net::EmbeddedTestServer::Type::TYPE_HTTPS) {}
+    : https_server_(net::EmbeddedTestServer::Type::TYPE_HTTPS) {
+  default_feature_list_.InitWithFeatures(
+      {kBraveAdblockCnameUncloaking, kBraveAdblockCollapseBlockedElements,
+       brave_shields::features::kBraveAdblockCspRules,
+       brave_shields::features::kBraveAdblockCookieListDefault,
+       kBraveAdblockCosmeticFiltering, kBraveAdblockProceduralFiltering},
+      {});
+}
 AdBlockServiceTest::~AdBlockServiceTest() = default;
 
 void AdBlockServiceTest::SetUpCommandLine(base::CommandLine* command_line) {
@@ -445,6 +461,119 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, AdsGetBlockedByDefaultBlocker) {
   EXPECT_EQ(profile()->GetPrefs()->GetUint64(kAdsBlocked), 1ULL);
 }
 
+// Under content's `kSubresourceLoaderProxyTaskQueue`, Brave's proxy handles a
+// main frame's subresource requests on a high-priority queue, which a
+// committing document's factory only starts once its navigation finishes.
+class AdBlockServiceSubresourceTaskQueueTest : public AdBlockServiceTest {
+ public:
+  AdBlockServiceSubresourceTaskQueueTest() {
+    feature_list_.InitAndEnableFeature(
+        features::kSubresourceLoaderProxyTaskQueue);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// The ad in the page's markup is requested as the document commits, so it is
+// among the first requests the deferred queue runs.
+IN_PROC_BROWSER_TEST_F(AdBlockServiceSubresourceTaskQueueTest,
+                       AdInMarkupGetsBlocked) {
+  UpdateAdBlockInstanceWithRules("*ad_banner.png");
+
+  NavigateToURL(embedded_test_server()->GetURL("/ad_banner_in_markup.html"));
+  content::WebContents* contents = web_contents();
+
+  EXPECT_EQ(0, EvalJs(contents, "document.getElementById('ad').naturalWidth"));
+  EXPECT_NE(0,
+            EvalJs(contents, "document.getElementById('logo').naturalWidth"));
+  EXPECT_EQ(profile()->GetPrefs()->GetUint64(kAdsBlocked), 1ULL);
+}
+
+class AdBlockServiceEarlyHintsTest : public AdBlockServiceTest {
+ public:
+  AdBlockServiceEarlyHintsTest() {
+    feature_list_.InitAndEnableFeature(
+        net::features::kEnableEarlyHintsOnHttp11);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(AdBlockServiceEarlyHintsTest,
+                       EarlyHintsDoNotStartPreloadsOrPreconnects) {
+  // The server is destroyed before the counter its handler accesses.
+  std::atomic<int> blocked_resource_requests{0};
+  net::EmbeddedTestServer server;
+  net::test_server::ControllableHttpResponse page_response(&server,
+                                                           "/early-hints.html");
+  server.RegisterRequestHandler(base::BindLambdaForTesting(
+      [&](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        if (request.relative_url == "/early-hints-blocked.js") {
+          ++blocked_resource_requests;
+          response->set_content_type("application/javascript");
+          response->set_content("/* blocked resource */");
+          response->AddCustomHeader("Cache-Control", "public, max-age=3600");
+          return response;
+        }
+        if (request.relative_url == "/normal.html") {
+          response->set_content_type("text/html");
+          response->set_content("<!doctype html><title>Control</title>");
+          return response;
+        }
+        return nullptr;
+      }));
+  ASSERT_TRUE(server.Start());
+  const GURL blocked_url = server.GetURL("b.test", "/early-hints-blocked.js");
+  // Match every resource type, including Early Hints generic subresources.
+  UpdateCustomAdBlockInstanceWithRules("|" + blocked_url.spec() +
+                                       "|$important");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(),
+                                     server.GetURL("a.test", "/normal.html")));
+  const std::string fetch_resource = content::JsReplace(R"(
+    fetch($1, {mode: 'no-cors'}).then(() => 'loaded', () => 'blocked')
+  )",
+                                                        blocked_url);
+  ASSERT_EQ("blocked", EvalJs(web_contents(), fetch_resource,
+                              content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                              ISOLATED_WORLD_ID_BRAVE_INTERNAL));
+  ASSERT_EQ(0, blocked_resource_requests.load());
+  ASSERT_EQ(1ULL, profile()->GetPrefs()->GetUint64(kAdsBlocked));
+
+  content::TestNavigationObserver navigation(web_contents());
+  ASSERT_TRUE(content::BeginNavigateToURLFromRenderer(
+      web_contents(), server.GetURL("a.test", "/early-hints.html")));
+  page_response.WaitForRequest();
+  page_response.Send("HTTP/1.1 103 Early Hints\r\nLink: <" +
+                     blocked_url.spec() + ">; rel=preload; as=script\r\n" +
+                     "Link: <" + server.GetURL("b.test", "/").spec() +
+                     ">; rel=preconnect\r\n\r\n");
+  // Only the 103 response refers to the blocked resource.
+  page_response.Send(net::HTTP_OK, "text/html",
+                     "<!doctype html><title>Early Hints</title>");
+  page_response.Done();
+  navigation.Wait();
+  ASSERT_TRUE(navigation.last_navigation_succeeded());
+
+  // NavigationEarlyHintsTest.Basic checks these when hints are processed.
+  // They are recorded before commit, so zero samples verifies suppression
+  // without waiting for speculative requests to reach the server.
+  histogram_tester_.ExpectTotalCount(
+      "Navigation.EarlyHints.WillStartRequestToEarlyHintsTime", 0);
+  histogram_tester_.ExpectTotalCount(
+      "Navigation.EarlyHints.EarlyHintsToResponseStartTime", 0);
+  EXPECT_EQ(0, blocked_resource_requests.load());
+
+  EXPECT_EQ("blocked", EvalJs(web_contents(), fetch_resource,
+                              content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                              ISOLATED_WORLD_ID_BRAVE_INTERNAL));
+  EXPECT_EQ(0, blocked_resource_requests.load());
+}
+
 // Load a page with an image which is not an ad, and make sure it is NOT
 // blocked by custom filters.
 IN_PROC_BROWSER_TEST_F(AdBlockServiceTest,
@@ -685,7 +814,8 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, SubFrame) {
                              document.head.appendChild(s);
                            })
                          )"));
-  content::RunAllTasksUntilIdle();
+  // The count is updated before the blocked request fails, so it is final once
+  // `onerror` has resolved the promise.
   EXPECT_EQ(profile()->GetPrefs()->GetUint64(kAdsBlocked), 2ULL);
 }
 
@@ -715,7 +845,6 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, SubFrameShieldsOff) {
                              document.head.appendChild(s);
                            })
                          )"));
-  content::RunAllTasksUntilIdle();
   EXPECT_EQ(profile()->GetPrefs()->GetUint64(kAdsBlocked), 0ULL);
   brave_shields::SetBraveShieldsEnabled(content_settings(), true, url);
 }
@@ -1188,12 +1317,12 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, CnameCloakedRequestsGetBlocked) {
 
   auto inner_resolver = std::make_unique<net::MockHostResolver>();
 
-  const std::set<std::string> kDnsAliasesDirect(
+  const base::flat_set<std::string> kDnsAliasesDirect(
       {"cname-cloak-endpoint.tracking.com"});
-  const std::set<std::string> kDnsAliasesChain(
+  const base::flat_set<std::string> kDnsAliasesChain(
       {"cname-cloak-endpoint.tracking.com",
        "cname-cloak-endpoint.tracking.com.redirectservice.net", "cname.a.com"});
-  const std::set<std::string> kDnsAliasesSafe({"assets.cdn.net"});
+  const base::flat_set<std::string> kDnsAliasesSafe({"assets.cdn.net"});
   inner_resolver->rules()->AddIPLiteralRuleWithDnsAliases(
       "a83idbka2e.a.com", "127.0.0.1", kDnsAliasesDirect);
   inner_resolver->rules()->AddIPLiteralRuleWithDnsAliases(
@@ -1202,7 +1331,7 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, CnameCloakedRequestsGetBlocked) {
                                                           kDnsAliasesSafe);
   inner_resolver->rules()->AddIPLiteralRuleWithDnsAliases(
       "cname-cloak-endpoint.tracking.com", "127.0.0.1",
-      /*dns_aliases=*/std::set<std::string>());
+      /*dns_aliases=*/base::flat_set<std::string>());
 
   network::HostResolver resolver(inner_resolver.get(), net::NetLog::Get());
 
@@ -1283,12 +1412,12 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, CnameCloakedRequestsCanBeExcepted) {
 
   auto inner_resolver = std::make_unique<net::MockHostResolver>();
 
-  const std::set<std::string> kDnsAliasesDirect(
+  const base::flat_set<std::string> kDnsAliasesDirect(
       {"cname-cloak-endpoint.tracking.com"});
-  const std::set<std::string> kDnsAliasesChain(
+  const base::flat_set<std::string> kDnsAliasesChain(
       {"cname-cloak-endpoint.tracking.com",
        "cname-cloak-endpoint.tracking.com.redirectservice.net", "cname.a.com"});
-  const std::set<std::string> kDnsAliasesSafe({"assets.cdn.net"});
+  const base::flat_set<std::string> kDnsAliasesSafe({"assets.cdn.net"});
   inner_resolver->rules()->AddIPLiteralRuleWithDnsAliases(
       "a83idbka2e.a.com", "127.0.0.1", kDnsAliasesDirect);
   inner_resolver->rules()->AddIPLiteralRuleWithDnsAliases(
@@ -1297,7 +1426,7 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, CnameCloakedRequestsCanBeExcepted) {
                                                           kDnsAliasesSafe);
   inner_resolver->rules()->AddIPLiteralRuleWithDnsAliases(
       "cname-cloak-endpoint.tracking.com", "127.0.0.1",
-      /*dns_aliases=*/std::set<std::string>());
+      /*dns_aliases=*/base::flat_set<std::string>());
 
   network::HostResolver resolver(inner_resolver.get(), net::NetLog::Get());
 
@@ -1370,6 +1499,56 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, CnameCloakedRequestsCanBeExcepted) {
   ASSERT_EQ(5ULL, inner_resolver->num_resolve());
 }
 
+// Uses the browser test host resolver instead of
+// `SetAdblockCnameHostResolverForTesting`, which bypasses the network context
+// lookup that worker requests depend on.
+class CnameUncloakingWorkerTest : public AdBlockServiceTest {
+ public:
+  void SetUpOnMainThread() override {
+    host_resolver()->AddIPLiteralRuleWithDnsAliases(
+        "a83idbka2e.a.com", "127.0.0.1", {"cname-cloak-endpoint.tracking.com"});
+    host_resolver()->AddIPLiteralRuleWithDnsAliases("a.com", "127.0.0.1",
+                                                    {"assets.cdn.net"});
+    AdBlockServiceTest::SetUpOnMainThread();
+  }
+
+ protected:
+  // Returns whether a fetch of `host` from the worker that `helper` creates
+  // loaded.
+  content::EvalJsResult WorkerFetch(const std::string& helper,
+                                    std::string_view host) {
+    return EvalJs(
+        web_contents(),
+        content::JsReplace(helper + "($1)",
+                           embedded_test_server()->GetURL(host, "/logo.png")));
+  }
+
+  void ExpectCloakedFetchBlocked(const std::string& helper) {
+    UpdateAdBlockInstanceWithRules("||cname-cloak-endpoint.tracking.com^");
+    NavigateToURL(embedded_test_server()->GetURL(kAdBlockTestPage));
+    // Positive control: this host's canonical name doesn't match the rule.
+    EXPECT_EQ(true, WorkerFetch(helper, "a.com"));
+    EXPECT_EQ(false, WorkerFetch(helper, "a83idbka2e.a.com"));
+  }
+};
+
+// CNAME uncloaking should apply to requests from shared and service workers,
+// which have no frame.
+// Regression test for https://github.com/brave/brave-browser/issues/61766.
+IN_PROC_BROWSER_TEST_F(CnameUncloakingWorkerTest, SharedWorkerRequest) {
+  ExpectCloakedFetchBlocked("checkSharedWorkerFetch");
+}
+
+IN_PROC_BROWSER_TEST_F(CnameUncloakingWorkerTest, ServiceWorkerRequest) {
+  ExpectCloakedFetchBlocked("checkServiceWorkerFetch");
+}
+
+// Dedicated worker requests were already uncloaked; this test acts as a
+// control.
+IN_PROC_BROWSER_TEST_F(CnameUncloakingWorkerTest, DedicatedWorkerRequest) {
+  ExpectCloakedFetchBlocked("checkDedicatedWorkerFetch");
+}
+
 // `$removeparam` should happen for the original URL, not the CNAME-uncloaked
 // one
 IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, NoRemoveparamOnCnameUncloakedUrl) {
@@ -1387,12 +1566,12 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, NoRemoveparamOnCnameUncloakedUrl) {
 
   auto inner_resolver = std::make_unique<net::MockHostResolver>();
 
-  const std::set<std::string> kDnsAliases({"assets.cdn.net"});
+  const base::flat_set<std::string> kDnsAliases({"assets.cdn.net"});
   inner_resolver->rules()->AddIPLiteralRuleWithDnsAliases(
       "frame.com", "127.0.0.1", kDnsAliases);
   inner_resolver->rules()->AddIPLiteralRuleWithDnsAliases(
       "b.com", "127.0.0.1",
-      /*dns_aliases=*/std::set<std::string>());
+      /*dns_aliases=*/base::flat_set<std::string>());
 
   network::HostResolver resolver(inner_resolver.get(), net::NetLog::Get());
 
@@ -1439,12 +1618,12 @@ IN_PROC_BROWSER_TEST_F(CnameUncloakingFlagDisabledTest, NoDnsQueriesIssued) {
 
   auto inner_resolver = std::make_unique<net::MockHostResolver>();
 
-  const std::set<std::string> kDnsAliasesDirect(
+  const base::flat_set<std::string> kDnsAliasesDirect(
       {"cname-cloak-endpoint.tracking.com"});
-  const std::set<std::string> kDnsAliasesChain(
+  const base::flat_set<std::string> kDnsAliasesChain(
       {"cname-cloak-endpoint.tracking.com",
        "cname-cloak-endpoint.tracking.com.redirectservice.net", "cname.a.com"});
-  const std::set<std::string> kDnsAliasesSafe({"assets.cdn.net"});
+  const base::flat_set<std::string> kDnsAliasesSafe({"assets.cdn.net"});
   inner_resolver->rules()->AddIPLiteralRuleWithDnsAliases(
       "a83idbka2e.a.com", "127.0.0.1", kDnsAliasesDirect);
   inner_resolver->rules()->AddIPLiteralRuleWithDnsAliases(
@@ -1453,7 +1632,7 @@ IN_PROC_BROWSER_TEST_F(CnameUncloakingFlagDisabledTest, NoDnsQueriesIssued) {
                                                           kDnsAliasesSafe);
   inner_resolver->rules()->AddIPLiteralRuleWithDnsAliases(
       "cname-cloak-endpoint.tracking.com", "127.0.0.1",
-      /*dns_aliases=*/std::set<std::string>());
+      /*dns_aliases=*/base::flat_set<std::string>());
 
   network::HostResolver resolver(inner_resolver.get(), net::NetLog::Get());
 
@@ -1572,8 +1751,8 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest,
 
     const auto lists = component_service_manager()->GetRegionalLists();
     ASSERT_EQ(2UL, lists.size());
-    EXPECT_EQ(true, *lists[0].GetDict().FindBool("enabled"));
-    EXPECT_EQ(false, *lists[1].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), true);
+    EXPECT_EQ(lists[1].GetDict().FindBool("enabled"), false);
   }
 
   // Enable LinkedIn embeds
@@ -1586,8 +1765,8 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest,
 
     const auto lists = component_service_manager()->GetRegionalLists();
     ASSERT_EQ(2UL, lists.size());
-    EXPECT_EQ(true, *lists[0].GetDict().FindBool("enabled"));
-    EXPECT_EQ(true, *lists[1].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), true);
+    EXPECT_EQ(lists[1].GetDict().FindBool("enabled"), true);
   }
 
   // Disable Twitter embeds
@@ -1601,8 +1780,8 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest,
 
     const auto lists = component_service_manager()->GetRegionalLists();
     ASSERT_EQ(2UL, lists.size());
-    EXPECT_EQ(false, *lists[0].GetDict().FindBool("enabled"));
-    EXPECT_EQ(true, *lists[1].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), false);
+    EXPECT_EQ(lists[1].GetDict().FindBool("enabled"), true);
   }
 }
 
@@ -1999,7 +2178,7 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, CspRule) {
   NavigateToURL(url);
   content::WebContents* contents = web_contents();
 
-  auto res = EvalJs(contents, "await window.allLoaded");
+  ASSERT_TRUE(ExecJs(contents, "window.allLoaded"));
   EXPECT_EQ(true, EvalJs(contents, "!!window.loadedNonceScript"));
   EXPECT_EQ(true, EvalJs(contents, "!!window.loadedEvalScript"));
   EXPECT_EQ(true, EvalJs(contents, "!!window.loadedSamePartyScript"));
@@ -2080,7 +2259,7 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, CspRuleMerging) {
   NavigateToURL(url);
   content::WebContents* contents = web_contents();
 
-  auto res = EvalJs(contents, "await window.allLoaded");
+  ASSERT_TRUE(ExecJs(contents, "window.allLoaded"));
   EXPECT_EQ(true, EvalJs(contents, "!!window.loadedNonceScript"));
   EXPECT_EQ(true, EvalJs(contents, "!!window.loadedEvalScript"));
   EXPECT_EQ(false, EvalJs(contents, "!!window.loadedSamePartyScript"));
@@ -2123,7 +2302,7 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, CspRuleShieldsDown) {
   NavigateToURL(url);
   content::WebContents* contents = web_contents();
 
-  auto res = EvalJs(contents, "await window.allLoaded");
+  ASSERT_TRUE(ExecJs(contents, "window.allLoaded"));
   EXPECT_EQ(true, EvalJs(contents, "!!window.loadedNonceScript"));
   EXPECT_EQ(true, EvalJs(contents, "!!window.loadedEvalScript"));
   EXPECT_EQ(true, EvalJs(contents, "!!window.loadedSamePartyScript"));
@@ -2255,10 +2434,7 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest,
       base::BindOnce(&brave::AttachPrivacySensitiveTabHelpers));
 
   // Trigger the navigation by requesting content.
-  base::RunLoop run_loop;
-  associated_content->GetContent(base::BindOnce(
-      [](base::RunLoop* loop, ai_chat::PageContent) { loop->Quit(); },
-      &run_loop));
+  associated_content->GetContent(base::DoNothing());
 
   content::WebContents* bg_web_contents =
       associated_content->GetWebContentsForTesting();
@@ -3261,7 +3437,7 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, ListEnabled) {
     // Although never explicitly enabled, it should be presented as enabled by
     // default at first.
     ASSERT_EQ(1UL, lists.size());
-    EXPECT_EQ(true, *lists[0].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), true);
   }
 
   // Disable the filter list.
@@ -3276,7 +3452,7 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, ListEnabled) {
     const auto lists = component_service_manager()->GetRegionalLists();
     // It should be actually disabled now.
     ASSERT_EQ(1UL, lists.size());
-    EXPECT_EQ(false, *lists[0].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), false);
   }
 }
 
@@ -3287,7 +3463,9 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, ContentPicker) {
       embedded_test_server()->GetURL("a.com", "/cosmetic_filtering.html");
   NavigateToURL(tab_url);
   static constexpr char kPickerIsInjected[] =
-      "document.getElementById('brave-element-picker') != null";
+      "[...document.querySelectorAll('div[style*=\"z-index: "
+      "2147483647\"]')].filter(div => div.childNodes.length === 0 && "
+      "div.attributes.length === 1)[0] !== undefined";
   ASSERT_FALSE(
       content::EvalJs(web_contents(), kPickerIsInjected).ExtractBool());
 
@@ -3343,6 +3521,38 @@ IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, ContentPicker) {
     // No menu item if Shields are down.
     EXPECT_FALSE(menu.IsItemEnabled(IDC_ADBLOCK_CONTEXT_BLOCK_ELEMENTS));
   }
+}
+
+IN_PROC_BROWSER_TEST_F(AdBlockServiceTest, ContentPickerRejectsScriptlets) {
+  const GURL tab_url =
+      embedded_test_server()->GetURL("a.com", "/cosmetic_filtering.html");
+  NavigateToURL(tab_url);
+
+  content::ContextMenuParams params;
+  params.page_url = tab_url;
+  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
+                                 params);
+  menu.Init();
+  menu.ExecuteCommand(IDC_ADBLOCK_CONTEXT_BLOCK_ELEMENTS, 0);
+
+  // Messages on the same pipe are ordered, so once the valid rule is saved
+  // the scriptlet rules have been processed too.
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      "cf_worker.addSiteCosmeticFilter('+js(set-constant, a, 1)');"
+      "cf_worker.addSiteCosmeticFilter('  +js(set-constant, b, 1)');"
+      "cf_worker.addSiteCosmeticFilter('#ad-banner');",
+      content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+      ISOLATED_WORLD_ID_BRAVE_INTERNAL));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return local_state()
+        ->GetString(brave_shields::prefs::kAdBlockCustomFilters)
+        .contains("a.com###ad-banner");
+  }));
+  EXPECT_FALSE(local_state()
+                   ->GetString(brave_shields::prefs::kAdBlockCustomFilters)
+                   .contains("+js("));
 }
 
 IN_PROC_BROWSER_TEST_F(AdBlockServiceTest,
@@ -3544,8 +3754,8 @@ IN_PROC_BROWSER_TEST_F(AdblockOnlyModeFilterListsTest,
 
     const auto lists = component_service_manager()->GetRegionalLists();
     ASSERT_EQ(2UL, lists.size());
-    EXPECT_EQ(true, *lists[0].GetDict().FindBool("enabled"));
-    EXPECT_EQ(true, *lists[1].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), true);
+    EXPECT_EQ(lists[1].GetDict().FindBool("enabled"), true);
   }
 
   // Enable Adblock-Only mode and check if lists other than default are
@@ -3561,8 +3771,8 @@ IN_PROC_BROWSER_TEST_F(AdblockOnlyModeFilterListsTest,
 
     const auto lists = component_service_manager()->GetRegionalLists();
     ASSERT_EQ(2UL, lists.size());
-    EXPECT_EQ(true, *lists[0].GetDict().FindBool("enabled"));
-    EXPECT_EQ(false, *lists[1].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), true);
+    EXPECT_EQ(lists[1].GetDict().FindBool("enabled"), false);
   }
 
   // Disable Adblock-Only mode and check that all filter lists are enabled.
@@ -3577,8 +3787,8 @@ IN_PROC_BROWSER_TEST_F(AdblockOnlyModeFilterListsTest,
 
     const auto lists = component_service_manager()->GetRegionalLists();
     ASSERT_EQ(2UL, lists.size());
-    EXPECT_EQ(true, *lists[0].GetDict().FindBool("enabled"));
-    EXPECT_EQ(true, *lists[1].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), true);
+    EXPECT_EQ(lists[1].GetDict().FindBool("enabled"), true);
   }
 }
 
@@ -3595,7 +3805,7 @@ IN_PROC_BROWSER_TEST_F(AdblockOnlyModeFilterListsTest,
 
     const auto lists = component_service_manager()->GetRegionalLists();
     ASSERT_EQ(1UL, lists.size());
-    EXPECT_EQ(false, *lists[0].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), false);
   }
 
   // Enable Adblock-Only mode and check that the default adblock filter list is
@@ -3609,7 +3819,7 @@ IN_PROC_BROWSER_TEST_F(AdblockOnlyModeFilterListsTest,
 
     const auto lists = component_service_manager()->GetRegionalLists();
     ASSERT_EQ(1UL, lists.size());
-    EXPECT_EQ(true, *lists[0].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), true);
   }
 
   // Disable Adblock-Only mode and check that the default adblock filter list is
@@ -3625,7 +3835,7 @@ IN_PROC_BROWSER_TEST_F(AdblockOnlyModeFilterListsTest,
 
     const auto lists = component_service_manager()->GetRegionalLists();
     ASSERT_EQ(1UL, lists.size());
-    EXPECT_EQ(false, *lists[0].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), false);
   }
 }
 
@@ -3654,7 +3864,7 @@ IN_PROC_BROWSER_TEST_F(AdblockOnlyModeFilterListsWithFeatureDisabledTest,
 
     const auto lists = component_service_manager()->GetRegionalLists();
     ASSERT_EQ(1UL, lists.size());
-    EXPECT_EQ(true, *lists[0].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), true);
   }
 
   // Enabling Adblock-Only mode preference does not affect filters lists
@@ -3670,6 +3880,6 @@ IN_PROC_BROWSER_TEST_F(AdblockOnlyModeFilterListsWithFeatureDisabledTest,
 
     const auto lists = component_service_manager()->GetRegionalLists();
     ASSERT_EQ(1UL, lists.size());
-    EXPECT_EQ(true, *lists[0].GetDict().FindBool("enabled"));
+    EXPECT_EQ(lists[0].GetDict().FindBool("enabled"), true);
   }
 }

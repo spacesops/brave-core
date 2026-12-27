@@ -1,12 +1,12 @@
 diff --git a/chrome/browser/sessions/session_service_base.cc b/chrome/browser/sessions/session_service_base.cc
-index 2e2a9d24d78da0ae9848f25f95699e897d9b9001..a6478ba7638644fe7fef549da2c2d9814594f9b2 100644
+index 225084e89491529c74377f381f3ad0be6b63b193..87b2e27fe8603bcd03e0630a95e326e3cf0b373f 100644
 --- a/chrome/browser/sessions/session_service_base.cc
 +++ b/chrome/browser/sessions/session_service_base.cc
-@@ -683,6 +683,7 @@ void SessionServiceBase::BuildCommandsForBrowser(
+@@ -745,6 +745,7 @@ void SessionServiceBase::BuildCommandsForBrowser(
      BrowserWindowInterface* browser,
      IdToRange* tab_to_available_range,
      std::set<SessionID>* windows_to_track) {
-+  BuildCommandsForTreeTab(browser->tab_strip_model(), command_storage_manager());
-   DCHECK(is_saving_enabled_);
-   DCHECK(browser);
-   DCHECK(browser->GetSessionID().is_valid());
++  BuildCommandsForTabs(browser->tab_strip_model(), command_storage_manager());
+   CHECK(is_saving_enabled_, base::NotFatalUntil::M163);
+   CHECK(browser, base::NotFatalUntil::M163);
+   CHECK(browser->GetSessionID().is_valid(), base::NotFatalUntil::M163);

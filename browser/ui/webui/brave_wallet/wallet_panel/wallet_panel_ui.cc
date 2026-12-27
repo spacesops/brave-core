@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "brave/browser/brave_wallet/blockchain_images_source.h"
@@ -22,9 +23,6 @@
 #include "brave/components/brave_wallet/common/web_ui_constants.h"
 #include "brave/components/brave_wallet_panel/resources/grit/brave_wallet_panel_generated_map.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/plural_string_handler.h"
 #include "chrome/browser/ui/webui/sanitized_image/sanitized_image_source.h"
@@ -75,10 +73,11 @@ WalletPanelUI::WalletPanelUI(content::WebUI* web_ui)
   source->AddString("braveWalletLedgerBridgeUrl", kUntrustedLedgerURL);
   source->OverrideContentSecurityPolicy(
       network::mojom::CSPDirectiveName::FrameSrc,
-      base::JoinString({"frame-src", kUntrustedTrezorURL, kUntrustedLedgerURL,
-                        kUntrustedLineChartURL, kUntrustedNftURL,
-                        base::StrCat({kUntrustedMarketURL, ";"})},
-                       " "));
+      base::JoinString(
+          {"frame-src", kUntrustedTrezorURL, kUntrustedLedgerURL,
+           kUntrustedPolkadotURL, kUntrustedLineChartURL, kUntrustedNftURL,
+           base::StrCat({kUntrustedMarketURL, ";"})},
+          " "));
   source->OverrideContentSecurityPolicy(
       network::mojom::CSPDirectiveName::StyleSrc,
       "style-src 'self' 'unsafe-inline' chrome://resources chrome://theme;");
@@ -103,6 +102,8 @@ WalletPanelUI::WalletPanelUI(content::WebUI* web_ui)
 #endif
   source->AddBoolean("isLedgerMojoBridgeEnabled",
                      brave_wallet::IsMojoForLedgerEnabled());
+  source->AddBoolean("isPolkadotDAppSupportEnabled",
+                     brave_wallet::IsPolkadotDAppSupportEnabled());
   source->AddBoolean("walletDebug", brave_wallet::IsWalletDebugEnabled());
 
   content::URLDataSource::Add(profile,
@@ -113,22 +114,42 @@ WalletPanelUI::WalletPanelUI(content::WebUI* web_ui)
                    profile, chrome::FaviconUrlFormat::kFavicon2));
   content::URLDataSource::Add(
       profile, std::make_unique<brave_wallet::BlockchainImagesSource>(profile));
-
-  // TODO(https://github.com/brave/brave-browser/issues/55074) should be set
-  // externally. Keep the existing last-active lookup for the bubble; do not
-  // CHECK — side-panel construction can run when last-active is unset (e.g.
-  // browser tests). CreatePanelHandler already no-ops if this is null. Proper
-  // tab binding for the side panel in a follow-up.
-  if (BrowserWindowInterface* const bwi =
-          GetLastActiveBrowserWindowInterfaceWithAnyProfile()) {
-    active_web_contents_ =
-        bwi->GetTabStripModel()->GetActiveWebContents()->GetWeakPtr();
-  }
 }
 
 WalletPanelUI::~WalletPanelUI() = default;
 
 WEB_UI_CONTROLLER_TYPE_IMPL(WalletPanelUI)
+
+void WalletPanelUI::SetTabWebContents(content::WebContents* tab_web_contents) {
+  CHECK(tab_web_contents);
+  tab_web_contents_ = tab_web_contents->GetWeakPtr();
+  if (pending_panel_receiver_) {
+    BindPanelHandler(std::move(pending_panel_receiver_));
+  }
+}
+
+void WalletPanelUI::BindPanelHandler(
+    mojo::PendingReceiver<brave_wallet::mojom::PanelHandler> panel_receiver) {
+  // All previously parked waiters for Polkadot were queued by an old
+  // PanelHandler Remote that is going to be replaced. Clear the callbacks and
+  // stop the previous timer. This is because the wallet panel UI can make these
+  // requests but for testing we wish to override the PanelHandler ourselves.
+  polkadot_bridge_waiters_.clear();
+  polkadot_bridge_bind_timer_.Stop();
+
+  panel_handler_ = std::make_unique<WalletPanelHandler>(
+      std::move(panel_receiver), this, tab_web_contents_.get());
+}
+
+void WalletPanelUI::SetOccluded(bool occluded) {
+  if (occluded == occluded_) {
+    return;
+  }
+  occluded_ = occluded;
+  if (panel_handler_) {
+    panel_handler_->OnOccludedChanged(occluded_);
+  }
+}
 
 void WalletPanelUI::BindInterface(
     mojo::PendingReceiver<brave_wallet::mojom::PanelHandlerFactory> receiver) {
@@ -195,13 +216,11 @@ void WalletPanelUI::CreatePanelHandler(
   auto* profile = Profile::FromWebUI(web_ui());
   CHECK(profile);
 
-  content::WebContents* active_web_contents = active_web_contents_.get();
-  if (!active_web_contents) {
-    return;
+  if (tab_web_contents_) {
+    BindPanelHandler(std::move(panel_receiver));
+  } else {
+    pending_panel_receiver_ = std::move(panel_receiver);
   }
-
-  panel_handler_ = std::make_unique<WalletPanelHandler>(
-      std::move(panel_receiver), this, active_web_contents);
 
   if (auto* wallet_service =
           brave_wallet::BraveWalletServiceFactory::GetServiceForContext(
@@ -243,6 +262,49 @@ void WalletPanelUI::BindLedgerBridge(
     mojo::PendingRemote<brave_wallet::mojom::LedgerBridge> bridge) {
   ledger_bridge_remote_ = std::move(bridge);
   MaybeFuseLedgerBridge();
+}
+
+void WalletPanelUI::BindPolkadotBridge(
+    mojo::PendingRemote<brave_wallet::mojom::PolkadotBridge> bridge) {
+  polkadot_bridge_remote_.reset();
+  polkadot_bridge_remote_.Bind(std::move(bridge));
+
+  polkadot_bridge_bind_timer_.Stop();
+  FlushPolkadotBridgeWaiters(true);
+}
+
+void WalletPanelUI::WaitForPolkadotBridge(
+    base::OnceCallback<void(bool)> callback) {
+  if (GetPolkadotBridge()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), true));
+    return;
+  }
+
+  polkadot_bridge_waiters_.push_back(std::move(callback));
+  if (!polkadot_bridge_bind_timer_.IsRunning()) {
+    polkadot_bridge_bind_timer_.Start(
+        FROM_HERE, kPolkadotBridgeBindTimeout,
+        base::BindOnce(&WalletPanelUI::FlushPolkadotBridgeWaiters,
+                       base::Unretained(this), false));
+  }
+}
+
+void WalletPanelUI::FlushPolkadotBridgeWaiters(bool ready) {
+  auto waiters = std::move(polkadot_bridge_waiters_);
+  polkadot_bridge_waiters_.clear();
+  for (auto& waiter : waiters) {
+    std::move(waiter).Run(ready);
+  }
+}
+
+brave_wallet::mojom::PolkadotBridge* WalletPanelUI::GetPolkadotBridge() {
+  if (!polkadot_bridge_remote_.is_bound() ||
+      !polkadot_bridge_remote_.is_connected()) {
+    return nullptr;
+  }
+
+  return polkadot_bridge_remote_.get();
 }
 
 void WalletPanelUI::BindLedgerBridge(

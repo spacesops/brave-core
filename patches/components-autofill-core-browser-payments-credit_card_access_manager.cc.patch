@@ -1,8 +1,8 @@
 diff --git a/components/autofill/core/browser/payments/credit_card_access_manager.cc b/components/autofill/core/browser/payments/credit_card_access_manager.cc
-index 59fe4cb977bbf6e6dc4283c72c4952007c4c2c3d..fb64e6d4ee3e98aac4018e655fb1aeaa11b96734 100644
+index ce68141dc8578bf9682470100908589d784bea54..016c2580f49e0e56ef3ba862bc9a1b82d49d2b2b 100644
 --- a/components/autofill/core/browser/payments/credit_card_access_manager.cc
 +++ b/components/autofill/core/browser/payments/credit_card_access_manager.cc
-@@ -370,10 +370,10 @@ void CreditCardAccessManager::FetchCreditCard(
+@@ -437,10 +437,10 @@ void CreditCardAccessManager::FetchCreditCard(
    // Log the server card unmasking attempt, and differentiate based on server
    // card or virtual card.
    if (ShouldLogServerCardUnmaskAttemptMetrics(record_type)) {
@@ -16,4 +16,4 @@ index 59fe4cb977bbf6e6dc4283c72c4952007c4c2c3d..fb64e6d4ee3e98aac4018e655fb1aeaa
 +    }
    }
  
-   // If the to-be-unmasked card is a virtual card eligible card (this also
+   // If the to-be-unmasked card is a virtual card eligible card, send the

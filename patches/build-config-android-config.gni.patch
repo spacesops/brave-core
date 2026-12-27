@@ -1,8 +1,8 @@
 diff --git a/build/config/android/config.gni b/build/config/android/config.gni
-index e2a796f5d50f15e35ae1c33162fe2a190cda9ea3..fbc59a964b94aed52be411e42604a3da5c3eac0c 100644
+index 7ce2564d8e592d51032286d0a6cde863c0b9bcec..9874080f82e5ebb4c5a643b3cc395164f9999090 100644
 --- a/build/config/android/config.gni
 +++ b/build/config/android/config.gni
-@@ -28,6 +28,10 @@ assert(!(incremental_install && !is_java_debug),
+@@ -18,6 +18,10 @@ assert(!(is_java_debug && is_official_build),
  # Toolchain used to create native libraries for robolectric_binary() targets.
  robolectric_toolchain = "//build/toolchain/android:robolectric_$host_cpu"
  
@@ -12,4 +12,4 @@ index e2a796f5d50f15e35ae1c33162fe2a190cda9ea3..fbc59a964b94aed52be411e42604a3da
 +
  if (is_android) {
    import("//build/config/android/channel.gni")
-   import("//build/config/chrome_build.gni")
+   import("//build/config/android/jdk.gni")

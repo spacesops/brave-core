@@ -28,10 +28,8 @@ import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.TabBookmarker;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
@@ -50,6 +48,7 @@ import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -63,7 +62,6 @@ import java.util.function.Supplier;
  * TabGridContextMenuCoordinator}'s test.
  */
 @RunWith(BaseRobolectricTestRunner.class)
-@DisableFeatures(ChromeFeatureList.SEND_TAB_TO_SELF_EXTRA_ENTRY_POINTS)
 public class BraveTabGridContextMenuCoordinatorTest {
     private static @TabId final int TAB_ID = 1;
     private static final String LOCALHOST_URL = "localhost://";
@@ -108,15 +106,15 @@ public class BraveTabGridContextMenuCoordinatorTest {
         // GroupWindowChecker walks the sync service, so an unstubbed getAllGroupIds() would
         // return null and NPE before any menu item is built. A second group is needed because
         // the menu title depends on a group other than the tab's own existing.
-        when(mTabModel.tabGroupExists(mTabGroupId)).thenReturn(true);
-        when(mTabModel.tabGroupExists(otherGroupId)).thenReturn(true);
+        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(mTabGroupId))).thenReturn(true);
+        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(otherGroupId))).thenReturn(true);
         SavedTabGroup savedGroup = new SavedTabGroup();
         savedGroup.syncId = SYNC_GROUP_ID;
-        savedGroup.localId = new LocalTabGroupId(mTabGroupId);
+        savedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(mTabGroupId));
         savedGroup.savedTabs.add(new SavedTabGroupTab());
         SavedTabGroup otherSavedGroup = new SavedTabGroup();
         otherSavedGroup.syncId = OTHER_SYNC_GROUP_ID;
-        otherSavedGroup.localId = new LocalTabGroupId(otherGroupId);
+        otherSavedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(otherGroupId));
         otherSavedGroup.savedTabs.add(new SavedTabGroupTab());
         when(mTabGroupSyncService.getAllGroupIds())
                 .thenReturn(new String[] {SYNC_GROUP_ID, OTHER_SYNC_GROUP_ID});
@@ -125,7 +123,7 @@ public class BraveTabGridContextMenuCoordinatorTest {
         when(mTabModel.getTabRemover()).thenReturn(mTabRemover);
         when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mShareDelegateSupplier.get()).thenReturn(mShareDelegate);
-        when(mTab.getTabGroupId()).thenReturn(mTabGroupId);
+        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(mTabGroupId));
 
         BookmarkModel.setInstanceForTesting(mBookmarkModel);
         MultiInstanceOrchestratorFactory.setInstanceForTesting(mMultiInstanceOrchestrator);

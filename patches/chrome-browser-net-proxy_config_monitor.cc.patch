@@ -1,9 +1,9 @@
 diff --git a/chrome/browser/net/proxy_config_monitor.cc b/chrome/browser/net/proxy_config_monitor.cc
-index 0874f5e29440471706f847a9212cdfa2b2eba2a3..528a76674b95355fff02c6bc5f4430ee90254bce 100644
+index 606a0cd81b813055910b60a2f55421f0debadd75..a44edc35043d008ad8a0f94dac598a8cbd572f4e 100644
 --- a/chrome/browser/net/proxy_config_monitor.cc
 +++ b/chrome/browser/net/proxy_config_monitor.cc
-@@ -66,6 +66,11 @@ ProxyConfigMonitor::ProxyConfigMonitor(Profile* profile) {
-             enterprise_proxy_service);
+@@ -68,6 +68,11 @@ ProxyConfigMonitor::ProxyConfigMonitor(Profile* profile,
+             enterprise_proxy_service, record_affiliation_metrics);
    }
  
 +#if BUILDFLAG(ENABLE_TOR)

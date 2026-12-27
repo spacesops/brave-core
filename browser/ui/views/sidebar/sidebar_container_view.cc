@@ -22,12 +22,12 @@
 #include "brave/browser/ui/sidebar/sidebar_controller.h"
 #include "brave/browser/ui/sidebar/sidebar_service_factory.h"
 #include "brave/browser/ui/sidebar/sidebar_utils.h"
+#include "brave/browser/ui/tabs/public/vertical_tab_controller.h"
 #include "brave/browser/ui/views/frame/brave_browser_view.h"
 #include "brave/browser/ui/views/frame/brave_contents_view_util.h"
 #include "brave/browser/ui/views/frame/layout/brave_browser_view_tabbed_layout_impl.h"
 #include "brave/browser/ui/views/sidebar/sidebar_control_view.h"
 #include "brave/components/constants/pref_names.h"
-#include "brave/components/playlist/core/common/buildflags/buildflags.h"
 #include "brave/components/sidebar/browser/sidebar_item.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -55,10 +55,6 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
-
-#if BUILDFLAG(ENABLE_PLAYLIST)
-#include "brave/browser/ui/views/side_panel/playlist/playlist_side_panel_coordinator.h"
-#endif
 
 namespace {
 
@@ -103,15 +99,11 @@ class SidebarContainerView::BrowserWindowEventObserver
   const raw_ref<SidebarContainerView> host_;
 };
 
-SidebarContainerView::SidebarContainerView(
-    BrowserWindowInterface* browser,
-    base::RepeatingClosure sidebar_control_view_visibility_changed_callback)
+SidebarContainerView::SidebarContainerView(BrowserWindowInterface* browser)
     : views::AnimationDelegateViews(this),
       browser_(browser),
       browser_window_event_observer_(
-          std::make_unique<BrowserWindowEventObserver>(*this)),
-      sidebar_control_view_visibility_changed_callback_(
-          std::move(sidebar_control_view_visibility_changed_callback)) {
+          std::make_unique<BrowserWindowEventObserver>(*this)) {
   constexpr int kAnimationDurationMS = 150;
   width_animation_.SetSlideDuration(base::Milliseconds(kAnimationDurationMS));
 
@@ -136,20 +128,10 @@ void SidebarContainerView::SetSidebarOnLeft(bool sidebar_on_left) {
   }
 
   sidebar_on_left_ = sidebar_on_left;
-
-  DCHECK(sidebar_control_view_);
-  sidebar_control_view_->SetSidebarOnLeft(sidebar_on_left_);
 }
 
 bool SidebarContainerView::IsSidebarVisible() const {
   return sidebar_control_view_ && sidebar_control_view_->GetVisible();
-}
-
-void SidebarContainerView::ChildVisibilityChanged(views::View* child) {
-  if (child == sidebar_control_view_ &&
-      sidebar_control_view_visibility_changed_callback_) {
-    sidebar_control_view_visibility_changed_callback_.Run();
-  }
 }
 
 void SidebarContainerView::ShowSidebarOnMouseOver(
@@ -162,9 +144,28 @@ void SidebarContainerView::ShowSidebarOnMouseOver(
     return;
   }
 
+  auto* brave_browser_view =
+      BraveBrowserView::From(BrowserView::GetBrowserViewForBrowser(browser_));
   gfx::RectF mouse_event_detect_bounds(
-      BraveBrowserView::From(BrowserView::GetBrowserViewForBrowser(browser_))
-          ->GetBoundingBoxInScreenForMouseOverHandling());
+      brave_browser_view->GetBoundingBoxInScreenForMouseOverHandling());
+
+  // The vertical tab strip is laid out outside the sidebar when both are on the
+  // same side, so the sidebar's hot corner has to start where the strip ends.
+  auto* vertical_tab_controller = VerticalTabController::From(browser_);
+  if (vertical_tab_controller->ShouldShowBraveVerticalTabs() &&
+      vertical_tab_controller->IsVerticalTabOnRight() != sidebar_on_left_) {
+    const auto vertical_tab_width =
+        brave_browser_view->GetVerticalTabStripWidthAtWindowEdge();
+    if (!vertical_tab_width) {
+      // 'Hide completely when collapsed' is active, and the vertical tab width
+      // is zero.
+      return;
+    }
+
+    mouse_event_detect_bounds.Inset(
+        sidebar_on_left_ ? gfx::InsetsF::TLBR(0, *vertical_tab_width, 0, 0)
+                         : gfx::InsetsF::TLBR(0, 0, 0, *vertical_tab_width));
+  }
 
   constexpr int kHotCornerWidth = 7;
   const int inset = mouse_event_detect_bounds.width() - kHotCornerWidth;
@@ -178,10 +179,6 @@ void SidebarContainerView::ShowSidebarOnMouseOver(
     ShowSidebar();
     return;
   }
-}
-
-void SidebarContainerView::UpdateBorder() {
-  sidebar_control_view_->UpdateBorder();
 }
 
 void SidebarContainerView::SetSidebarShowOption(ShowSidebarOption show_option) {

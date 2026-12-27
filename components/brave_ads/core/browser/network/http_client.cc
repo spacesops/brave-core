@@ -11,6 +11,7 @@
 
 #include "base/check.h"
 #include "base/containers/flat_map.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
@@ -115,11 +116,6 @@ void ReportError(const GURL& url,
   std::move(callback).Run(std::move(mojom_url_response));
 }
 
-bool HasJoinedBraveRewardsAndConnectedWallet(PrefService& prefs) {
-  return prefs.GetBoolean(brave_rewards::prefs::kEnabled) &&
-         !prefs.GetString(brave_rewards::prefs::kExternalWalletType).empty();
-}
-
 bool AdsEnabled(PrefService& prefs) {
   return prefs.GetBoolean(brave_ads::prefs::kSponsoredEnabled) ||
          // Notification ads only require joining Brave Rewards, not a connected
@@ -132,8 +128,8 @@ bool ShouldFetchOhttpKeyConfig(PrefService& prefs) {
   // Must track the real eligibility and dispatch conditions exactly, or
   // this either fetches needlessly or isn't ready when a confirmation needs
   // it.
-  return kShouldSupportOhttp.Get() && AdsEnabled(prefs) &&
-         !HasJoinedBraveRewardsAndConnectedWallet(prefs);
+  return base::FeatureList::IsEnabled(kAdsObliviousHttpFeature) &&
+         kShouldSupportOhttp.Get() && AdsEnabled(prefs);
 }
 
 }  // namespace
@@ -160,10 +156,9 @@ HttpClient::HttpClient(
   // `weak_ptr_factory_` would be wrong anyway, since `CancelRequests` also
   // invalidates that factory and would permanently kill this callback too.
   pref_change_registrar_.Init(&prefs);
-  for (std::string_view path :
-       {brave_ads::prefs::kSponsoredEnabled,
-        brave_ads::prefs::kNotificationsEnabled, brave_rewards::prefs::kEnabled,
-        brave_rewards::prefs::kExternalWalletType}) {
+  for (std::string_view path : {brave_ads::prefs::kSponsoredEnabled,
+                                brave_ads::prefs::kNotificationsEnabled,
+                                brave_rewards::prefs::kEnabled}) {
     pref_change_registrar_.Add(
         path, base::BindRepeating(&HttpClient::OnOhttpPrefChanged,
                                   base::Unretained(this)));
@@ -179,6 +174,7 @@ void HttpClient::SendRequest(mojom::UrlRequestInfoPtr mojom_url_request,
   CHECK(mojom_url_request);
 
   const bool use_ohttp =
+      base::FeatureList::IsEnabled(kAdsObliviousHttpFeature) &&
       kShouldSupportOhttp.Get() && mojom_url_request->use_ohttp;
 
   if (!use_ohttp) {

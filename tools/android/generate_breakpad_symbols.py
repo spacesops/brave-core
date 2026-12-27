@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-
+# Copyright (c) 2021 The Brave Authors. All rights reserved.
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file,
+# You can obtain one at https://mozilla.org/MPL/2.0/.
 """A tool to generate symbols for a binary suitable for breakpad.
 
 Wrapper for components/crash/content/tools/generate_breakpad_symbols.py for
@@ -75,7 +78,7 @@ def GetRequiredLibsPaths(args, extension):
         # Cut out 'crazy.' if exists
         # see //chrome/android/chrome_public_apk_tmpl.gni
         lib_name = os.path.basename(lib).replace('crazy.', '')
-        if not lib_name in ignored_libs:
+        if lib_name not in ignored_libs:
             libs_only_names.add(lib_name)
 
     libs_result = []
@@ -239,7 +242,7 @@ def main():
     if args.clear:
         try:
             shutil.rmtree(args.symbols_dir)
-        except:  # pylint: disable=bare-except
+        except OSError:
             pass
 
     InvokeChromiumGenerateSymbols(args, libs_result)

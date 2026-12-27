@@ -4,7 +4,7 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import * as React from 'react'
-import Icon from '@brave/leo/react/icon'
+import Icon from '@brave/nala/react/icon'
 import useMediaQuery from '$web-common/useMediaQuery'
 
 // Types
@@ -160,8 +160,12 @@ export const Buy = () => {
           width='100%'
           height='100%'
           justifyContent='flex-start'
+          isSidePanel={isSidePanel}
         >
-          <ControlPanel width='100%'>
+          <ControlPanel
+            width='100%'
+            isSidePanel={isSidePanel}
+          >
             <SelectAssetButton
               labelText={getLocale(S.BRAVE_WALLET_ASSETS)}
               selectedAsset={selectedMeldAsset}
@@ -189,14 +193,19 @@ export const Buy = () => {
           <ServiceProvidersWrapper
             fullWidth={true}
             justifyContent='flex-start'
+            isSidePanel={isSidePanel}
           >
-            <Divider />
+            <Divider isSidePanel={isSidePanel} />
             <SearchAndFilterRow
               width='100%'
               justifyContent='space-between'
               alignItems='flex-end'
+              isSidePanel={isSidePanel}
             >
-              <SearchBarWrapper width='100%'>
+              <SearchBarWrapper
+                width='100%'
+                isSidePanel={isSidePanel}
+              >
                 <SearchInput
                   placeholder={getLocale(S.BRAVE_WALLET_SEARCH_TEXT)}
                   value={searchTerm}
@@ -210,11 +219,12 @@ export const Buy = () => {
                   />
                 </SearchInput>
               </SearchBarWrapper>
-              <DropdownRow>
+              <DropdownRow isSidePanel={isSidePanel}>
                 <Dropdown
                   value={selectedCountryCode}
                   onChange={(detail) => onSelectCountry(detail.value!)}
                   disabled={isFetchingFirstTimeQuotes || isLoadingCountries}
+                  isSidePanel={isSidePanel}
                 >
                   <div slot='value'>{selectedCountry?.name}</div>
                   {countries?.map((country) => {
@@ -234,12 +244,13 @@ export const Buy = () => {
                   disabled={
                     isFetchingFirstTimeQuotes || isLoadingPaymentMethods
                   }
+                  isSidePanel={isSidePanel}
                 >
                   <div slot='value'>{selectedPaymentMethod.name}</div>
                   {paymentMethods?.map((paymentMethod) => {
                     const logoUrl = isDarkMode
-                      ? paymentMethod.logoImages?.darkUrl
-                      : paymentMethod.logoImages?.lightUrl
+                      ? paymentMethod.darkUrl
+                      : paymentMethod.lightUrl
                     return (
                       <leo-option
                         key={paymentMethod.paymentMethod}

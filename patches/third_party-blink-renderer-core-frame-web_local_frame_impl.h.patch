@@ -1,8 +1,8 @@
 diff --git a/third_party/blink/renderer/core/frame/web_local_frame_impl.h b/third_party/blink/renderer/core/frame/web_local_frame_impl.h
-index c8806c6e842ac2af397049ff94b5ebd9de08162f..771adf1cf159aba60746b2ccdd383cc9e0f2a91f 100644
+index 81887c2bff90056b589d5da261174fb82f0dc6a4..804e1a715d5328bf9b4544534153fe35c938e73f 100644
 --- a/third_party/blink/renderer/core/frame/web_local_frame_impl.h
 +++ b/third_party/blink/renderer/core/frame/web_local_frame_impl.h
-@@ -120,6 +120,7 @@ class CORE_EXPORT WebLocalFrameImpl final
+@@ -123,6 +123,7 @@ class CORE_EXPORT WebLocalFrameImpl final
    bool IsLoading() const override;
  
    // WebLocalFrame overrides:
@@ -10,9 +10,9 @@ index c8806c6e842ac2af397049ff94b5ebd9de08162f..771adf1cf159aba60746b2ccdd383cc9
    WebLocalFrameImpl* CreateLocalChild(
        mojom::blink::TreeScopeType,
        WebLocalFrameClient*,
-@@ -597,6 +598,8 @@ class CORE_EXPORT WebLocalFrameImpl final
- 
-   void WillSendSubmitEvent(const WebFormElement& form);
+@@ -642,6 +643,8 @@ class CORE_EXPORT WebLocalFrameImpl final
+   void ScriptedPrint();
+   void DidFinishLoadForPrinting();
  
 +  void NotifyScriptToolsChanged();
 +

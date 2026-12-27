@@ -1,13 +1,10 @@
 diff --git a/components/history_clusters/core/features.cc b/components/history_clusters/core/features.cc
-index 8124cbe075c457e4f132a5a3d481b2addd01681c..758b469addfa0da01e333986b4eef8b63be079c8 100644
+index d34a9dd58fdaaaedc1ff76f40bb9e544bf38b4f3..cb3469a3a78b7d335dc15ba17c4cda3bdec3deb0 100644
 --- a/components/history_clusters/core/features.cc
 +++ b/components/history_clusters/core/features.cc
-@@ -25,14 +25,14 @@ constexpr auto enabled_by_default_desktop_only =
+@@ -13,12 +13,12 @@ namespace history_clusters {
  
  namespace internal {
- 
--BASE_FEATURE(kJourneys, enabled_by_default_desktop_only);
-+BASE_OVERRIDDEN_FEATURE(kJourneys, base::FEATURE_DISABLED_BY_DEFAULT);
  
 -BASE_FEATURE(kJourneysImages, base::FEATURE_ENABLED_BY_DEFAULT);
 +BASE_OVERRIDDEN_FEATURE(kJourneysImages, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -20,19 +17,12 @@ index 8124cbe075c457e4f132a5a3d481b2addd01681c..758b469addfa0da01e333986b4eef8b6
               "JourneysOmniboxHistoryClusterProvider",
               base::FEATURE_DISABLED_BY_DEFAULT);
  
-@@ -44,12 +44,12 @@ BASE_FEATURE(kUserVisibleDebug,
+@@ -30,7 +30,7 @@ BASE_FEATURE(kUserVisibleDebug,
               "JourneysUserVisibleDebug",
               base::FEATURE_DISABLED_BY_DEFAULT);
  
 -BASE_FEATURE(kHistoryClustersInternalsPage, base::FEATURE_DISABLED_BY_DEFAULT);
 +BASE_OVERRIDDEN_FEATURE(kHistoryClustersInternalsPage, base::FEATURE_DISABLED_BY_DEFAULT);
- 
- BASE_FEATURE(kHistoryClustersVisitDeduping, base::FEATURE_DISABLED_BY_DEFAULT);
- 
--BASE_FEATURE(kHistoryClustersNavigationContextClustering,
--             base::FEATURE_ENABLED_BY_DEFAULT);
-+BASE_OVERRIDDEN_FEATURE(kHistoryClustersNavigationContextClustering,
-+             base::FEATURE_DISABLED_BY_DEFAULT);
  
  }  // namespace internal
  

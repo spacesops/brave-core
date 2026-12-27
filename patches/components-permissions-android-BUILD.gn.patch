@@ -1,8 +1,8 @@
 diff --git a/components/permissions/android/BUILD.gn b/components/permissions/android/BUILD.gn
-index 4d3d389f18482021721cfa944a3759727ecda45d..a02114e2d77ec7b85a68a5caf6f9cc49ae484a1f 100644
+index 9834407830c6910556e3da9304198ce75e1e92e0..df1888999ab81c1f53876e501ace67ccadabcdfb 100644
 --- a/components/permissions/android/BUILD.gn
 +++ b/components/permissions/android/BUILD.gn
-@@ -197,6 +197,7 @@ android_library("java") {
+@@ -186,6 +186,7 @@ android_library("java") {
      "java/src/org/chromium/components/permissions/nfc/NfcSystemLevelPrompt.java",
      "java/src/org/chromium/components/permissions/nfc/NfcSystemLevelSetting.java",
    ]
@@ -10,7 +10,7 @@ index 4d3d389f18482021721cfa944a3759727ecda45d..a02114e2d77ec7b85a68a5caf6f9cc49
    deps = [
      ":content_settings_enums_java",
      ":core_java",
-@@ -225,6 +226,7 @@ android_library("java") {
+@@ -214,6 +215,7 @@ android_library("java") {
      "//ui/android:ui_java",
      "//url:gurl_java",
    ]

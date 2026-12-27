@@ -106,7 +106,7 @@ mod ffi {
         /// Removes a regex entry by the id.
         fn discard_regex(&mut self, regex_id: u64);
         /// Sets a discard policy for the regex manager.
-        fn set_regex_discard_policy(&mut self, new_discard_policy: &RegexManagerDiscardPolicy);
+        fn set_regex_discard_policy(&mut self, new_discard_policy: &RegexDiscardPolicy);
 
         /// Converts a list in adblock syntax to its corresponding iOS
         /// content-blocking syntax. `truncated` will be set to indicate
@@ -146,8 +146,9 @@ mod ffi {
     #[derive(Default)]
     struct FilterRuleInfo {
         raw_line: String,
-        source_index: i32, // -1 if not available
-        line_number: i32,  // -1 if not available
+        source_index: i32,  // -1 if not available
+        line_number: i32,   // -1 if not available
+        list_title: String, // empty if not available
     }
 
     struct RegexDebugEntry {
@@ -173,7 +174,7 @@ mod ffi {
         source_info: Vec<SourceInfo>,
     }
 
-    struct RegexManagerDiscardPolicy {
+    struct RegexDiscardPolicy {
         cleanup_interval_secs: u64,
         discard_unused_secs: u64,
     }

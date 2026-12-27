@@ -10,8 +10,10 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/containers/flat_map.h"
@@ -27,6 +29,7 @@
 #include "brave/components/ai_chat/core/browser/tools/tool_provider.h"
 #include "brave/components/ai_chat/core/common/mojom/ai_chat.mojom.h"
 #include "brave/components/ai_chat/core/common/mojom/common.mojom.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace ai_chat {
@@ -72,7 +75,9 @@ class AssociatedContentManager : public ToolProvider,
   void AddOwnedContent(std::unique_ptr<AssociatedContentDelegate> delegate,
                        bool notify_updated = true);
 
-  // Removes a content delegate from the list of content delegates.
+  // Removes a content delegate from the list of content delegates. The
+  // conversation is told if it was a workspace, so the workspace's data can be
+  // deleted once nothing references it.
   void RemoveContent(AssociatedContentDelegate* delegate,
                      bool notify_updated = true);
 
@@ -96,9 +101,13 @@ class AssociatedContentManager : public ToolProvider,
   // Records how the tool named |tool_name| exposed by the content with
   // |content_uuid| should be handled. Keyed by the content's origin rather
   // than its uuid, so navigating away drops the choice rather than applying
-  // it to whatever loads next.
+  // it to whatever loads next. |tool_description| is the description the user
+  // was shown for the tool: a kAllowSession grant only holds while the tool
+  // keeps that description, so a site can't have a tool allowed and then
+  // re-register it under the same name to do something else.
   void SetToolPermission(std::string_view content_uuid,
                          std::string_view tool_name,
+                         std::string_view tool_description,
                          mojom::ToolPermission permission);
 
   // Records |permission| for the content tool the model calls
@@ -133,8 +142,29 @@ class AssociatedContentManager : public ToolProvider,
   // Gets the content for this conversation.
   void GetContent(base::OnceClosure callback);
 
-  void GetScreenshots(
-      mojom::ConversationHandler::GetScreenshotsCallback callback);
+  // Uuids of the pages with no text, which need screenshots to be seen.
+  std::vector<std::string> GetContentUuidsRequiringScreenshots() const;
+
+  // Gets screenshots of the content with |content_uuids|, with the uuid of the
+  // content each set is of. Content that gives no screenshots is left out.
+  using ContentScreenshots =
+      std::vector<std::pair<std::string, std::vector<mojom::UploadedFilePtr>>>;
+  using GetScreenshotsOfContentCallback =
+      base::OnceCallback<void(ContentScreenshots)>;
+  void GetScreenshotsOfContent(const std::vector<std::string>& content_uuids,
+                               GetScreenshotsOfContentCallback callback);
+
+  // The uuid of the entry the content with |content_uuid| was first sent with,
+  // if it was sent.
+  std::optional<std::string> GetContentTurnUuid(
+      std::string_view content_uuid) const;
+  // Whether automatic screenshots of the content with |content_uuid| were
+  // added to the entry it was first sent with.
+  bool HasAutoScreenshots(std::string_view content_uuid) const;
+  // Records that automatic screenshots of the content with |content_uuid| were
+  // added to the entry it was first sent with. Does nothing if the content
+  // isn't sent with an entry yet.
+  void SetHasAutoScreenshots(std::string_view content_uuid);
   void GetStagedEntriesFromContent(GetStagedEntriesCallback callback);
 
   std::vector<mojom::AssociatedContentPtr> GetAssociatedContent() const;
@@ -182,11 +212,19 @@ class AssociatedContentManager : public ToolProvider,
   void OnContentToolsChanged(AssociatedContentDelegate* delegate) override;
 
   std::vector<AssociatedContentDelegate*> GetContentDelegatesForTesting() {
-    return content_delegates_;
+    return {content_delegates_.begin(), content_delegates_.end()};
   }
 
  private:
   void DetachContent();
+
+  // Removes |delegate| without notifying the conversation of anything.
+  // Returns its URL if it was a workspace.
+  std::optional<GURL> RemoveContentWithoutNotifying(
+      AssociatedContentDelegate* delegate);
+
+  // The URLs of the workspaces in |content_delegates_|.
+  base::flat_set<GURL> GetWorkspaceUrls() const;
 
   // Fetches the tools |delegate| exposes, updating its tools_attached state via
   // OnContentToolsDetected().
@@ -212,8 +250,10 @@ class AssociatedContentManager : public ToolProvider,
   void NotifyContentToolsChanged(const std::string& content_uuid,
                                  std::vector<mojom::ToolInfoPtr> tools);
 
+  // The choice recorded for |tool| from |origin|. A kAllowSession grant made
+  // against a different description than |tool| now has reads as kAsk.
   mojom::ToolPermission GetToolPermission(const url::Origin& origin,
-                                          std::string_view tool_name) const;
+                                          const Tool& tool) const;
 
   // Whether |origin| still has live (i.e. not archived) content here.
   bool HasLiveContentForOrigin(const url::Origin& origin) const;
@@ -268,12 +308,27 @@ class AssociatedContentManager : public ToolProvider,
   // decision about this conversation's context, so it shouldn't silently
   // carry over into the next one, nor outlive the site's content being
   // attached here.
+  struct ContentToolPermission {
+    mojom::ToolPermission permission = mojom::ToolPermission::kAsk;
+    // The tool's description when the choice was made. A site can unregister
+    // a tool and register another under the same name, so a kAllowSession
+    // grant only applies while the description is unchanged. A kNeverAllow
+    // choice ignores it, so changing the description can't lift a block.
+    std::string description;
+  };
   base::flat_map<url::Origin,
-                 base::flat_map<std::string, mojom::ToolPermission>>
+                 base::flat_map<std::string, ContentToolPermission>>
       content_tool_permissions_;
 
-  std::vector<AssociatedContentDelegate*> content_delegates_;
-  base::flat_map<std::string, std::string> content_uuid_to_conversation_turns_;
+  std::vector<raw_ptr<AssociatedContentDelegate>> content_delegates_;
+
+  // The entry each content was first sent with, by content uuid.
+  struct ContentTurn {
+    std::string turn_uuid;
+    // Whether automatic screenshots of the content were added to the entry.
+    bool has_auto_screenshots = false;
+  };
+  base::flat_map<std::string, ContentTurn> content_uuid_to_conversation_turns_;
 
   // uuids whose tools attachment the user explicitly set.
   base::flat_set<std::string> tools_attachment_overridden_;

@@ -87,7 +87,7 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
             showWeb3ServiceInterstitialPage(service: service, originalURL: url)
           case .load(let resolvedURL):
             if resolvedURL.isIPFSScheme,
-              let resolvedIPFSURL = profileController.ipfsAPI.resolveGatewayUrl(for: resolvedURL)
+              let resolvedIPFSURL = IpfsAPI.resolveGatewayUrl(for: resolvedURL)
             {
               tabManager.selectedTab?.loadRequest(URLRequest(url: resolvedIPFSURL))
             } else {
@@ -202,6 +202,12 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
   func topToolbarDisplayTextForURL(_ topToolbar: URL?) -> (String?, Bool) {
     // use the initial value for the URL so we can do proper pattern matching with search URLs
     let searchURL = self.tabManager.selectedTab?.currentInitialURL
+    if FeatureList.kUseChromiumSearchEngines.enabled {
+      if let searchURL, let query = templateURLSearchTerms(from: searchURL) {
+        return (query, true)
+      }
+      return (topToolbar?.absoluteString, false)
+    }
     if let query = profile.searchEngines.queryForSearchURL(
       searchURL as URL?,
       forType: privateBrowsingManager.isPrivateBrowsing ? .privateMode : .standard
@@ -303,7 +309,7 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
         return true
       case .load(let resolvedURL):
         if resolvedURL.isIPFSScheme,
-          let resolvedIPFSURL = profileController.ipfsAPI.resolveGatewayUrl(for: resolvedURL)
+          let resolvedIPFSURL = IpfsAPI.resolveGatewayUrl(for: resolvedURL)
         {
           finishEditingAndSubmit(resolvedIPFSURL)
         } else {
@@ -332,6 +338,7 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
   ///   - initialText: The text to seed the input field with (the current URL or search query).
   ///   - pasted: Whether the `initialText` was pasted (avoids highlighting the whole entry).
   ///   - search: Whether `initialText` should be treated as a search query.
+  @MainActor
   func presentSearchInput(initialText: String?, pasted: Bool, search: Bool) {
     if let searchContainer {
       // Already editing - just seed the existing input (e.g. from a QR scan) and refocus.
@@ -341,10 +348,15 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
     }
 
     let isPrivate = tabManager.selectedTab?.isPrivate ?? false
+    let tabProfile =
+      tabManager.selectedTab?.profile
+      ?? (isPrivate ? profileController.profile.offTheRecordProfile : profileController.profile)
     let container = SearchContainerViewController(
       tabManager: tabManager,
       bookmarkManager: bookmarkManager,
       historyAPI: profileController.historyAPI,
+      autocompleteClassifier: AutocompleteClassifierFactory.get(profile: tabProfile),
+      urlSanitizerService: URLSanitizerServiceFactory.get(profile: tabProfile),
       searchEngines: profile.searchEngines,
       tileSource: TopSitesTileSource(
         mostVisitedSites: privateBrowsingManager.isPrivateBrowsing ? nil : mostVisitedSites,
@@ -451,7 +463,9 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
   }
 
   func presentBraveShieldsView() {
-    guard let selectedTab = tabManager.selectedTab, var url = selectedTab.visibleURL else { return }
+    guard let selectedTab = tabManager.selectedTab, var url = selectedTab.lastCommittedURL else {
+      return
+    }
     if let internalURL = InternalURL(url) {
       guard let orignalURL = internalURL.url.strippedInternalURL else { return }
       url = orignalURL
@@ -461,6 +475,7 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
     }
 
     weak var weakShieldsPanelVC: UIViewController?
+    weak var weakShieldsPanelViewModel: ShieldsPanelViewModel?
     let shieldsPanelActionHandler: (ShieldsPanelAction) -> Void = {
       [weak self, weak selectedTab] action in
       guard let self, let selectedTab else { return }
@@ -479,6 +494,26 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
         weakShieldsPanelVC?.dismiss(animated: true) {
           self.shredData(for: url, in: selectedTab)
         }
+      case .blockElement:
+        weakShieldsPanelVC?.dismiss(animated: true) {
+          selectedTab.elementPickerTabHelper?.showPicker()
+        }
+      case .clearBlockedElements:
+        Task {
+          weakShieldsPanelViewModel?.isClearingBlockedElements = true
+          defer {
+            weakShieldsPanelViewModel?.isClearingBlockedElements = false
+          }
+          let storage = CustomFilterListStorage.shared
+          do {
+            try await storage.clearBlockedElements(for: url)
+          } catch {
+            Logger.module.error("Failed to clear blocked elements: \(error.localizedDescription)")
+          }
+          weakShieldsPanelViewModel?.hasBlockedElements = await storage.hasBlockedElements(for: url)
+          weakShieldsPanelVC?.dismiss(animated: true)
+          selectedTab.reload()
+        }
       case .openURLInNewTab(let url):
         weakShieldsPanelVC?.dismiss(animated: true) {
           self.tabManager.addTabAndSelect(
@@ -490,32 +525,29 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
       }
     }
     if FeatureList.kShowUpdatedShieldsPanel.enabled {
+      let viewModel = ShieldsPanelViewModel(
+        tab: selectedTab,
+        stats: selectedTab.contentBlocker?.$stats.eraseToAnyPublisher()
+          ?? Just(.init()).eraseToAnyPublisher(),
+        blockedRequests: selectedTab.contentBlocker?.$blockedRequests.map(Array.init)
+          .eraseToAnyPublisher() ?? Just([]).eraseToAnyPublisher(),
+        isShredEnabled: FeatureList.kBraveShredFeature.enabled
+      )
+      weakShieldsPanelViewModel = viewModel
+      Task { [weak viewModel] in
+        let hasBlockedElements = await CustomFilterListStorage.shared.hasBlockedElements(for: url)
+        viewModel?.hasBlockedElements = hasBlockedElements
+      }
       let shieldsPanelViewController = ShieldsPanelViewController(
         url: url,
-        viewModel: ShieldsPanelViewModel(
-          tab: selectedTab,
-          stats: selectedTab.contentBlocker?.$stats.eraseToAnyPublisher()
-            ?? Just(.init()).eraseToAnyPublisher(),
-          blockedRequests: selectedTab.contentBlocker?.$blockedRequests.map(Array.init)
-            .eraseToAnyPublisher() ?? Just([]).eraseToAnyPublisher(),
-          isShredEnabled: FeatureList.kBraveShredFeature.enabled
-        ),
+        viewModel: viewModel,
         action: shieldsPanelActionHandler
       )
       weakShieldsPanelVC = shieldsPanelViewController
-      if UIDevice.current.userInterfaceIdiom == .pad {
-        shieldsPanelViewController.modalPresentationStyle = .popover
-      }
       shieldsPanelViewController.popoverPresentationController?.sourceView =
         topToolbar.shieldsButton
       shieldsPanelViewController.popoverPresentationController?.sourceRect =
         topToolbar.shieldsButton.bounds
-      shieldsPanelViewController.popoverPresentationController?.popoverLayoutMargins = .init(
-        equalInset: 4
-      )
-      shieldsPanelViewController.popoverPresentationController?.permittedArrowDirections = [
-        .up, .down,
-      ]
       self.present(shieldsPanelViewController, animated: true)
     } else {
       let popover = PopoverController(
@@ -523,7 +555,6 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
           rootViewController: LegacyShieldsPanelViewController(
             url: url,
             tab: selectedTab,
-            domain: Domain.getOrCreate(forUrl: url, persistent: !selectedTab.isPrivate),
             callback: shieldsPanelActionHandler
           )
         ),
@@ -545,7 +576,8 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
     case .shareStats:
       let activityController =
         ShieldsActivityItemSourceProvider.shared.setupGlobalShieldsActivityController(
-          isPrivateBrowsing: tab.isPrivate
+          isPrivateBrowsing: tab.isPrivate,
+          shieldStats: shieldStats
         )
       activityController.popoverPresentationController?.sourceView = topToolbar.shieldsButton
       presentingViewController.present(activityController, animated: true, completion: nil)
@@ -561,7 +593,7 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
   }
 
   private func changedShieldSettings() {
-    let currentDomain = self.tabManager.selectedTab?.visibleURL?.baseDomain
+    let currentDomain = self.tabManager.selectedTab?.lastCommittedURL?.baseDomain
     let browsers = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
       .compactMap({ $0.browserViewController })
 
@@ -572,7 +604,7 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
       // Reload the tabs. This will also trigger an update of the brave icon in `TabLocationView` if
       // the setting changed is the global `.AllOff` shield
       browser.tabManager.allTabs.forEach {
-        if $0.visibleURL?.baseDomain == currentDomain {
+        if $0.lastCommittedURL?.baseDomain == currentDomain {
           $0.reload()
           // Domain specific shield setting changed, reset selectors cache.
           $0.cosmeticFilteringTabHelper?.resetSelectorsCache()
@@ -583,22 +615,24 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
 
   private func showGlobalShieldsSettings() {
     weak var spinner: SpinnerView?
+    let profile = profileController.profile
     let controller = UIHostingController(
       rootView: AdvancedShieldsSettingsView(
         settings: AdvancedShieldsSettings(
-          profile: self.profile,
+          profile: profile,
           tabManager: self.tabManager,
           feedDataSource: self.feedDataSource,
-          debounceService: DebounceServiceFactory.get(privateMode: false),
-          braveShieldsSettings: BraveShieldsSettingsServiceFactory.get(
-            profile: profileController.profile
-          ),
-          braveCore: profileController,
+          debounceService: DebounceServiceFactory.get(profile: profile),
+          braveShieldsSettings: BraveShieldsSettingsServiceFactory.get(profile: profile),
+          httpsUpgradeService: HttpsUpgradeServiceFactory.get(profile: profile),
+          historyAPI: profileController.historyAPI,
+          serpMetrics: SerpMetricsServiceFactory.get(profile: profile),
+          prefs: profile.prefs,
           p3aUtils: braveCore.p3aUtils,
           localState: braveCore.localState,
           rewards: rewards,
           braveStats: profileController.braveStats,
-          webcompatReporterHandler: WebcompatReporter.ServiceFactory.get(privateMode: false),
+          webcompatReporterHandler: WebcompatReporter.ServiceFactory.get(profile: profile),
           clearDataCallback: { [weak self] isLoading, isHistoryCleared in
             guard let self else { return }
             guard let view = self.navigationController?.view, view.window != nil else {
@@ -639,6 +673,13 @@ extension BrowserViewController: TopToolbarDelegate, SearchContainerViewControll
       action: #selector(SettingsNavigationController.done)
     )
     self.present(container, animated: true)
+  }
+
+  func showCustomFilterListEditor() {
+    let controller = UIHostingController(rootView: CustomFilterListEditor())
+    controller.modalPresentationStyle =
+      UIDevice.current.userInterfaceIdiom == .phone ? .pageSheet : .formSheet
+    present(controller, animated: true)
   }
 
   func shredData(for url: URL, in tab: some TabState) {
@@ -1075,7 +1116,7 @@ extension BrowserViewController: ToolbarDelegate {
   }
 
   func tabToolbarDidSelectShredSiteData(_ tabToolbar: ToolbarProtocol) {
-    guard let tab = tabManager.selectedTab, let url = tab.visibleURL else { return }
+    guard let tab = tabManager.selectedTab, let url = tab.lastCommittedURL else { return }
     let alert = UIAlertController.shredDataAlert(url: url) { [weak self] _ in
       self?.shredData(for: url, in: tab)
     }
@@ -1174,8 +1215,6 @@ extension BrowserViewController: ToolbarDelegate {
 
     if let popoverPresentation = alert.popoverPresentationController {
       popoverPresentation.sourceView = sourceView
-      popoverPresentation.sourceRect =
-        .init(x: sourceView.frame.width / 2, y: sourceView.frame.height, width: 1, height: 1)
     }
 
     present(alert, animated: true)
@@ -1200,6 +1239,7 @@ extension BrowserViewController: ToolbarDelegate {
     _ tabToolbar: ToolbarProtocol,
     direction: UISwipeGestureRecognizer.Direction
   ) {
+    if !Preferences.General.toolbarGesturesEnabled.value { return }
     let tabs = tabManager.tabsForCurrentMode
     guard let selectedTab = tabManager.selectedTab,
       let index = tabs.firstIndex(where: { $0 === selectedTab })
@@ -1287,24 +1327,28 @@ extension BrowserViewController: UIContextMenuInteractionDelegate {
     let tab = tabManager.selectedTab
     guard let url = tab?.visibleURL?.displayURL else { return nil }
 
-    let children: [UIAction] = [
+    var children: [UIAction] = [
       UIAction(
         title: Strings.copyLinkActionTitle,
         image: UIImage(braveSystemNamed: "leo.copy"),
         handler: UIAction.deferredActionHandler { _ in
           UIPasteboard.general.url = url as URL
         }
-      ),
-      UIAction(
-        title: Strings.copyCleanLink,
-        image: UIImage(braveSystemNamed: "leo.copy.clean"),
-        handler: UIAction.deferredActionHandler { _ in
-          let service = URLSanitizerServiceFactory.get(privateMode: tab?.isPrivate ?? true)
-          let cleanedURL = service?.sanitize(url: url) ?? url
-          UIPasteboard.general.url = cleanedURL
-        }
-      ),
+      )
     ]
+
+    if let tab, let service = URLSanitizerServiceFactory.get(profile: tab.profile) {
+      children.append(
+        UIAction(
+          title: Strings.copyCleanLink,
+          image: UIImage(braveSystemNamed: "leo.copy.clean"),
+          handler: UIAction.deferredActionHandler { _ in
+            let cleanedURL = service.sanitize(url: url) ?? url
+            UIPasteboard.general.url = cleanedURL
+          }
+        )
+      )
+    }
 
     return UIMenu(options: .displayInline, children: children)
   }

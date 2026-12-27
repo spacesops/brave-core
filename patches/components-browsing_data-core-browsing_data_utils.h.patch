@@ -1,16 +1,24 @@
 diff --git a/components/browsing_data/core/browsing_data_utils.h b/components/browsing_data/core/browsing_data_utils.h
-index e6974f6fc1902ae516b1f24e2ebcdd005d9cfed4..1638aee48431a0e1e7b7ec0ede560f308828de4a 100644
+index 9b8c798e94223f5a602dad62884387d70f0781b2..cd316a7cdb897f0171eea7e09f29773a9f15fa56 100644
 --- a/components/browsing_data/core/browsing_data_utils.h
 +++ b/components/browsing_data/core/browsing_data_utils.h
-@@ -38,7 +38,12 @@ enum class BrowsingDataType {
-   HOSTED_APPS_DATA = 7,
-   // Only for Android:
+@@ -10,6 +10,7 @@
+ #include <string_view>
+ 
+ #include "base/time/time.h"
++#include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
+ #include "build/build_config.h"
+ #include "components/browsing_data/core/counters/browsing_data_counter.h"
+ #include "net/cookies/cookie_constants.h"
+@@ -41,7 +42,12 @@ enum class BrowsingDataType {
    TABS = 8,
+   // Only for Desktop:
+   SKILLS = 9,
 +#if BUILDFLAG(ENABLE_AI_CHAT)
-+  BRAVE_AI_CHAT = TABS + 1,
++  BRAVE_AI_CHAT = SKILLS + 1,
 +  MAX_VALUE = BRAVE_AI_CHAT,
 +#else
-   MAX_VALUE = TABS,
+   MAX_VALUE = SKILLS,
 +#endif
  };
  // LINT.ThenChange(/chrome/browser/resources/settings/clear_browsing_data_dialog/clear_browsing_data_browser_proxy.ts:BrowsingDataType)

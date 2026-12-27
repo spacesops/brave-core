@@ -17,7 +17,6 @@
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "brave/browser/autocomplete/brave_autocomplete_scheme_classifier.h"
-#include "brave/browser/brave_browser_process.h"
 #include "brave/browser/brave_shields/brave_shields_tab_helper.h"
 #include "brave/browser/cosmetic_filters/cosmetic_filters_tab_helper.h"
 #include "brave/browser/misc_metrics/process_misc_metrics.h"
@@ -27,10 +26,13 @@
 #include "brave/browser/ui/brave_pages.h"
 #include "brave/browser/ui/browser_commands.h"
 #include "brave/browser/ui/browser_dialogs.h"
+#include "brave/browser/ui/sidebar/sidebar_utils.h"
 #include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
 #include "brave/components/brave_shields/core/common/features.h"
 #include "brave/components/email_aliases/buildflags/buildflags.h"
+#include "brave/components/speedreader/common/buildflags/buildflags.h"
 #include "brave/components/tor/buildflags/buildflags.h"
+#include "brave/components/vector_icons/vector_icons.h"
 #include "brave/grit/brave_theme_resources.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
 #include "chrome/browser/profiles/profile.h"
@@ -41,6 +43,7 @@
 #include "components/omnibox/browser/autocomplete_classifier.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/autocomplete_match_type.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/security_principal.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/filename_util.h"
@@ -84,6 +87,10 @@
 #include "brave/components/email_aliases/features.h"
 #endif
 
+#if BUILDFLAG(ENABLE_SPEEDREADER)
+#include "brave/components/speedreader/common/features.h"
+#endif
+
 namespace {
 
 AutocompleteMatch GetAutocompleteMatchForText(Profile* profile,
@@ -117,6 +124,9 @@ GURL BraveResolveSelectionNavigationURL(Profile* profile,
 
 std::optional<GURL> GetSelectedURL(Profile* profile,
                                    const std::u16string& text) {
+  if (text.empty()) {
+    return std::nullopt;
+  }
   auto match = GetAutocompleteMatchForText(profile, text);
   if (match.type != omnibox::AutocompleteMatchType::kUrlWhatYouTyped) {
     return std::nullopt;
@@ -285,8 +295,8 @@ void OnRewriteSuggestionCompleted(
     if (!ai_chat_service) {
       return;
     }
-    ai_chat::AIChatTabHelper* helper =
-        ai_chat::AIChatTabHelper::FromWebContents(web_contents.get());
+    ai_chat::AIChatTabHelper* helper = ai_chat::AIChatTabHelper::From(
+        tabs::TabInterface::MaybeGetFromContents(web_contents.get()));
     if (!helper) {
       return;
     }
@@ -541,8 +551,8 @@ void RenderViewContextMenu::ExecuteAIChatCommand(int command) {
                        source_web_contents_->GetWeakPtr(), selected_text,
                        action_type));
   } else {
-    ai_chat::AIChatTabHelper* helper =
-        ai_chat::AIChatTabHelper::FromWebContents(embedder_web_contents_);
+    ai_chat::AIChatTabHelper* helper = ai_chat::AIChatTabHelper::From(
+        tabs::TabInterface::MaybeGetFromContents(embedder_web_contents_));
     if (!helper) {
       VLOG(1) << "Can't get AI chat tab helper";
       return;
@@ -716,14 +726,38 @@ void RenderViewContextMenu::AddAccessibilityLabelsServiceItem(bool is_checked) {
   // Suppress adding "Get image descriptions from Brave"
 }
 
+void RenderViewContextMenu::AppendReadAnythingItem() {
+  // Hide upstream's Reading Mode item when Speedreader is enabled (we have our
+  // own entry point); otherwise show it with the Speedreader icon.
+#if BUILDFLAG(ENABLE_SPEEDREADER)
+  if (base::FeatureList::IsEnabled(
+          speedreader::features::kSpeedreaderFeature)) {
+    return;
+  }
+#endif  // BUILDFLAG(ENABLE_SPEEDREADER)
+  RenderViewContextMenu_Chromium::AppendReadAnythingItem();
+  if (features::IsMenuSimplificationEnabled() &&
+      menu_model_.GetIndexOfCommandId(IDC_CONTENT_CONTEXT_OPEN_IN_READING_MODE)
+          .has_value()) {
+    menu_model_.SetIconForCommandId(
+        IDC_CONTENT_CONTEXT_OPEN_IN_READING_MODE,
+        ui::ImageModel::FromVectorIcon(kLeoProductSpeedreaderIcon,
+                                       ui::kColorMenuIcon, kTabMenuIconSize));
+  }
+}
+
 void RenderViewContextMenu::AppendDeveloperItems() {
   RenderViewContextMenu_Chromium::AppendDeveloperItems();
 
-  auto* shields_tab_helper =
-      brave_shields::BraveShieldsTabHelper::FromWebContents(
-          source_web_contents_);
-  bool add_block_elements = shields_tab_helper &&
-                            shields_tab_helper->IsBraveShieldsEnabled() &&
+  auto* shields_tab_helper = brave_shields::BraveShieldsTabHelper::From(
+      tabs::TabInterface::MaybeGetFromContents(source_web_contents_));
+  // Null for contents outside a tab, e.g. DevTools, extension popups or
+  // side panels.
+  if (!shields_tab_helper) {
+    return;
+  }
+
+  bool add_block_elements = shields_tab_helper->IsBraveShieldsEnabled() &&
                             shields_tab_helper->GetAdBlockMode() !=
                                 brave_shields::mojom::AdBlockMode::ALLOW;
   add_block_elements &=
@@ -812,6 +846,13 @@ void RenderViewContextMenu::InitMenu() {
   // before the first separator) when present.
   std::optional<size_t> split_index =
       menu_model_.GetIndexOfCommandId(IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW);
+  // The new split is paired with the active tab, and the sidebar web panel's
+  // tab must never join a split.
+  if (split_index.has_value() && GetBrowser() &&
+      sidebar::IsWebPanelTabActive(GetBrowser())) {
+    menu_model_.RemoveItemAt(split_index.value());
+    split_index.reset();
+  }
   if (split_index.has_value()) {
     std::optional<size_t> separator_index;
     for (size_t i = 0; i < menu_model_.GetItemCount(); ++i) {

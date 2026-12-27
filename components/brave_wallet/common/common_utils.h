@@ -12,11 +12,11 @@
 #include <string_view>
 #include <vector>
 
-#include "base/containers/to_vector.h"
 #include "brave/components/brave_wallet/common/brave_wallet.mojom.h"
 #include "brave/components/brave_wallet/common/buildflags/buildflags.h"
 #include "build/build_config.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 static_assert(BUILDFLAG(ENABLE_BRAVE_WALLET));
 
@@ -39,6 +39,7 @@ bool IsAccountHidingEnabled();
 bool IsWalletDebugEnabled();
 bool IsMojoForLedgerEnabled();
 bool IsSnapFeatureEnabled();
+bool IsCardStackUiEnabled();
 
 bool IsEthereumKeyring(mojom::KeyringId keyring_id);
 bool IsEthereumAccount(const mojom::AccountIdPtr& account_id);
@@ -122,10 +123,8 @@ mojom::AccountIdPtr MakeIndexBasedAccountId(mojom::CoinType coin,
 
 bool IsHTTPSOrLocalhostURL(const std::string& url);
 
-template <typename T>
-std::vector<T> CloneVector(const std::vector<T>& v) {
-  return base::ToVector(v, &T::Clone);
-}
+// True for non-opaque http/https origins.
+bool IsValidDappOrigin(const url::Origin& origin);
 
 }  // namespace brave_wallet
 

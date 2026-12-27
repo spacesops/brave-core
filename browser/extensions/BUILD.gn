@@ -73,7 +73,6 @@ source_set("brave_prefs_util_impl") {
 
   deps = [
     "//brave/components/brave_shields/core/browser",
-    "//chrome/browser:browser_public_dependencies",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/profiles:profile",
     "//chrome/common/extensions/api",
@@ -165,6 +164,8 @@ source_set("extensions") {
       "//brave/components/extension_malware_blocklist/browser",
       "//brave/components/local_ai/buildflags",
       "//brave/components/ntp_background_images/common",
+      "//brave/components/playlist/core/common/buildflags",
+      "//brave/components/psst/buildflags",
       "//brave/components/request_otr/common",
       "//brave/components/speedreader/common/buildflags",
       "//brave/components/tor/buildflags",
@@ -172,10 +173,9 @@ source_set("extensions") {
       "//brave/components/web_discovery/buildflags",
       "//brave/components/webcompat_reporter/common",
       "//chrome/browser:browser_process",
-      "//chrome/browser:browser_public_dependencies",
       "//chrome/browser:global_features",
       "//chrome/browser/extensions:chrome_extensions_browser_client",
-      "//chrome/browser/ui",
+      "//chrome/browser/themes",
       "//chrome/browser/ui/browser_window",
       "//chrome/common",
       "//components/browsing_data/core",
@@ -286,6 +286,29 @@ source_set("extensions") {
     }
 
     allow_circular_includes_from = [ ":brave_prefs_util_impl" ]
+  } else if (enable_extensions_core) {
+    # Android's extension management policy, standing in for the desktop
+    # brave_extension_management.{cc,h} from the enable_extensions branch.
+    sources += [
+      "android/brave_extension_field_trials.cc",
+      "android/brave_extension_management.cc",
+      "android/brave_extension_management.h",
+      "android/web_store_desktop_mode_tab_helper.cc",
+      "android/web_store_desktop_mode_tab_helper.h",
+    ]
+
+    deps += [
+      "//brave/browser:brave_browser_features",
+      "//chrome/browser/extensions:chrome_extensions_browser_client",
+      "//chrome/browser/flags:flags_android",
+      "//chrome/browser/ui/tabs:tabs_public",
+      "//chrome/common",
+      "//components/tabs:public",
+      "//components/variations",
+      "//content/public/common",
+      "//extensions/strings",
+      "//third_party/blink/public/common",
+    ]
   }
 }
 
@@ -303,6 +326,7 @@ source_set("test_support") {
     "//base",
     "//base/test:test_support",
     "//brave/browser",
+    "//brave/browser:browser_process",
     "//brave/components/brave_component_updater/browser",
     "//brave/components/constants",
     "//chrome/browser/extensions",

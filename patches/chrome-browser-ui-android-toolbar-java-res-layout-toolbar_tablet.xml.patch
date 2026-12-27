@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_tablet.xml b/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_tablet.xml
-index 87cebece52c8b90c5c5f9e0b6a630e01165edc37..6fb299f68c6110f516ae0a14fede6bd9bcf13d21 100644
+index 48d5fca22fdf099d263f5d70c982a6dd7a93c442..35bb8a764c5fc6be92bbebb4616c9b82ed8e9f8c 100644
 --- a/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_tablet.xml
 +++ b/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_tablet.xml
 @@ -84,7 +84,9 @@ found in the LICENSE file.

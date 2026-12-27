@@ -14,6 +14,7 @@ import { getNetworkId, networkSelectors } from './entities/network.entity'
 // api
 import { createWalletApiBase } from './api-base.slice'
 import { braveRewardsApiEndpoints } from './endpoints/rewards.endpoints'
+import { rewardsCardApiEndpoints } from './endpoints/rewards_card.endpoints'
 import { pricingEndpoints } from './endpoints/pricing.endpoints'
 import { nftsEndpoints } from './endpoints/nfts.endpoints'
 import { qrCodeEndpoints } from './endpoints/qr-code.endpoints'
@@ -34,7 +35,6 @@ import { fiatCurrencyEndpoints } from './endpoints/fiat_currency.endpoints'
 import { sitePermissionEndpoints } from './endpoints/site_permissions.endpoints'
 import { transactionEndpoints } from './endpoints/transaction.endpoints'
 import { swapEndpoints } from './endpoints/swap.endpoints'
-import { encryptionEndpoints } from './endpoints/encryption.endpoints'
 import { signingEndpoints } from './endpoints/signing.endpoints'
 import { meldIntegrationEndpoints } from './endpoints/meld_integration.endpoints'
 import { zcashEndpoints } from './endpoints/zcash.endpoints'
@@ -111,6 +111,8 @@ export function createWalletApi() {
       .injectEndpoints({ endpoints: tokenBalancesEndpoints })
       // brave rewards endpoints
       .injectEndpoints({ endpoints: braveRewardsApiEndpoints })
+      // Rewards card freeze state. Mocked until a core API exists.
+      .injectEndpoints({ endpoints: rewardsCardApiEndpoints })
       // price history endpoints
       .injectEndpoints({ endpoints: pricingEndpoints })
       // nfts endpoints
@@ -137,8 +139,6 @@ export function createWalletApi() {
       .injectEndpoints({ endpoints: sitePermissionEndpoints })
       // Brave Swap endpoints
       .injectEndpoints({ endpoints: swapEndpoints })
-      // Encryption endpoints
-      .injectEndpoints({ endpoints: encryptionEndpoints })
       // Message Signing endpoints
       .injectEndpoints({ endpoints: signingEndpoints })
       // meld integration endpoints
@@ -176,13 +176,14 @@ export const {
   useCreateWalletMutation,
   useDiscoverAssetsMutation,
   useEnableEnsOffchainLookupMutation,
+  useFreezeRewardsCardMutation,
   useGenerateReceiveAddressMutation,
   useGenerateSwapQuoteMutation,
   useGenerateSwapTransactionMutation,
   useGetAccountInfosRegistryQuery,
   useGetAccountTokenCurrentBalanceQuery,
   useGetActiveOriginConnectedAccountIdsQuery,
-  useGetActiveOriginQuery,
+  useGetActivePanelOriginQuery,
   useGetAddressByteCodeQuery,
   useGetAddressFromNameServiceUrlQuery,
   useGetAvailableShieldedAccountQuery,
@@ -203,6 +204,7 @@ export const {
   useGetIsBase58EncodedSolPubkeyQuery,
   useGetIsMetaMaskInstalledQuery,
   useGetIsPrivateWindowQuery,
+  useGetIsRewardsCardFrozenQuery,
   useGetIsShieldingAvailableQuery,
   useGetIsSyncInProgressQuery,
   useGetIsTokenOwnedByUserQuery,
@@ -212,10 +214,11 @@ export const {
   useGetNftDiscoveryEnabledStatusQuery,
   useGetNftMetadataQuery,
   useGetPendingAddChainRequestQuery,
-  useGetPendingDecryptRequestQuery,
-  useGetPendingGetEncryptionPublicKeyRequestQuery,
+  useGetPendingPermissionRequestQuery,
   useGetPendingSignSolTransactionsRequestsQuery,
   useGetPendingSignCardanoTransactionRequestsQuery,
+  useGetPendingSignPolkadotTransactionRequestsQuery,
+  useGetPolkadotSignRequestDetailsQuery,
   useGetPendingSignMessageErrorsQuery,
   useGetPendingSignMessageRequestsQuery,
   useGetPendingSwitchChainRequestQuery,
@@ -285,11 +288,10 @@ export const {
   useNewUnapprovedTxAddedMutation,
   useOpenPanelUIMutation,
   usePrefetch,
-  useProcessPendingDecryptRequestMutation,
-  useProcessPendingGetEncryptionPublicKeyRequestMutation,
   useProcessSignSolTransactionsRequestHardwareMutation,
   useProcessSignSolTransactionsRequestMutation,
   useProcessSignCardanoTransactionRequestMutation,
+  useProcessSignPolkadotTransactionRequestMutation,
   useProcessSignMessageErrorMutation,
   useProcessSignMessageRequestMutation,
   useRefreshNetworkInfoMutation,
@@ -299,6 +301,7 @@ export const {
   useRemoveSitePermissionMutation,
   useRemoveUserTokenMutation,
   useRequestSitePermissionMutation,
+  useRecoverWalletMutation,
   useRestoreNetworksMutation,
   useRestoreWalletMutation,
   useRetryTransactionMutation,
@@ -330,6 +333,7 @@ export const {
   useTransactionStatusChangedMutation,
   useUnapprovedTxUpdatedMutation,
   useUnlockWalletMutation,
+  useUnfreezeRewardsCardMutation,
   useUpdateAccountNameMutation,
   useUpdateNftSpamStatusMutation,
   useUpdateUnapprovedTransactionGasFieldsMutation,

@@ -72,17 +72,10 @@ net::RedirectInfo CreateRedirectInfo(
     const GURL& new_url,
     int response_code,
     const std::optional<std::string>& referrer_policy_header) {
-  // Workaround for a bug in Chromium (crbug.com/1097681).
-  // download_utils.cc do not set update_first_party_url_on_redirect to true
-  // for new ResourceRequests, but we can mitigate it by looking at
-  // |is_outermost_main_frame| which is true for navigations and downloads.
-  const bool update_first_party_url_on_redirect =
-      (original_request.update_first_party_url_on_redirect ||
-       original_request.is_outermost_main_frame);
   return net::RedirectInfo::ComputeRedirectInfo(
       original_request.method, original_request.url,
       original_request.site_for_cookies,
-      update_first_party_url_on_redirect
+      original_request.update_first_party_url_on_redirect
           ? net::RedirectInfo::FirstPartyURLPolicy::UPDATE_URL_ON_REDIRECT
           : net::RedirectInfo::FirstPartyURLPolicy::NEVER_CHANGE_URL,
       original_request.referrer_policy, original_request.referrer.spec(),
@@ -173,7 +166,7 @@ template <template <typename> class T>
 bool BraveProxyingURLLoaderFactory<
     T>::InProgressRequest::IsBypassRedirectChecksAuthorized() const {
   if (!factory_->navigation_id_) {
-    return false;
+    return factory_->bypass_redirect_checks_;
   }
   auto* rfh = content::RenderFrameHost::FromFrameToken(render_frame_token_);
   return rfh &&
@@ -356,7 +349,7 @@ void BraveProxyingURLLoaderFactory<T>::InProgressRequest::SetPriority(
 template <template <typename> class T>
 void BraveProxyingURLLoaderFactory<T>::InProgressRequest::OnReceiveEarlyHints(
     network::mojom::EarlyHintsPtr early_hints) {
-  target_client_->OnReceiveEarlyHints(std::move(early_hints));
+  // Intentionally disabled
 }
 
 template <template <typename> class T>
@@ -724,7 +717,6 @@ void BraveProxyingURLLoaderFactory<T>::InProgressRequest::
   if (request_.method == net::HttpRequestHeaders::kGetMethod) {
     request_.request_body = nullptr;
   }
-
 }
 
 template <template <typename> class T>
@@ -829,7 +821,8 @@ BraveProxyingURLLoaderFactory<T>::~BraveProxyingURLLoaderFactory() = default;
 
 // static
 template <template <typename> class T>
-void BraveProxyingURLLoaderFactory<T>::MaybeProxyRequest(
+BraveProxyingURLLoaderFactory<T>*
+BraveProxyingURLLoaderFactory<T>::MaybeProxyRequest(
     content::BrowserContext* browser_context,
     content::RenderFrameHost* render_frame_host,
     network::URLLoaderFactoryBuilder& factory_builder,
@@ -839,7 +832,7 @@ void BraveProxyingURLLoaderFactory<T>::MaybeProxyRequest(
     std::optional<int64_t> navigation_id,
     scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  ResourceContextData<T>::StartProxying(
+  return ResourceContextData<T>::StartProxying(
       browser_context,
       render_frame_host ? render_frame_host->GetGlobalFrameToken()
                         : content::GlobalRenderFrameHostToken(),
@@ -873,7 +866,16 @@ void BraveProxyingURLLoaderFactory<T>::CreateLoaderAndStart(
 template <template <typename> class T>
 void BraveProxyingURLLoaderFactory<T>::Clone(
     mojo::PendingReceiver<network::mojom::URLLoaderFactory> loader_receiver) {
-  proxy_receivers_.Add(this, std::move(loader_receiver));
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  // As upstream's `WebRequestProxyingURLLoaderFactory`, clones of a subresource
+  // factory stay on its task runner, so they don't wait behind the UI thread's
+  // default queue.
+  proxy_receivers_.Add(this, std::move(loader_receiver),
+                       url_loader_factory_type_ ==
+                               content::ContentBrowserClient::
+                                   URLLoaderFactoryType::kDocumentSubResource
+                           ? navigation_response_task_runner_
+                           : nullptr);
 }
 
 template <template <typename> class T>

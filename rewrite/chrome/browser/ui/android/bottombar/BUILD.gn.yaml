@@ -13,11 +13,16 @@ substitutions:
       target: java
       list_name: sources
       values: //brave/browser/ui/android/bottombar/java/src/org/chromium/chrome/browser/ui/bottombar/BraveBottomBarButtonManager.java
-  - description: |-
-      Depend on Brave's bottom bar user settings.
-
-      isBottomBarEnabled() answers to the "Enable bottom bar" setting.
+  - description: Depend on Brave's bottom bar user settings.
     insert_into_list:
       target: config_java
       list_name: deps
       values: //brave/browser/ui/android/bottombar:prefs_java
+  - description: |-
+      Depend on Brave's bottom bar coordinator.
+
+      BottomBarContainerCoordinator constructs BraveBottomBarCoordinator.
+    insert_into_list:
+      target: container_java
+      list_name: deps
+      values: //brave/browser/ui/android/bottombar:java

@@ -26,21 +26,27 @@ public protocol TabDelegate: AnyObject {
     _ tab: some TabState,
     requestMediaCapturePermissionsFor type: WebMediaCaptureType
   ) async -> WebPermissionDecision
+  /// `pageURL` is `nil` when the dialog originates from a frame with an opaque origin, such as a
+  /// sandboxed iframe or a `data:` URL.
   func tab(
     _ tab: some TabState,
     runJavaScriptAlertPanelWithMessage message: String,
-    pageURL: URL
+    pageURL: URL?
   ) async
+  /// `pageURL` is `nil` when the dialog originates from a frame with an opaque origin, such as a
+  /// sandboxed iframe or a `data:` URL.
   func tab(
     _ tab: some TabState,
     runJavaScriptConfirmPanelWithMessage message: String,
-    pageURL: URL
+    pageURL: URL?
   ) async -> Bool
+  /// `pageURL` is `nil` when the dialog originates from a frame with an opaque origin, such as a
+  /// sandboxed iframe or a `data:` URL.
   func tab(
     _ tab: some TabState,
     runJavaScriptConfirmPanelWithPrompt prompt: String,
     defaultText: String?,
-    pageURL: URL
+    pageURL: URL?
   ) async -> String?
   func tab(
     _ tab: some TabState,
@@ -61,6 +67,8 @@ public protocol TabDelegate: AnyObject {
   ) -> (any TabState)?
   func tab(_ tab: some TabState, shouldBlockJavaScriptForRequest request: URLRequest) -> Bool
   func tab(_ tab: some TabState, shouldBlockUniversalLinksForRequest request: URLRequest) -> Bool
+  /// Returns a replacement request to use for a main frame navigation's main resource load
+  func tab(_ tab: some TabState, alternateRequestFor request: URLRequest) -> URLRequest?
   func tab(_ tab: some TabState, buildEditMenuWithBuilder builder: any UIMenuBuilder)
   func tab(_ tab: some TabState, defaultUserAgentTypeForURL url: URL) -> UserAgentType
   func tab(
@@ -126,13 +134,13 @@ extension TabDelegate {
   public func tab(
     _ tab: some TabState,
     runJavaScriptAlertPanelWithMessage message: String,
-    pageURL: URL
+    pageURL: URL?
   ) async {}
 
   public func tab(
     _ tab: some TabState,
     runJavaScriptConfirmPanelWithMessage message: String,
-    pageURL: URL
+    pageURL: URL?
   ) async -> Bool {
     return false
   }
@@ -141,7 +149,7 @@ extension TabDelegate {
     _ tab: some TabState,
     runJavaScriptConfirmPanelWithPrompt prompt: String,
     defaultText: String?,
-    pageURL: URL
+    pageURL: URL?
   ) async -> String? {
     return nil
   }
@@ -157,6 +165,10 @@ extension TabDelegate {
   public func tab(_ tab: some TabState, shouldBlockJavaScriptForRequest request: URLRequest) -> Bool
   {
     return false
+  }
+
+  public func tab(_ tab: some TabState, alternateRequestFor request: URLRequest) -> URLRequest? {
+    return nil
   }
 
   public func tab(

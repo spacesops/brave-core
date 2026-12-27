@@ -1,5 +1,5 @@
 diff --git a/chrome/common/chrome_content_client.cc b/chrome/common/chrome_content_client.cc
-index 8b5f84e0858a1cd6d2902993126572059b8e614e..39f3fabc78e9ecfa4d15c9d9ff549210e4a71ed5 100644
+index d5cec300ba749531fc19068c4c1ba981942693ae..5194ccf891a810a2722b5954fba97126638be02d 100644
 --- a/chrome/common/chrome_content_client.cc
 +++ b/chrome/common/chrome_content_client.cc
 @@ -121,6 +121,7 @@ void ChromeContentClient::SetGpuInfo(const gpu::GPUInfo& gpu_info) {

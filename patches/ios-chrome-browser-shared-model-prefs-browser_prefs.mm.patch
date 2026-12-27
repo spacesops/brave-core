@@ -1,35 +1,35 @@
 diff --git a/ios/chrome/browser/shared/model/prefs/browser_prefs.mm b/ios/chrome/browser/shared/model/prefs/browser_prefs.mm
-index 6651c4615932bdc8ef82e1fa4dc868ddfbfb0354..e8c3cc470c917f20ce97df7914fd4da0e802ef49 100644
+index 2fac81144043be7ae58eaecd98ba4b32a4484786..a3956e40aa17b059851c0582bf1d4f447440de6c 100644
 --- a/ios/chrome/browser/shared/model/prefs/browser_prefs.mm
 +++ b/ios/chrome/browser/shared/model/prefs/browser_prefs.mm
-@@ -484,6 +484,7 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
-   // Deprecated 08/2026.
-   registry->RegisterTimePref(kWaitingForMultiProfileForcedMigrationTimestamp,
-                              base::Time());
+@@ -513,6 +513,7 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
+ 
+   // Deprecated 11/2026.
+   registry->RegisterUint64Pref(kPumaRcClientId, 0u);
 +  brave::RegisterLocalStatePrefs(registry);
  }
  
  void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
-@@ -928,6 +929,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
-   // Deprecated 09/2026.
-   registry->RegisterDictionaryPref(kSigninHasAcceptedManagementDialog);
-   registry->RegisterBooleanPref(kFingerprintingProtectionEnabled, false);
+@@ -957,6 +958,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterBooleanPref(kPrefsThemesSearchEnginesAccountStorageEnabled,
+                                 false);
+   registry->RegisterBooleanPref(kIosImageFetcherShouldClearCache, false);
 +  brave::RegisterBrowserStatePrefs(registry);
  }
  
  // This method should be periodically pruned of year+ old migrations.
-@@ -959,6 +961,7 @@ void MigrateObsoleteLocalStatePrefs(PrefService* prefs) {
+@@ -994,6 +996,7 @@ void MigrateObsoleteLocalStatePrefs(PrefService* prefs) {
  
-   // Added 08/2026.
-   prefs->ClearPref(kWaitingForMultiProfileForcedMigrationTimestamp);
+   // Added 11/2026.
+   prefs->ClearPref(kPumaRcClientId);
 +  brave::MigrateObsoleteLocalStatePrefs(prefs);
  }
  
  // This method should be periodically pruned of year+ old migrations.
-@@ -1013,6 +1016,7 @@ void MigrateObsoleteProfilePrefs(PrefService* prefs) {
-   // Deprecated 09/2026.
-   prefs->ClearPref(kSigninHasAcceptedManagementDialog);
-   prefs->ClearPref(kFingerprintingProtectionEnabled);
+@@ -1061,6 +1064,7 @@ void MigrateObsoleteProfilePrefs(PrefService* prefs) {
+   // Added 11/2026.
+   prefs->ClearPref(kPrefsThemesSearchEnginesAccountStorageEnabled);
+   prefs->ClearPref(kIosImageFetcherShouldClearCache);
 +  brave::MigrateObsoleteProfilePrefs(prefs);
  }
  

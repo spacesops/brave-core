@@ -137,10 +137,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var shouldPerformAdditionalDelegateHandling = true
     AdblockEngine.setDomainResolver()
 
-    if Preferences.Rewards.isUsingBAP.value == nil {
-      Preferences.Rewards.isUsingBAP.value = Locale.current.region?.identifier == "JP"
-    }
-
     // If a shortcut was launched, display its information and take the appropriate action
     if let shortcutItem = launchOptions?[UIApplication.LaunchOptionsKey.shortcutItem]
       as? UIApplicationShortcutItem
@@ -197,6 +193,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     if isFirstLaunch {
       Preferences.PrivacyReports.ntpOnboardingCompleted.value = false
+      // Brave Search 5 verticals only available for new install users
+      Preferences.BraveSearch.braveSearchVerticalsEligible.value = true
     }
 
     if Preferences.Search.defaultEngineName.value != nil
@@ -469,17 +467,18 @@ extension AppDelegate {
     // If any sessions were discarded while the application was not running, this will be called shortly after application:didFinishLaunchingWithOptions.
     // Use this method to release any resources that were specific to the discarded scenes, as they will not return.
 
-    sceneSessions.forEach { session in
-      if let windowIdString = BrowserState.getWindowId(from: session),
-        let windowId = UUID(uuidString: windowIdString)
-      {
-        SessionWindow.delete(windowId: windowId)
+    let windowIds = sceneSessions.compactMap { session -> UUID? in
+      if let windowIdString = BrowserState.getWindowId(from: session) {
+        return UUID(uuidString: windowIdString)
       } else if let userActivity = session.scene?.userActivity,
-        let windowIdString = BrowserState.getNewWindowInfo(from: userActivity).windowId,
-        let windowId = UUID(uuidString: windowIdString)
+        let windowIdString = BrowserState.getNewWindowInfo(from: userActivity).windowId
       {
-        SessionWindow.delete(windowId: windowId)
+        return UUID(uuidString: windowIdString)
       }
+      return nil
     }
+    BrowserState.forgetDataForDiscardedWindows(windowIds)
+    windowIds.forEach { SessionWindow.delete(windowId: $0) }
+    BrowserState.resetPrivateDataStoreIfNoPrivateTabs()
   }
 }

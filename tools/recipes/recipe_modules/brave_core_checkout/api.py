@@ -15,14 +15,21 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 import config_types
-from PB.recipe_modules.brave.brave_core_checkout.properties import (
+from PB.recipe_modules.browser.brave_core_checkout.properties import (
     InputProperties,
 )
 from recipe_api import RecipeApi
+from recipe_modules.base.git.api import RefKind
+
+from .config import validate_config
 
 if TYPE_CHECKING:
-    from recipe_modules import brave_core_checkout
-    from recipe_modules.git.api import GitRef
+    from recipe_modules.browser import brave_core_checkout
+    from recipe_modules.browser.brave_tests_builder_config import (
+        BuilderConfig,
+        BuilderId,
+    )
+    from recipe_modules.base.git.api import GitRef
 
 # Default SSH remote for the brave-core repository.
 REPO_URL = 'git@github.com:brave/brave-core.git'
@@ -43,14 +50,18 @@ BOOTSTRAP_PATH = f'{CR_PATH}/bootstrap'
 # Put before the step names of the brave-core checkout, which has a sibling.
 STEP_PREFIX = 'brave-core'
 
-# The suites the asan CI jobs run for brave-core: unit, browser and interactive
-# UI tests, plus the network audit.
-TEST_SUITES = (
+# Deprecated: the suites the asan CI jobs run for brave-core: unit, browser and
+# interactive UI tests, plus the network audit. A builder declares its own.
+DEPRECATED_TEST_SUITES = (
     'brave_all_unit_tests',
     'brave_browser_tests',
     'brave_interactive_ui_tests',
     'brave_network_tests',
 )
+
+# Deprecated: what a build without a builder compiles. A builder declares its
+# own.
+DEPRECATED_COMPILE_TARGET = 'brave:all'
 
 # Fingerprint of a deployed Chromium `src/`.
 CHROME_VERSION_FILE = 'chrome/VERSION'
@@ -96,25 +107,101 @@ class BraveCoreCheckoutApi(RecipeApi):
         # The brave-core root of the standard job layout, resolved once.
         self._root = self.m.path.abs(self.m.path.brave_core)
 
+    def set_brave_core_ref(self, ref: str) -> None:
+        """Check out *ref* instead of the `brave_core_ref` property, e.g. a ref
+        the recipe only resolves at run time.
+
+        Args:
+            ref: A fully-qualified ref, such as `refs/heads/cr159`.
+        """
+        self._brave_core_ref = ref
+
     @property
     def _git_ref(self) -> GitRef:
         """The `brave_core_ref`, checked to be safe to pass to git."""
         return self.m.git.parse_ref(self._brave_core_ref)
 
     def get_config_defaults(self) -> dict:
-        # The module's properties are the defaults of the `.env` config.
+        # The platform's, as upstream's `chromium` module defaults them, then
+        # the module's properties, for the `.env`.
         return {
+            'HOST_PLATFORM': None,
+            'DEFAULT_HOST_PLATFORM': self.m.platform.name,
+            'HOST_ARCH': self.m.platform.arch,
+            'HOST_BITS': self.m.platform.bits,
+            'TARGET_PLATFORM': self.m.platform.name,
+            'TARGET_ARCH': self.m.platform.arch,
+            'TARGET_BITS': self.m.platform.bits,
+            'BUILD_CONFIG': 'Release',
+            'BUILDER': '',
             'USE_REMOTEEXEC': self._properties.use_remoteexec,
             'SISO_CACHE_DIR': self._properties.siso_cache_dir,
+            'DISABLE_DEPRECATED_DOTENV': (
+                self._properties.disable_deprecated_dotenv
+            ),
         }
+
+    def make_config_params(self, *args, **kwargs):
+        config_object, params = super().make_config_params(*args, **kwargs)
+        if config_object is not None:
+            validate_config(config_object, self.m.platform.name)
+        return config_object, params
+
+    def apply_config(self, config_name, config_object=None, optional=False):
+        super().apply_config(config_name, config_object, optional)
+        validate_config(config_object or self.c, self.m.platform.name)
+
+    def configure_build(
+        self, builder_id: BuilderId, builder_config: BuilderConfig
+    ) -> None:
+        """Configure the module to build as *builder_id*.
+
+        As upstream's `chromium_tests.configure_build()` sets the `chromium`
+        config, with the keyword arguments of the builder's spec: here the
+        `brave` one, which also names the builder for `pnpm` to run as.
+
+        Args:
+            builder_id: The builder the build runs as.
+            builder_config: Its config, as `brave_tests_builder_config`'s
+                `lookup_builder()` returns it.
+        """
+        self.set_config(
+            'brave',
+            BUILDER=builder_id.builder,
+            **builder_config.chromium_config_kwargs,
+        )
+
+    @property
+    def build_dir(self) -> str | Path | config_types.Path:
+        """Where `pnpm run build` builds the configured builder:
+        `<chromium_src>/out/<builder>`."""
+        assert self.c is not None and self.c.BUILDER, 'see configure_build()'
+        return self.m.path.chromium_src / 'out' / self.c.BUILDER
+
+    @property
+    def _builder_args(self) -> list[str]:
+        """The `pnpm` arguments that make it run as the configured builder,
+        none for the deprecated mode."""
+        if self.c is None or not self.c.BUILDER:
+            return []
+        return ['--builder', self.c.BUILDER]
 
     def _write_dotenv(self) -> None:
         """Write the `.env` config, if one was set, to the checkout."""
         if self.c is None:
             return
-        entries = {
-            k: v for k, v in sorted(self.c.dotenv.items()) if v is not None
-        }
+        dotenv = dict(self.c.dotenv)
+        if not self.c.BUILDER:
+            logging.warning(
+                'Deprecated: composing the whole .env without a builder.'
+            )
+        if self.c.deprecated_target_os:
+            # Overrides the list a `--target_os` gives `.gclient`, so that every
+            # sync, the run's own included, checks the same OSes out.
+            dotenv['gclient_global_vars_target_os'] = json.dumps(
+                self.c.deprecated_target_os.as_jsonish()
+            )
+        entries = {k: v for k, v in sorted(dotenv.items()) if v is not None}
         # A line break would start another entry.
         for k, v in entries.items():
             if any(c in f'{k}{v}' for c in '\r\n'):
@@ -124,17 +211,24 @@ class BraveCoreCheckoutApi(RecipeApi):
         logging.info('Writing %s:\n%s', self._root / '.env', text)
         self.m.file.write_text('write .env', self._root / '.env', text)
 
-    def _with_brave_core_layout(fn):
-        """A decorator for functions that run in the brave-core layout: its
-        `bootstrap` dir on $PATH, and the Chromium environment.
+    @contextlib.contextmanager
+    def brave_core_layout(self):
+        """Run the steps in the block in the brave-core layout: from its root,
+        with its `bootstrap` dir on $PATH, and the Chromium environment.
         """
+        with (
+            self.m.context(cwd=self._root),
+            self._bootstrap_layout(),
+            self.m.chromium_checkout.chromium_layout(),
+        ):
+            yield
+
+    def _with_brave_core_layout(fn):
+        """A decorator for functions that run in the `brave_core_layout`."""
 
         @functools.wraps(fn)
         def inner(self, *args, **kwargs):
-            with (
-                self._bootstrap_layout(),
-                self.m.chromium_checkout.chromium_layout(),
-            ):
+            with self.brave_core_layout():
                 return fn(self, *args, **kwargs)
 
         return inner
@@ -163,10 +257,9 @@ class BraveCoreCheckoutApi(RecipeApi):
         """
         # `git cache` comes from depot_tools.
         self.m.depot_tools.ensure_on_path()
-        self.m.git_cache.populate(
+        return self.m.git_cache.populate(
             CACHE_REPO_URL, ref=ref.populate_ref, commit=ref.populate_commit
         )
-        return self.m.git_cache.mirror_dir(CACHE_REPO_URL)
 
     def _checkout_from_mirror(self, ref: GitRef, mirror_dir: str) -> None:
         """Clone or update the brave-core checkout from the populated mirror."""
@@ -180,21 +273,51 @@ class BraveCoreCheckoutApi(RecipeApi):
             self.m.git_cache.clone_checkout(
                 CACHE_REPO_URL, dest, mirror_dir, ref, step_prefix=STEP_PREFIX
             )
+        if ref.kind == RefKind.HEAD:
+            self._attach_branch(ref.branch)
+
+    def _attach_branch(self, branch: str) -> None:
+        """Put the checkout on its local *branch*, at the commit checked out.
+
+        Whatever an earlier job left on that branch, or a rebase it left
+        stopped, is dropped, so the branch is always at its latest.
+        """
+        git_dir = self._root / '.git'
+        if self.m.path.exists(git_dir / 'rebase-merge') or self.m.path.exists(
+            git_dir / 'rebase-apply'
+        ):
+            # `--quit` keeps HEAD and the tree, which the checkout replaces.
+            self.m.git(
+                'rebase',
+                '--quit',
+                name=f'{STEP_PREFIX} drop stopped rebase',
+                cwd=self._root,
+            )
+        self.m.git(
+            'checkout',
+            '--force',
+            '-B',
+            branch,
+            name=f'{STEP_PREFIX} checkout branch',
+            cwd=self._root,
+        )
 
     def ensure_checkout(
-        self, *, chromium_src: str | Path | None = None
+        self, *, chromium_src: str | Path | None = None, sync: bool = True
     ) -> Path:
-        """Check out brave-core on `brave_core_ref` and Chromium, then sync if
-        needed.
+        """Check out brave-core on `brave_core_ref` and Chromium, then sync.
 
         Chromium is deployed first: brave-core lives inside Chromium's `src/`,
         and a Chromium clone cannot go into a directory that already holds
-        brave-core. If Chromium had to be deployed, `pnpm run sync` then brings
-        it to the version brave-core pins.
+        brave-core. `pnpm run sync` then brings Chromium to the version
+        brave-core pins, whether it was just deployed (without a sync of its
+        own) or left by an earlier job on another version.
 
         Args:
             chromium_src: Chromium `src/` directory. Defaults to the `path`
                 module's `chromium_src`.
+            sync: Whether to run `pnpm run sync`, which a recipe that moves
+                Chromium to another version itself can skip.
 
         Returns:
             The absolute `Path` to the brave-core checkout root.
@@ -203,17 +326,31 @@ class BraveCoreCheckoutApi(RecipeApi):
         mirror_dir = self._populate_mirror(ref)
         # The Chromium tag is read straight from the mirror, as brave-core
         # cannot be checked out ahead of Chromium.
-        deployed = self._deploy_chromium(chromium_src, mirror_dir, ref.name)
+        self._deploy_chromium(chromium_src, mirror_dir, ref.name)
         self._checkout_from_mirror(ref, mirror_dir)
         # Before `pnpm run sync`, which already needs the RBE settings.
         self._write_dotenv()
-        if deployed:
+        self._install_secrets()
+        if sync:
             self._pnpm_sync()
         return self._root
 
+    def _install_secrets(self) -> None:
+        """Copy the `secrets_dotenv` file, if any, to the checkout's
+        `.internal/.env`, where `bots gen` reads the builder's secrets."""
+        if not self._properties.secrets_dotenv:
+            return
+        internal = self._root / '.internal'
+        self.m.file.ensure_directory('ensure .internal', internal, mode=0o700)
+        secrets = internal / '.env'
+        self.m.file.copy(
+            'install secrets', self._properties.secrets_dotenv, secrets
+        )
+        self.m.file.chmod('restrict secrets', secrets, 0o600)
+
     def _deploy_chromium(
         self, chromium_src: str | Path | None, mirror_dir: str, rev: str
-    ) -> bool:
+    ) -> None:
         """Deploy Chromium through `chromium_checkout`, unless present.
 
         Cloned from git cache at the tag brave-core pins, without `gclient
@@ -224,9 +361,6 @@ class BraveCoreCheckoutApi(RecipeApi):
             mirror_dir: The brave-core git cache mirror to read the pinned tag
                 from.
             rev: The brave-core revision, in the mirror, to read it at.
-
-        Returns:
-            Whether Chromium was deployed (`chrome/VERSION` was absent).
         """
         chromium_src = self.m.path.abs(
             chromium_src
@@ -234,12 +368,11 @@ class BraveCoreCheckoutApi(RecipeApi):
             else self.m.path.chromium_src
         )
         if self.m.path.exists(chromium_src / CHROME_VERSION_FILE):
-            return False
+            return
         tag = self._chromium_tag(mirror_dir, rev)
         self.m.chromium_checkout.ensure_checkout(
             chromium_src=chromium_src, ref=f'refs/tags/{tag}', run_sync=False
         )
-        return True
 
     def _chromium_tag(self, mirror_dir: str, rev: str) -> str:
         """The Chromium tag `package.json` pins at *rev*, read with `git show`."""
@@ -259,35 +392,64 @@ class BraveCoreCheckoutApi(RecipeApi):
     @_with_brave_core_layout
     def _pnpm_sync(self) -> None:
         """Bring Chromium to the version brave-core pins, with `pnpm run sync`."""
-        self.m.step('pnpm run sync', ['pnpm', 'run', 'sync'], cwd=self._root)
-
-    @_with_brave_core_layout
-    def compile(self, *, target: str = 'brave:all') -> None:
-        """Build *target* with `pnpm run build`, in an existing checkout.
-
-        Args:
-            target: The build target; `brave:all` by default.
-        """
         self.m.step(
-            'build',
-            ['pnpm', 'run', 'build', f'--target={target}'],
-            cwd=self._root,
+            'pnpm run sync', ['pnpm', 'run', 'sync', *self._builder_args]
         )
 
     @_with_brave_core_layout
-    def run_tests(self, suites: Iterable[str] = TEST_SUITES) -> None:
+    def install_commit_hook(self) -> None:
+        """Install `git cr`'s commit-msg hook in an existing checkout.
+
+        Only for recipes that commit to brave-core: `git cr commit` refuses to
+        run without the hook, which writes the `[cr<N>]` prefix and culprit
+        links. `git cr` is the `bootstrap` shim the layout puts on $PATH.
+        """
+        self.m.git('cr', 'install-hook', name='install commit-msg hook')
+
+    @_with_brave_core_layout
+    def compile(self, *, deprecated_target: str | None = None) -> None:
+        """Build with `pnpm run build`, in an existing checkout.
+
+        A build running as a builder compiles the builder's own targets.
+
+        Args:
+            deprecated_target: The build target without a builder;
+                `brave:all` by default.
+
+        Raises:
+            ValueError: A *deprecated_target* for a build running as a
+                builder.
+        """
+        if self._builder_args:
+            if deprecated_target is not None:
+                raise ValueError('a builder compiles its own targets')
+            self.m.step('build', ['pnpm', 'run', 'build', *self._builder_args])
+            return
+        target = deprecated_target or DEPRECATED_COMPILE_TARGET
+        self.m.step('build', ['pnpm', 'run', 'build', f'--target={target}'])
+
+    @_with_brave_core_layout
+    def run_tests(self, suites: Iterable[str] = DEPRECATED_TEST_SUITES) -> None:
         """Run each of *suites* with `pnpm run test`, in an existing checkout.
 
         Every suite runs even if an earlier one fails; the failures are raised
         together at the end. On Linux the tests run under Xvfb.
+
+        Deprecated: a build running as a builder runs the builder's own tests,
+        which `pnpm run test` cannot do yet.
 
         Args:
             suites: The test suites to run; by default those of the asan CI
                 jobs.
 
         Raises:
+            NotImplementedError: For a build running as a builder.
             RuntimeError: If any suite failed.
         """
+        if self._builder_args:
+            raise NotImplementedError(
+                'the tests of a builder do not run through pnpm run test'
+            )
         xvfb = []
         if self.m.platform.is_linux:
             xvfb = [
@@ -306,9 +468,7 @@ class BraveCoreCheckoutApi(RecipeApi):
                 '--test-launcher-bot-mode',
                 f'--test-launcher-jobs={self.m.platform.cpu_count}',
             ]
-            result = self.m.step(
-                f'test {suite}', cmd, cwd=self._root, check=False
-            )
+            result = self.m.step(f'test {suite}', cmd, check=False)
             if result.retcode != 0:
                 failed.append(suite)
         if failed:

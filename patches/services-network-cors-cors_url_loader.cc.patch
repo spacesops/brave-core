@@ -1,13 +1,12 @@
 diff --git a/services/network/cors/cors_url_loader.cc b/services/network/cors/cors_url_loader.cc
-index 237985a6c1563facaa22fa58f60c4e75408cbb3b..e53212e8460a9d12a78de6e89118bc0aa0adba44 100644
+index 08a0c92777ed8ec84160190f98f3a1a930309d08..b0407c252051746bca3c306860bc76a667ef1564 100644
 --- a/services/network/cors/cors_url_loader.cc
 +++ b/services/network/cors/cors_url_loader.cc
-@@ -1230,7 +1230,7 @@ void CorsURLLoader::MaybeSetOriginHeader(
+@@ -1228,6 +1228,7 @@ bool CorsURLLoader::ShouldIncludeOriginHeader() const {
+ 
+ void CorsURLLoader::MaybeSetOriginHeader(
+     network::HttpRequestHeadersUpdateParams* headers_update_params) {
++  tainted_ |= ShouldTaintOnionOrigin(request_);
+   if (!ShouldIncludeOriginHeader()) {
      return;
    }
- 
--  std::string origin_value = tainted_
-+  std::string origin_value = tainted_ || IsCrossOriginOnionRequest(request_)
-                                  ? url::Origin().Serialize()
-                                  : request_.request_initiator->Serialize();
-   if (headers_update_params) {

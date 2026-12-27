@@ -11,6 +11,7 @@
 
 #include "base/check.h"
 #include "base/logging.h"
+#include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
@@ -172,7 +173,9 @@ void ConstellationLogStore::StageNextLog() {
           << ", histogram_name = " << staged_entry_key_->histogram_name;
 }
 
-void ConstellationLogStore::DiscardStagedLogImpl(std::string_view reason) {
+void ConstellationLogStore::DiscardStagedLogImpl(
+    std::string_view reason,
+    std::optional<metrics::UnsentLogDropReason> drop_reason) {
   if (!has_staged_log()) {
     return;
   }
@@ -243,8 +246,9 @@ void ConstellationLogStore::LoadPersistedUnsentLogs() {
   }
 }
 
-const metrics::LogMetadata ConstellationLogStore::staged_log_metadata() const {
-  return {};
+const metrics::LogMetadata& ConstellationLogStore::staged_log_metadata() const {
+  static const base::NoDestructor<metrics::LogMetadata> kEmptyMetadata;
+  return *kEmptyMetadata;
 }
 
 }  // namespace p3a

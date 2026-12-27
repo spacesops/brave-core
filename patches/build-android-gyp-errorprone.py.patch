@@ -1,8 +1,8 @@
 diff --git a/build/android/gyp/errorprone.py b/build/android/gyp/errorprone.py
-index d1dc4394ac95fff4d394009152797792676bfec1..ac2420c43ccb5323bb4bef5f5fb567dca7a0fada 100755
+index 70e656daa589ff13658b24c4eb2b2017f8aef76d..4361b68f65a50108a214b209aa6d755b0cbbd638 100755
 --- a/build/android/gyp/errorprone.py
 +++ b/build/android/gyp/errorprone.py
-@@ -36,6 +36,8 @@ CHROMIUM_PLUGIN_TESTONLY_WARNINGS_TO_DISABLE = [
+@@ -113,6 +113,8 @@ TESTONLY_ERRORPRONE_WARNINGS = [
  
  # Full list of checks: https://errorprone.info/bugpatterns
  ERRORPRONE_WARNINGS_TO_DISABLE = [

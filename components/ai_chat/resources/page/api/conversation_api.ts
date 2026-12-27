@@ -38,6 +38,8 @@ export default function createConversationApi(
         'setToolsAttached',
         'setContentToolPermission',
         'respondToVisionModelSwitch',
+        'setContentAgentChosen',
+        'reportConversationIsVisible',
       ]),
     },
 
@@ -70,6 +72,7 @@ export default function createConversationApi(
             toolUseTaskState: Mojom.TaskState.kNone,
             capabilitiesEnabled: [],
             visionModelSwitchKey: undefined,
+            isContentAgentChosen: false,
           } as Mojom.ConversationState,
         },
         getConversationHistory: {
@@ -189,6 +192,22 @@ export default function createConversationApi(
               visionModelSwitchKey: visionModelSwitchKey ?? undefined,
             })
           },
+
+          // Pushed by the browser so that every open UI for this conversation
+          // agrees on the choice, and on the capabilities it amounts to.
+          onContentAgentChanged: (
+            isContentAgentChosen,
+            capabilitiesEnabled,
+          ) => {
+            api.getState.update({
+              isContentAgentChosen,
+              capabilitiesEnabled,
+            })
+          },
+
+          // This event is subscribable by the UI, so that an open thread panel
+          // can be closed when its thread is removed
+          onConversationThreadRemoved: (threadUuid) => {},
 
           // This event is subscribable by the UI
           onConversationDeleted: () => {},

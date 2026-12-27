@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resources/settings/route.ts
-index d733ae8b320e3e6c609189056b9832bb136446ed..80e88da764506bea883e7db440885c107d6c0175 100644
+index 6fc01d20aa44c72e34b6d7a73c554c2bdbb66d14..040894835ec4aadb4a33a291ea502a4f14df747e 100644
 --- a/chrome/browser/resources/settings/route.ts
 +++ b/chrome/browser/resources/settings/route.ts
 @@ -2,6 +2,7 @@
@@ -7,23 +7,23 @@ index d733ae8b320e3e6c609189056b9832bb136446ed..80e88da764506bea883e7db440885c10
  // found in the LICENSE file.
  
 +import addBraveRoutes from './brave_routes.js'
- import {assert} from 'chrome://resources/js/assert.js';
+ import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
  
  import {loadTimeData} from './i18n_setup.js';
-@@ -309,6 +310,7 @@ function createRoutes(): SettingsRoutes {
-         loadTimeData.getString('performancePageTitle'));
+@@ -434,6 +435,7 @@ function createRoutes(): SettingsRoutes {
+         loadTimeData.getString('performancePageTitle'), 'settings:speed');
    }
  
 +  addBraveRoutes(r);
    return r as unknown as SettingsRoutes;
  }
  
-@@ -342,7 +344,7 @@ export let routes: SettingsRoutes = Router.getInstance().getRoutes();
- // Returns the "effective" route when at chrome://settings/.
+@@ -468,7 +470,7 @@ export let routes: SettingsRoutes = Router.getInstance().getRoutes();
  export function getTopLevelRoute(): Route {
    if (!loadTimeData.getBoolean('isGuest')) {
--    return routes.PEOPLE;
-+    return routes.GET_STARTED;
+     return loadTimeData.getString('settingsRefresh2026') !== '' ? routes.BASIC :
+-                                                                  routes.PEOPLE;
++                                                                  routes.GET_STARTED;
    }
  
    let guestTopLevelRoute = routes.SEARCH;

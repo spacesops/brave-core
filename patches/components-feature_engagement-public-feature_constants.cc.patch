@@ -1,11 +1,11 @@
 diff --git a/components/feature_engagement/public/feature_constants.cc b/components/feature_engagement/public/feature_constants.cc
-index 8a243a2d93ba80a09a8775da33b8a74db0f3fef8..f1a0b0e898fbb65691674f8466d0c8d643bd6f9c 100644
+index a6e0bafb113fdcdddf24c91cd9d17e5919c86968..07c606df9037a9ded74337214cc366651d79937d 100644
 --- a/components/feature_engagement/public/feature_constants.cc
 +++ b/components/feature_engagement/public/feature_constants.cc
-@@ -74,9 +74,9 @@ BASE_FEATURE(kIPHDesktopCustomizeChromeAutoOpenFeature,
- BASE_FEATURE(kIPHDesktopRealboxContextualSearchFeature,
-              "IPH_DesktopRealboxContextualSearchFeature",
-              base::FEATURE_ENABLED_BY_DEFAULT);
+@@ -89,9 +89,9 @@ BASE_FEATURE(kIPHDictationFeature,
+ BASE_FEATURE(kIPHDictationHotkeyFeature,
+              "IPH_DictationHotkey",
+              base::FEATURE_DISABLED_BY_DEFAULT);
 -BASE_FEATURE(kIPHDiscardRingFeature,
 +BASE_OVERRIDDEN_FEATURE(kIPHDiscardRingFeature,
               "IPH_DiscardRing",
@@ -14,7 +14,7 @@ index 8a243a2d93ba80a09a8775da33b8a74db0f3fef8..f1a0b0e898fbb65691674f8466d0c8d6
  BASE_FEATURE(kIPHDownloadEsbPromoFeature,
               "IPH_DownloadEsbPromo",
               base::FEATURE_ENABLED_BY_DEFAULT);
-@@ -118,9 +118,9 @@ BASE_FEATURE_ENUM_PARAM(IPHExtensionsZeroStatePromoVariant,
+@@ -130,9 +130,9 @@ BASE_FEATURE_ENUM_PARAM(IPHExtensionsZeroStatePromoVariant,
  BASE_FEATURE(kIPHFocusHelpBubbleScreenReaderPromoFeature,
               "IPH_FocusHelpBubbleScreenReaderPromo",
               base::FEATURE_ENABLED_BY_DEFAULT);
@@ -26,7 +26,7 @@ index 8a243a2d93ba80a09a8775da33b8a74db0f3fef8..f1a0b0e898fbb65691674f8466d0c8d6
  BASE_FEATURE(kIPHGMCLocalMediaCastingFeature,
               "IPH_GMCLocalMediaCasting",
               base::FEATURE_ENABLED_BY_DEFAULT);
-@@ -170,9 +170,9 @@ BASE_FEATURE(kIPHPasswordsSavePrimingPromoFeature,
+@@ -197,9 +197,9 @@ BASE_FEATURE(kIPHPasswordsSavePrimingPromoFeature,
  BASE_FEATURE(kIPHPasswordsSaveRecoveryPromoFeature,
               "IPH_PasswordsSaveRecoveryPromo",
               base::FEATURE_ENABLED_BY_DEFAULT);
@@ -38,7 +38,7 @@ index 8a243a2d93ba80a09a8775da33b8a74db0f3fef8..f1a0b0e898fbb65691674f8466d0c8d6
  BASE_FEATURE(kIPHPasswordsManagementBubbleDuringSigninFeature,
               "IPH_PasswordsManagementBubbleDuringSignin",
               base::FEATURE_ENABLED_BY_DEFAULT);
-@@ -188,9 +188,9 @@ BASE_FEATURE(kIPHPasswordSharingFeature,
+@@ -215,9 +215,9 @@ BASE_FEATURE(kIPHPasswordSharingFeature,
  BASE_FEATURE(kIPHPdfGlicSummarizeFeature,
               "IPH_PdfGlicSummarizeFeature",
               base::FEATURE_ENABLED_BY_DEFAULT);
@@ -50,7 +50,7 @@ index 8a243a2d93ba80a09a8775da33b8a74db0f3fef8..f1a0b0e898fbb65691674f8466d0c8d6
  BASE_FEATURE(kIPHPdfSearchifyFeature,
               "IPH_PdfSearchifyFeature",
               base::FEATURE_ENABLED_BY_DEFAULT);
-@@ -221,7 +221,7 @@ BASE_FEATURE(kIPHReadingListDiscoveryFeature,
+@@ -248,7 +248,7 @@ BASE_FEATURE(kIPHReadingListDiscoveryFeature,
  BASE_FEATURE(kIPHReadingListEntryPointFeature,
               "IPH_ReadingListEntryPoint",
               base::FEATURE_DISABLED_BY_DEFAULT);
@@ -58,8 +58,8 @@ index 8a243a2d93ba80a09a8775da33b8a74db0f3fef8..f1a0b0e898fbb65691674f8466d0c8d6
 +BASE_OVERRIDDEN_FEATURE(kIPHReadingListInSidePanelFeature,
               "IPH_ReadingListInSidePanel",
               base::FEATURE_DISABLED_BY_DEFAULT);
- BASE_FEATURE(kIPHReadingModeKeyboardShortcutFeature,
-@@ -254,21 +254,21 @@ BASE_FEATURE(kIPHSmartTabSharingFeature,
+ BASE_FEATURE(kIPHReadingModeAiPlaybackFeature,
+@@ -284,23 +284,23 @@ BASE_FEATURE(kIPHSmartTabSharingFeature,
  BASE_FEATURE(kIPHSmartTabSharingTryItFeature,
               "IPH_SmartTabSharingTryItFeature",
               base::FEATURE_DISABLED_BY_DEFAULT);
@@ -81,15 +81,17 @@ index 8a243a2d93ba80a09a8775da33b8a74db0f3fef8..f1a0b0e898fbb65691674f8466d0c8d6
  BASE_FEATURE(kIPHVerticalTabsExpandOnHoverFeature,
               "IPH_VerticalTabsExpandOnHoverFeature",
               base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kIPH_VerticalTabsTabGroupsInOrganizerFeature,
+              base::FEATURE_ENABLED_BY_DEFAULT);
 -BASE_FEATURE(kIPHVerticalTabstripTutorialFeature,
 +BASE_OVERRIDDEN_FEATURE(kIPHVerticalTabstripTutorialFeature,
               "IPH_VerticalTabstripTutorialFeature",
 -             base::FEATURE_ENABLED_BY_DEFAULT);
 +             base::FEATURE_DISABLED_BY_DEFAULT);
- BASE_FEATURE(kIPHSidePanelGenericPinnableFeature,
-              "IPH_SidePanelGenericPinnableFeature",
-              base::FEATURE_ENABLED_BY_DEFAULT);
-@@ -290,9 +290,9 @@ BASE_FEATURE(kIPHSideSearchPageActionLabelFeature,
+ constinit const base::FeatureParam<int>
+     kIPHVerticalTabstripTutorialMinTabsParam{
+         &kIPHVerticalTabstripTutorialFeature, "x_min_tabs_for_promo", 20};
+@@ -334,9 +334,9 @@ BASE_FEATURE(kIPHSideSearchPageActionLabelFeature,
  BASE_FEATURE(kIPHPwaQuietNotificationFeature,
               "IPH_PwaQuietNotification",
               base::FEATURE_ENABLED_BY_DEFAULT);
@@ -101,7 +103,7 @@ index 8a243a2d93ba80a09a8775da33b8a74db0f3fef8..f1a0b0e898fbb65691674f8466d0c8d6
  BASE_FEATURE(kIPHTabGroupsSaveV2CloseGroupFeature,
               "IPH_TabGroupsSaveV2CloseGroup",
               base::FEATURE_ENABLED_BY_DEFAULT);
-@@ -326,9 +326,9 @@ BASE_FEATURE(kIPHPriceTrackingInSidePanelFeature,
+@@ -367,9 +367,9 @@ BASE_FEATURE(kIPHPriceTrackingInSidePanelFeature,
  BASE_FEATURE(kIPHBackNavigationMenuFeature,
               "IPH_BackNavigationMenu",
               base::FEATURE_DISABLED_BY_DEFAULT);
@@ -113,7 +115,7 @@ index 8a243a2d93ba80a09a8775da33b8a74db0f3fef8..f1a0b0e898fbb65691674f8466d0c8d6
  #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_LINUX) ||
          // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_FUCHSIA)
  
-@@ -1018,9 +1018,9 @@ BASE_FEATURE(kIPHAutofillExternalAccountProfileSuggestionFeature,
+@@ -1074,9 +1074,9 @@ BASE_FEATURE(kIPHAutofillExternalAccountProfileSuggestionFeature,
  BASE_FEATURE(kIPHAutofillHomeWorkProfileSuggestionFeature,
               "IPH_AutofillHomeWorkProfileSuggestion",
               base::FEATURE_ENABLED_BY_DEFAULT);

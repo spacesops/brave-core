@@ -8,6 +8,9 @@ import { Store } from 'redux'
 // actions
 import { PanelActions } from '../panel/actions'
 
+// types
+import { HardwareWalletOperation } from '$wallet/constants/types'
+
 // utils
 import getAPIProxy from '../common/async/bridge'
 
@@ -26,22 +29,33 @@ export function handleEndpointError(
 
 export function navigateToConnectHardwareWallet(
   store: Pick<Store, 'dispatch' | 'getState'>,
+  operation: HardwareWalletOperation,
 ) {
   const selectedPanel: string | undefined =
     store.getState()?.panel?.selectedPanel
 
-  if (selectedPanel === 'connectHardwareWallet') {
-    return
+  // Entering the panel clears any previous operation. Retries while the panel
+  // is already open must keep the operation that opened it.
+  if (selectedPanel !== 'connectHardwareWallet') {
+    store.dispatch(PanelActions.navigateTo('connectHardwareWallet'))
+    store.dispatch(
+      PanelActions.setHardwareWalletInteractionError('deviceNotConnected'),
+    )
   }
 
-  store.dispatch(PanelActions.navigateTo('connectHardwareWallet'))
-  store.dispatch(
-    PanelActions.setHardwareWalletInteractionError('deviceNotConnected'),
-  )
+  if (!store.getState()?.panel?.hardwareWalletOperation) {
+    store.dispatch(PanelActions.setHardwareWalletOperation(operation))
+  }
 }
 
 export const getHasPendingRequests = async () => {
-  const { braveWalletService, jsonRpcService, txService } = getAPIProxy()
+  const {
+    braveWalletService,
+    jsonRpcService,
+    polkadotWalletService,
+    txService,
+    walletHandler,
+  } = getAPIProxy()
 
   const { count: pendingTxsCount } =
     await txService.getPendingTransactionsCount()
@@ -61,6 +75,17 @@ export const getHasPendingRequests = async () => {
     return true
   }
 
+  // PolkadotWalletService is only bound when the feature is on, so asking it
+  // anything otherwise rejects on a closed pipe.
+  const { walletInfo } = await walletHandler.getWalletInfo()
+  if (walletInfo.isPolkadotEnabled) {
+    const { requests: signPolkadotTxRequests } =
+      await polkadotWalletService.getPendingSignPolkadotTransactionRequests()
+    if (signPolkadotTxRequests.length) {
+      return true
+    }
+  }
+
   const { requests: signMessageRequests } =
     await braveWalletService.getPendingSignMessageRequests()
   if (signMessageRequests.length) {
@@ -70,18 +95,6 @@ export const getHasPendingRequests = async () => {
   const { requests: addTokenRequests } =
     await braveWalletService.getPendingAddSuggestTokenRequests()
   if (addTokenRequests.length) {
-    return true
-  }
-
-  const { requests: decryptRequests } =
-    await braveWalletService.getPendingDecryptRequests()
-  if (decryptRequests.length) {
-    return true
-  }
-
-  const { requests: publicKeyRequests } =
-    await braveWalletService.getPendingGetEncryptionPublicKeyRequests()
-  if (publicKeyRequests.length) {
     return true
   }
 

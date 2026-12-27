@@ -34,6 +34,7 @@
 #include "brave/components/brave_rewards/core/pref_names.h"
 #include "brave/components/brave_rewards/core/pref_registry.h"
 #include "brave/components/ntp_background_images/common/pref_names.h"
+#include "brave/components/sponsored_content/test/fake_sponsored_content_service.h"
 #include "build/build_config.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
@@ -43,6 +44,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/idle/idle.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "brave/components/brave_rewards/core/features.h"
@@ -104,6 +106,7 @@ class BraveAdsAdsServiceImplTest : public testing::Test {
         std::move(bat_ads_service_factory),
         std::make_unique<ApplicationStateMonitor>(),
         std::move(shutdown_monitor), mock_resource_component_,
+        fake_sponsored_content_service_,
         /*history_service=*/nullptr,
 #if BUILDFLAG(ENABLE_BRAVE_REWARDS)
         &rewards_service_,
@@ -146,6 +149,12 @@ class BraveAdsAdsServiceImplTest : public testing::Test {
   void OnNotificationAdClicked(const std::string& placement_id) {
     ads_service_->OnNotificationAdClicked(placement_id);
   }
+
+#if BUILDFLAG(ENABLE_BRAVE_REWARDS)
+  void OnExternalWalletConnected() {
+    ads_service_->OnExternalWalletConnected();
+  }
+#endif  // BUILDFLAG(ENABLE_BRAVE_REWARDS)
 
   void ClearData(ResultCallback callback) {
     ads_service_->ClearData(std::move(callback));
@@ -211,6 +220,8 @@ class BraveAdsAdsServiceImplTest : public testing::Test {
 #endif  // BUILDFLAG(ENABLE_BRAVE_REWARDS)
 
   testing::NiceMock<test::MockResourceComponent> mock_resource_component_;
+  sponsored_content::test::FakeSponsoredContentService
+      fake_sponsored_content_service_;
 
   std::unique_ptr<AdsServiceImpl> ads_service_;
 };
@@ -234,6 +245,7 @@ TEST_F(BraveAdsAdsServiceImplTest, ConstructorDoesNotRunStartupLogic) {
       std::make_unique<test::FakeBatAdsServiceFactory>(),
       std::make_unique<ApplicationStateMonitor>(),
       std::make_unique<test::FakeShutdownMonitor>(), mock_resource_component_,
+      fake_sponsored_content_service_,
       /*history_service=*/nullptr,
 #if BUILDFLAG(ENABLE_BRAVE_REWARDS)
       &rewards_service_,
@@ -449,6 +461,36 @@ TEST_F(BraveAdsAdsServiceImplTest,
 }
 
 TEST_F(BraveAdsAdsServiceImplTest,
+       InvalidatesFactoryWhenSponsoredAdsAreDisabledThenReenabled) {
+  // Arrange
+  prefs_.SetBoolean(prefs::kSponsoredEnabled, false);
+  Startup();
+  prefs_.SetBoolean(prefs::kSponsoredEnabled, true);
+  const size_t invalidate_count_before_opt_out =
+      bat_ads_service_factory_->invalidate_count();
+
+  // Act
+  prefs_.SetBoolean(prefs::kSponsoredEnabled, false);
+
+  // Assert
+  EXPECT_EQ(invalidate_count_before_opt_out + 1,
+            bat_ads_service_factory_->invalidate_count());
+}
+
+TEST_F(BraveAdsAdsServiceImplTest, InvalidatesFactoryOnProfileShutdown) {
+  // Arrange
+  prefs_.SetBoolean(prefs::kSponsoredEnabled, true);
+  Startup();
+  ASSERT_EQ(0U, bat_ads_service_factory_->invalidate_count());
+
+  // Act
+  Shutdown();
+
+  // Assert
+  EXPECT_EQ(1U, bat_ads_service_factory_->invalidate_count());
+}
+
+TEST_F(BraveAdsAdsServiceImplTest,
        ServiceDoesNotStopWhenNewTabPageBackgroundImagesAreDisabled) {
   // Arrange
   prefs_.SetBoolean(prefs::kSponsoredEnabled, true);
@@ -519,6 +561,62 @@ TEST_F(BraveAdsAdsServiceImplTest, ServiceStartsWhenUserHasJoinedBraveRewards) {
 
   // Assert
   EXPECT_EQ(1U, bat_ads_service_factory_->launch_count());
+}
+
+TEST_F(BraveAdsAdsServiceImplTest,
+       DoesNotRegisterSponsoredContentComponentWhenNeitherAdUnitIsEnabled) {
+  // Arrange
+  prefs_.SetBoolean(prefs::kSponsoredEnabled, false);
+  prefs_.SetBoolean(prefs::kNotificationsEnabled, false);
+  prefs_.SetBoolean(brave_rewards::prefs::kEnabled, true);
+
+  // Act
+  Startup();
+
+  // Assert
+  // The service still starts for any Brave Rewards user, but downloading
+  // the component would be wasted with neither ad unit enabled to use it.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return bat_ads_service_factory_->initialize_count() == 1U; }));
+  EXPECT_EQ(0U, fake_sponsored_content_service_.register_call_count());
+}
+
+TEST_F(
+    BraveAdsAdsServiceImplTest,
+    RegistersSponsoredContentComponentWhenSponsoredAdsBecomeEnabledWhileRunning) {
+  // Arrange
+  prefs_.SetBoolean(prefs::kSponsoredEnabled, false);
+  prefs_.SetBoolean(prefs::kNotificationsEnabled, false);
+  prefs_.SetBoolean(brave_rewards::prefs::kEnabled, true);
+  Startup();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return bat_ads_service_factory_->initialize_count() == 1U; }));
+  ASSERT_EQ(0U, fake_sponsored_content_service_.register_call_count());
+
+  // Act
+  prefs_.SetBoolean(prefs::kSponsoredEnabled, true);
+
+  // Assert
+  EXPECT_EQ(1U, fake_sponsored_content_service_.register_call_count());
+}
+
+TEST_F(
+    BraveAdsAdsServiceImplTest,
+    UnregistersSponsoredContentComponentWhenBothAdUnitsBecomeDisabledWhileRunning) {
+  // Arrange
+  prefs_.SetBoolean(prefs::kSponsoredEnabled, true);
+  prefs_.SetBoolean(prefs::kNotificationsEnabled, false);
+  prefs_.SetBoolean(brave_rewards::prefs::kEnabled, true);
+  Startup();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return bat_ads_service_factory_->initialize_count() == 1U; }));
+  ASSERT_EQ(1U, fake_sponsored_content_service_.register_call_count());
+
+  // Act
+  prefs_.SetBoolean(prefs::kSponsoredEnabled, false);
+
+  // Assert
+  EXPECT_EQ(1U, fake_sponsored_content_service_.unregister_call_count());
 }
 
 TEST_F(
@@ -1107,6 +1205,37 @@ TEST_F(BraveAdsAdsServiceImplTest,
   EXPECT_THAT(delegate_->closed_notification_ad_ids(),
               testing::ElementsAre(placement_id));
 }
+
+#if BUILDFLAG(ENABLE_BRAVE_REWARDS)
+TEST_F(BraveAdsAdsServiceImplTest,
+       ClickingAReminderAfterConnectingAWalletOpensItsTargetUrlAndClosesIt) {
+  // Arrange
+  prefs_.SetBoolean(prefs::kSponsoredEnabled, true);
+  prefs_.SetBoolean(brave_rewards::prefs::kEnabled, true);
+  prefs_.SetBoolean(prefs::kNotificationsEnabled, true);
+  delegate_->set_can_show_notifications(true);
+  Startup();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return bat_ads_service_factory_->initialize_count() == 1U; }));
+
+  OnExternalWalletConnected();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return bat_ads_service_factory_->initialize_count() == 2U; }));
+  ASSERT_TRUE(delegate_->last_shown_notification_ad_placement_id());
+  const std::string placement_id =
+      *delegate_->last_shown_notification_ad_placement_id();
+
+  // Act
+  OnNotificationAdClicked(placement_id);
+
+  // Assert
+  EXPECT_THAT(delegate_->last_opened_url(),
+              testing::Optional(GURL("https://support.brave.app/hc/en-us/"
+                                     "articles/14648356808845")));
+  EXPECT_THAT(delegate_->closed_notification_ad_ids(),
+              testing::ElementsAre(placement_id));
+}
+#endif  // BUILDFLAG(ENABLE_BRAVE_REWARDS)
 
 TEST_F(BraveAdsAdsServiceImplTest,
        ClosingTheSamePlacementIdASecondTimeForwardsItAsANotificationAdEvent) {

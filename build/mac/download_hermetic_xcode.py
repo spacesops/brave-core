@@ -35,16 +35,16 @@ from tarball_installer import (  # pylint: disable=wrong-import-position
 
 # The hash sum for the archive expected to be downloaded.
 MAC_BINARIES_HASH = (
-    '0e1a4db4cb6fc9ca78cc71872ff57f837226f1004a7fbf6ce73a5cd89345c289'
+    'f3ea206e09880a42564710f3147d73976deb778c9c79abb527c54675a7430d55'
 )
 
 # The exact size of the archive in bytes, checked on download.
-MAC_BINARIES_SIZE = 883762569
+MAC_BINARIES_SIZE = 957449678
 
-# This contains binaries from Xcode 26.5 (17F42) along with the macOS 26.5 SDK
-# (25F70) and the Metal toolchain (17F42).
-MAC_SDK_OFFICIAL_VERSION = '26.5'
-MAC_SDK_OFFICIAL_BUILD_VERSION = '25F70'
+# This contains binaries from Xcode 27.2 (27B52) along with the macOS 27.2 SDK
+# (26B118) and the Metal toolchain (27B47).
+MAC_SDK_OFFICIAL_VERSION = '27.2'
+MAC_SDK_OFFICIAL_BUILD_VERSION = '26B118'
 
 # The bucket prefix the archive object name is appended to.
 XCODE_TOOLCHAIN_BUCKET = (
@@ -114,6 +114,7 @@ def _install_xcode_binaries() -> int:
             'sha256sum': MAC_BINARIES_HASH,
             'size_bytes': MAC_BINARIES_SIZE,
         },
+        preserve_mtime=False,
     )
     try:
         installer.install()

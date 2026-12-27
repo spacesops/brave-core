@@ -5,19 +5,14 @@
 
 substitutions:
   - description: |-
-      Let the "Enable bottom bar" setting turn the bottom bar off.
+      Default the bottom bar setting to Brave's prior bottom toolbar choices.
 
-      Bails out ahead of upstream's conditions rather than joining them, so the
-      patch only ever adds a line and survives upstream editing them.
-
-      The bottom bar is the bottom navigation toolbar Brave has always had a
-      setting for, so it answers to the same switch. Kept in step with
-      ToolbarVariationUtils#isToolbarUiRefactorEnabled, which upstream pairs with
-      this by LINT.IfChange - the top toolbar has to keep the tab switcher and app
-      menu buttons whenever no bottom bar is there to carry them.
+      Both the setting's fallback in isBottomBarUserEnabled() and the default
+      that maybePinDefaultUserEnabled() saves as a pin read it, so a pin never
+      overrides the user's earlier Brave choice with upstream's default.
+    count: 2
     regex:
       re_pattern: |-
-        (public static boolean isBottomBarEnabled\(Context context\) \{)
+        (boolean defaultValue =\s*)(ChromeFeatureList\.sAndroidBottomBarDefaultUserEnabled\.getValue\(\))
       replace: |-
-        \1
-                if (!BraveBottomBarUserPrefs.isBottomBarEnabled()) return false;
+        \1BraveBottomBarUserPrefs.getDefaultUserEnabled(\2)

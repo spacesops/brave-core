@@ -1,8 +1,8 @@
 diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SingleCategorySettings.java b/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SingleCategorySettings.java
-index 9575bc80e41ec719770493a5051246093c1a569b..3ce3dbc9704da456d2c29aa9c937def241acff08 100644
+index f4023cc85ed3e4cb1c9bde82e9bb37c2d7c81d8c..7dfe0c2fb0481bc714c2702e0aa7ba07751d8600 100644
 --- a/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SingleCategorySettings.java
 +++ b/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SingleCategorySettings.java
-@@ -625,7 +625,7 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
+@@ -627,7 +627,7 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
              if (queryHasChanged) getInfoForOrigins();
              return true;
          }

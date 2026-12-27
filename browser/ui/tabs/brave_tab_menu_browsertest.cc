@@ -8,6 +8,7 @@
 #include "base/command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "brave/browser/ui/tabs/brave_tab_menu_model.h"
+#include "brave/browser/ui/tabs/brave_tab_prefs.h"
 #include "brave/browser/ui/tabs/public/switches.h"
 #include "brave/browser/ui/views/tabs/brave_browser_tab_strip_controller.h"
 #include "brave/components/containers/buildflags/buildflags.h"
@@ -26,6 +27,7 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/grit/brave_components_strings.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -61,7 +63,8 @@ class BraveTabMenuBrowserTest : public InProcessBrowserTest {
       int tab_index) {
     auto model = std::make_unique<BraveTabMenuModel>(
         context_menu_controller, TabMenuModelDelegate::From(browser()),
-        browser()->tab_strip_model(), tab_index);
+        browser()->tab_strip_model(),
+        browser()->tab_strip_model()->GetTabAtIndex(tab_index)->GetHandle());
 
     auto* model_ptr = model.get();
     context_menu_controller->LoadModel(std::move(model));
@@ -158,6 +161,10 @@ IN_PROC_BROWSER_TEST_F(BraveTabMenuBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(BraveTabMenuBrowserTest,
                        BringAllTabsToThisWindow_TabsInOrder) {
+  // Each window needs its own pinned tabs.
+  browser()->GetProfile()->GetPrefs()->SetBoolean(brave_tabs::kSharedPinnedTab,
+                                                  false);
+
   // Prepare a new browser with multiple tabs.
   auto* new_browser = CreateBrowser(/*incognito=*/false);
   constexpr auto kNewTabCount = 4;
@@ -275,7 +282,7 @@ IN_PROC_BROWSER_TEST_F(BraveTabMenuBrowserTest,
     auto* menu_model = CreateMenuModelAt(menu.get(), 0);
     auto index =
         menu_model->GetIndexOfCommandId(TabStripModel::CommandAddToSplit);
-    EXPECT_TRUE(index.has_value());
+    ASSERT_TRUE(index.has_value());
     EXPECT_FALSE(menu_model->IsNewFeatureAt(*index));
   }
 
@@ -300,7 +307,7 @@ IN_PROC_BROWSER_TEST_F(BraveTabMenuBrowserTest,
     auto* menu_model = CreateMenuModelAt(menu.get(), 2);
     auto index =
         menu_model->GetIndexOfCommandId(TabStripModel::CommandArrangeSplit);
-    EXPECT_TRUE(index.has_value());
+    ASSERT_TRUE(index.has_value());
     EXPECT_FALSE(menu_model->IsNewFeatureAt(*index));
 
     // Execute close tab menu on tab at 2 and check only that active tab is
@@ -420,7 +427,7 @@ IN_PROC_BROWSER_TEST_F(BraveTabMenuBrowserTest,
     auto* menu_model = CreateMenuModelAt(menu.get(), 0);
     auto index = menu_model->GetIndexOfCommandId(
         TabStripModel::CommandSwapWithActiveSplit);
-    EXPECT_TRUE(index.has_value());
+    ASSERT_TRUE(index.has_value());
     EXPECT_FALSE(menu_model->IsNewFeatureAt(*index));
   }
 }

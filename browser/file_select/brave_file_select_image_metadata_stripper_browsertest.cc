@@ -27,13 +27,19 @@
 #include "base/threading/thread_restrictions.h"
 #include "brave/browser/image_metadata_stripper/file_upload_controller.h"
 #include "brave/components/image_metadata_stripper/common/features.h"
+#include "brave/components/misc_metrics/image_metadata_stripper_metrics.h"
+#include "brave/components/misc_metrics/image_metadata_stripper_metrics_test_util.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/reload_type.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -235,6 +241,13 @@ class FileSelectImageMetadataStripperBase : public InProcessBrowserTest {
         .ExtractString();
   }
 
+  // Reads an FBMD stripped count recorded in local state for |count_key|
+  // (kDownloadStrippedPrefKey or kUploadStrippedPrefKey).
+  int GetFbmdStrippedCountInLocalState(std::string_view count_key) {
+    return misc_metrics::GetFbmdStrippedCountInLocalState(
+        g_browser_process->local_state(), count_key);
+  }
+
   base::FilePath fbmd_test_image_path_;
 
  private:
@@ -300,6 +313,27 @@ IN_PROC_BROWSER_TEST_F(FileSelectImageMetadataStripperBrowserTest,
       1, TabCloseTypes::CLOSE_USER_GESTURE);
   EXPECT_TRUE(base::test::RunUntil([&]() { return !PathExists(tab_dir); }))
       << "Temporary upload files should be deleted after the tab closes";
+}
+
+// Reloading commits a new primary page, which drops the tab's stripped copies.
+IN_PROC_BROWSER_TEST_F(FileSelectImageMetadataStripperBrowserTest,
+                       ReloadDeletesTheTemporaryFile) {
+  content::WebContents* web_contents =
+      OpenTabAndSelectFiles({fbmd_test_image_path_});
+
+  const std::vector<base::FilePath> copies = StrippedCopies();
+  ASSERT_EQ(1u, copies.size());
+  const base::FilePath tab_dir = TabDirOf(copies[0]);
+  ASSERT_TRUE(PathExists(tab_dir));
+
+  content::TestNavigationObserver reload_observer(web_contents);
+  web_contents->GetController().Reload(content::ReloadType::NORMAL,
+                                       /*check_for_repost=*/false);
+  reload_observer.Wait();
+
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !PathExists(tab_dir); }))
+      << "Temporary upload files should be deleted when the page reloads";
+  EXPECT_TRUE(StrippedCopies().empty());
 }
 
 IN_PROC_BROWSER_TEST_F(FileSelectImageMetadataStripperBrowserTest,
@@ -421,6 +455,23 @@ IN_PROC_BROWSER_TEST_F(FileSelectImageMetadataStripperBrowserTest,
             content::EvalJs(web_contents,
                             "document.getElementById('fileinput').files.length")
                 .ExtractInt());
+}
+
+// Selecting a JPEG that carries an FBMD record for upload bumps the stripped
+// count in local state under the upload flow (and leaves the download flow
+// untouched).
+IN_PROC_BROWSER_TEST_F(FileSelectImageMetadataStripperBrowserTest,
+                       RecordsStrippedCountInLocalState) {
+  // Nothing recorded before any file is selected.
+  EXPECT_EQ(0, GetFbmdStrippedCountInLocalState(
+                   misc_metrics::kUploadStrippedPrefKey));
+
+  OpenTabAndSelectFiles({fbmd_test_image_path_});
+
+  EXPECT_EQ(1, GetFbmdStrippedCountInLocalState(
+                   misc_metrics::kUploadStrippedPrefKey));
+  EXPECT_EQ(0, GetFbmdStrippedCountInLocalState(
+                   misc_metrics::kDownloadStrippedPrefKey));
 }
 
 // Stripping disabled fixture.

@@ -49,6 +49,18 @@ size_t CalculatePendingTxCount(
   return counter;
 }
 
+// Errors without a dedicated string use the generic unified-address message.
+int GetZCashAddressErrorMessageId(mojom::ZCashAddressError error) {
+  switch (error) {
+    case mojom::ZCashAddressError::kInvalidAddressNetworkMismatch:
+      return IDS_BRAVE_WALLET_ZCASH_INVALID_ADDRESS_NETWORK_MISMATCH;
+    case mojom::ZCashAddressError::kInvalidUnifiedAddressMissingOrchardPart:
+      return IDS_BRAVE_WALLET_ZCASH_INVALID_UNIFIED_ADDRESS_MISSING_ORCHARD_PART;
+    default:
+      return IDS_BRAVE_WALLET_ZCASH_INVALID_UNIFIED_ADDRESS;
+  }
+}
+
 }  // namespace
 
 TxService::TxService(JsonRpcService* json_rpc_service,
@@ -190,6 +202,8 @@ void TxService::AddUnapprovedEvmDappTransaction(
     const url::Origin& origin,
     bool sign_only,
     AddUnapprovedEvmTransactionCallback callback) {
+  CHECK(IsValidDappOrigin(origin));
+
   if (auto sender = account_resolver_delegate_->ResolveAddress(from);
       sender &&
       BlockchainRegistry::GetInstance()->IsRestrictedAddress(*sender)) {
@@ -214,6 +228,8 @@ void TxService::AddUnapprovedEvmDappTransaction(
     const url::Origin& origin,
     bool sign_only,
     AddUnapprovedEvmTransactionCallback callback) {
+  CHECK(IsValidDappOrigin(origin));
+
   if (auto sender = account_resolver_delegate_->ResolveAddress(from);
       sender &&
       BlockchainRegistry::GetInstance()->IsRestrictedAddress(*sender)) {
@@ -326,8 +342,8 @@ void TxService::AddUnapprovedFilecoinTransaction(
   }
 
   GetFilTxManager()->AddUnapprovedFilecoinTransaction(
-      chain_id, std::move(fil_tx_data), from, std::nullopt,
-      std::move(swap_info), std::move(callback));
+      chain_id, std::move(fil_tx_data), from, std::move(swap_info),
+      std::move(callback));
 }
 
 void TxService::AddUnapprovedBitcoinTransaction(
@@ -361,16 +377,27 @@ void TxService::AddUnapprovedZCashTransaction(
     return;
   }
 
-  if (BlockchainRegistry::GetInstance()->IsRestrictedAddress(params->to)) {
-    std::move(callback).Run(false, "", WalletInternalErrorMessage());
-    return;
+  std::optional<std::string> transparent_part;
+  if (IsUnifiedAddress(params->to)) {
+    const bool testnet = IsZCashTestnetKeyring(params->from->keyring_id);
+    auto receivers = ParseZCashUnifiedAddress(params->to, testnet);
+    if (!receivers.has_value()) {
+      std::move(callback).Run(
+          false, "",
+          l10n_util::GetStringUTF8(
+              GetZCashAddressErrorMessageId(receivers.error())));
+      return;
+    }
+
+    auto transparent = GetTransparentReceiverAddress(*receivers, testnet);
+    if (transparent.has_value()) {
+      transparent_part = std::move(*transparent);
+    }
   }
 
-  auto transparent_part = ExtractTransparentPart(
-      params->to, IsZCashTestnetKeyring(params->from->keyring_id));
-  if (transparent_part &&
-      BlockchainRegistry::GetInstance()->IsRestrictedAddress(
-          *transparent_part)) {
+  auto* registry = BlockchainRegistry::GetInstance();
+  if (registry->IsRestrictedAddress(params->to) ||
+      (transparent_part && registry->IsRestrictedAddress(*transparent_part))) {
     std::move(callback).Run(false, "", WalletInternalErrorMessage());
     return;
   }
@@ -758,10 +785,11 @@ void TxService::RejectUnapprovedTransactionsWithoutPermission() {
       if (tx->tx_status != mojom::TransactionStatus::Unapproved) {
         continue;
       }
-      if (!tx->origin_info) {
+      if (!tx->dapp_origin_info) {
         continue;
       }
-      auto origin = url::Origin::Create(GURL(tx->origin_info->origin_spec));
+      auto origin =
+          url::Origin::Create(GURL(tx->dapp_origin_info->origin_spec));
       if (HasOriginPermission(origin, tx->from_account_id)) {
         continue;
       }

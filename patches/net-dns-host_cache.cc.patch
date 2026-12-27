@@ -1,8 +1,8 @@
 diff --git a/net/dns/host_cache.cc b/net/dns/host_cache.cc
-index 6be53b245080cbc43331ce336e80821d0ca8e604..bb64faf07f2fe779a09d8cca13c822a62d6f5fed 100644
+index a114cd5bf77b23bbc378244a47ebe5640afb5881..ac00228f4bfeb16f134ced854d90c7aba8a0a838 100644
 --- a/net/dns/host_cache.cc
 +++ b/net/dns/host_cache.cc
-@@ -523,6 +523,7 @@ HostCache::Entry HostCache::Entry::CopyWithDefaultPort(uint16_t port) const {
+@@ -565,6 +565,7 @@ HostCache::Entry HostCache::Entry::CopyWithDefaultPort(uint16_t port) const {
        hostname.set_port(port);
      }
    }

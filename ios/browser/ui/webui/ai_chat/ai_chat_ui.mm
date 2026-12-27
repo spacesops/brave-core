@@ -67,6 +67,9 @@ AIChatUI::AIChatUI(web::WebUIIOS* web_ui, const GURL& url)
   source->AddBoolean("isMobile", true);
   source->AddBoolean("isHistoryEnabled",
                      ai_chat::features::IsAIChatHistoryEnabled());
+  source->AddBoolean(
+      "isThreadsEnabled",
+      base::FeatureList::IsEnabled(ai_chat::features::kAIChatThreads));
   source->AddBoolean("isAIChatAgentProfileFeatureEnabled",
                      ai_chat::features::IsAIChatAgentProfileEnabled());
   source->AddBoolean("isAIChatAgentProfile", false);
@@ -183,8 +186,7 @@ void AIChatUI::BindInterfaceParentUIFrame(
 void AIChatUI::BindInterfaceHistoryUIHandler(
     mojo::PendingReceiver<ai_chat::mojom::HistoryUIHandler> receiver) {
   history_ui_handler_ = std::make_unique<ai_chat::HistoryUIHandler>(
-      std::move(receiver), ios::HistoryServiceFactory::GetForProfile(
-                               profile_, ServiceAccessType::EXPLICIT_ACCESS));
+      std::move(receiver), ios::HistoryServiceFactory::GetForProfile(profile_));
   CHECK(history_ui_handler_);
 }
 

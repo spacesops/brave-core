@@ -359,6 +359,41 @@ extension Strings {
     value: "Search Bookmarks",
     comment: "The placeholder text for bookmark search"
   )
+  public static let braveImagesSearchTitle = NSLocalizedString(
+    "braveImagesSearchTitle",
+    tableName: "BraveShared",
+    bundle: .module,
+    value: "Brave Images Search",
+    comment: "The title and the accessibility text for Brave Images Search Quick Search option."
+  )
+  public static let braveVideosSearchTitle = NSLocalizedString(
+    "braveVideosSearchTitle",
+    tableName: "BraveShared",
+    bundle: .module,
+    value: "Brave Videos Search",
+    comment: "The title and the accessibility text for Brave Videos Search Quick Search option."
+  )
+  public static let braveNewsSearchTitle = NSLocalizedString(
+    "braveNewsSearchTitle",
+    tableName: "BraveShared",
+    bundle: .module,
+    value: "Brave News Search",
+    comment: "The title and the accessibility text for Brave News Search Quick Search option."
+  )
+  public static let braveMapsSearchTitle = NSLocalizedString(
+    "braveMapsSearchTitle",
+    tableName: "BraveShared",
+    bundle: .module,
+    value: "Brave Maps Search",
+    comment: "The title and the accessibility text for Brave Maps Search Quick Search option."
+  )
+  public static let braveGogglesSearchTitle = NSLocalizedString(
+    "braveGogglesSearchTitle",
+    tableName: "BraveShared",
+    bundle: .module,
+    value: "Brave Goggles Search",
+    comment: "The title and the accessibility text for Brave Goggles Search Quick Search option."
+  )
 }
 
 // MARK:-  Authenticator.swift
@@ -492,6 +527,13 @@ extension Strings {
     bundle: .module,
     value: "Suppress Alerts",
     comment: "Title of alert that seeks permission from user to suppress future JS alerts"
+  )
+  public static let javaScriptDialogEmbeddedPageTitle = NSLocalizedString(
+    "JavaScriptDialogEmbeddedPageTitle",
+    tableName: "BraveShared",
+    bundle: .module,
+    value: "An embedded page on this page",
+    comment: "Title of a JavaScript alert, confirm, or prompt dialog shown by an embedded frame that has no displayable origin, such as a sandboxed iframe"
   )
   public static let suppressAlertsActionMessage = NSLocalizedString(
     "SuppressAlertsActionMessage",
@@ -1321,7 +1363,15 @@ extension Strings {
         "Write the search url and replace the query with %s.\nFor example: https://youtube.com/search?q=%s \n(If the site supports OpenSearch an option to add automatically will be provided while editing this field.)",
       comment: "Label explaining how to add search engine."
     )
-
+    
+    public static let customEngineAddDescriptionWithoutAutoDetect = NSLocalizedString(
+      "customSearchEngine.addEngineDescriptionWithoutAutoDetect",
+      tableName: "BraveShared",
+      bundle: .module,
+      value:
+        "Write the search url and replace the query with %s.\nFor example: https://youtube.com/search?q=%s",
+      comment: "Label explaining how to add search engine."
+    )
 
     public static let thirdPartySearchEngineAddErrorTitle = NSLocalizedString(
       "customSearchEngine.thirdPartySearchEngineAddErrorTitle",
@@ -5260,6 +5310,20 @@ extension Strings {
       value: "Open links from Ask Brave and Brave Search in preview tabs",
       comment: "The description of the toggle for user to turn on open link in quick view mode."
     )
+    public static let enableToolbarGesturesTitle = NSLocalizedString(
+      "tabs.settings.enableToolbarGesturesTitle",
+      tableName: "BraveShared",
+      bundle: .module,
+      value: "Enable Toolbar Gestures",
+      comment: "A title next to a toggle which when enabled will allow the user to perform actions with gestures on the toolbar"
+    )
+    public static let enableToolbarGesturesDescription = NSLocalizedString(
+      "tabs.settings.enableToolbarGesturesDescription",
+      tableName: "BraveShared",
+      bundle: .module,
+      value: "Quickly switch tabs by swiping left or right on the bottom toolbar",
+      comment: "A description next to a toggle which when enabled will allow the user to perform actions with gestures on the toolbar. Describes what gestures the user can perform and what will happen"
+    )
   }
 }
 
@@ -6578,6 +6642,20 @@ extension Strings {
     value: "Search \"%@\"",
     comment: "The prefix of a user input search query displayed in the quick bar which is on the top of the search suggestion list."
   )
+  public static let quickSearchAskLeoAccessibility = NSLocalizedString(
+    "quickSearchAskLeoAccessibility",
+    tableName: "BraveShared",
+    bundle: .module,
+    value: "Ask Leo",
+    comment: "Accessibility title for a quick search button that performs Ask Leo with the input value"
+  )
+  public static let quickSearchEditAccessibility = NSLocalizedString(
+    "quickSearchEditAccessibility",
+    tableName: "BraveShared",
+    bundle: .module,
+    value: "Edit Quick Search",
+    comment: "Accessibility title for button that opens edit screens for quick search engines."
+  )
 }
 
 // MARK: - Widgets
@@ -7068,28 +7146,20 @@ extension Strings {
         "This text explains a setting that lets Brave monitor blocked network requests captured by Brave VPN"
     )
 
-    public static let settingsSlearDataTitle = NSLocalizedString(
-      "privacyHub.settingsSlearDataTitle",
+    public static let settingsClearDataTitle = NSLocalizedString(
+      "privacyHub.settingsClearDataTitle",
       tableName: "BraveShared",
       bundle: .module,
-      value: "Clear Shields Data",
+      value: "Clear Privacy Hub Data",
       comment:
         "Button that lets user clear all blocked requests and vpn alerts data that Brave captured for them."
-    )
-
-    public static let settingsSlearDataFooter = NSLocalizedString(
-      "privacyHub.settingsSlearDataFooter",
-      tableName: "BraveShared",
-      bundle: .module,
-      value: "Resets the count of everything Shields has blocked.",
-      comment: "This text explains what the button to clear datain the Privacy Hub is for."
     )
 
     public static let clearAllDataPrompt = NSLocalizedString(
       "privacyHub.clearAllDataPrompt",
       tableName: "BraveShared",
       bundle: .module,
-      value: "Clear all Shields data?",
+      value: "Clear all Privacy Hub data?",
       comment:
         "A prompt message we show to the user if they want to clear all data gathered by the Privacy Reports Feature"
     )
@@ -7125,6 +7195,20 @@ extension Strings {
       bundle: .module,
       value: "Hide Privacy Stats",
       comment: "The title of the button action which hides the privacy hub"
+    )
+    public static let openBraveRecapActionTitle = NSLocalizedString(
+      "privacyHub.openBraveRecapActionTitle",
+      tableName: "BraveShared",
+      bundle: .module,
+      value: "Launch Brave Recap",
+      comment: "The title of the button action which opens the Brave Recap page"
+    )
+    public static let moreOptionsAccessibilityLabel = NSLocalizedString(
+      "privacyHub.moreOptionsAccessibilityLabel",
+      tableName: "BraveShared",
+      bundle: .module,
+      value: "More Options",
+      comment: "Accessibility label for the button that shows more options for the privacy stats widget"
     )
 
     public static let hidePrivacyHubWidgetAlertDescription = NSLocalizedString(

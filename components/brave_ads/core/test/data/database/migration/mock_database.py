@@ -127,6 +127,21 @@ COLUMN_VALID_VALUES = {
     ],
     # campaigns.metric_type: only 'confirmation' is a valid value.
     ('campaigns', 'metric_type'): ['confirmation'],
+    # campaigns.type: parsed via ToMojomNewTabPageAdCampaignType.
+    ('campaigns', 'type'): [
+        'free',
+        'paid',
+        'barter',
+        'make_good',
+        'house',
+        'cause',
+        'fixed',
+        'trial',
+        'preemptive',
+        'affiliate',
+        'survey',
+        'product',
+    ],
 }
 
 # Column names that store UUIDs (parsed via base::Uuid::ParseLowercase in
@@ -186,6 +201,7 @@ _TABLE_INSERTION_ORDER = [
     'segments',
     'deposits',
     'creative_set_conversions',
+    'campaign_conversions',
     'creative_ad_notifications',
     'creative_new_tab_page_ads',
     'ad_events',

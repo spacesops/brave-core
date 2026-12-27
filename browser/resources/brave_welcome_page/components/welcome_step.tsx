@@ -4,7 +4,7 @@
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import * as React from 'react'
-import Button from '@brave/leo/react/button'
+import Button from '@brave/nala/react/button'
 
 import { useWelcomeApi } from '../api/welcome_api_context'
 import { useStepTransition } from './use_step_transition'
@@ -24,20 +24,21 @@ export function WelcomeStep(props: StepComponentProps) {
     return null
   }
 
-  const canSetAsDefault = browserState.canBeDefault && !browserState.isDefault
+  const canSetAsDefault =
+    browserState.canBeDefault
+    && !browserState.isDefault
+    && !browserState.isDisabledByPolicy
 
   function renderActions() {
     if (!canSetAsDefault) {
       return (
-        <>
-          <Button
-            kind='filled'
-            size='large'
-            onClick={props.onNext}
-          >
-            {getString('WELCOME_PAGE_CONTINUE_BUTTON_LABEL')}
-          </Button>
-        </>
+        <Button
+          kind='filled'
+          size='large'
+          onClick={props.onNext}
+        >
+          {getString('WELCOME_PAGE_CONTINUE_BUTTON_LABEL')}
+        </Button>
       )
     }
     return (
@@ -71,11 +72,17 @@ export function WelcomeStep(props: StepComponentProps) {
       <div className='step-content'>
         <div className='step-text'>
           <StepHeader />
-          <h1>{getString('WELCOME_PAGE_WELCOME_STEP_TITLE')}</h1>
-          <p>{getString('WELCOME_PAGE_WELCOME_STEP_TEXT')}</p>
-        </div>
-        <div className='step-ui'>
-          <div className='graphic' />
+          {canSetAsDefault ? (
+            <>
+              <h1>{getString('WELCOME_PAGE_DEFAULT_BROWSER_STEP_TITLE')}</h1>
+              <p>{getString('WELCOME_PAGE_DEFAULT_BROWSER_STEP_TEXT')}</p>
+            </>
+          ) : (
+            <>
+              <h1>{getString('WELCOME_PAGE_WELCOME_STEP_TITLE')}</h1>
+              <p>{getString('WELCOME_PAGE_WELCOME_STEP_TEXT')}</p>
+            </>
+          )}
         </div>
       </div>
       <footer>

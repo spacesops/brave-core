@@ -1,21 +1,12 @@
 diff --git a/chrome/browser/ui/webui/version/BUILD.gn b/chrome/browser/ui/webui/version/BUILD.gn
-index 8c207f69b19c3c55ce8163d1271f28ab16959669..653bb500c95c25735b340ec9bd32628de2d79bae 100644
+index fed01e41d5074aea05d0b7870f208635ec1a0246..7f4c4e66ba7d8a5e820dd59ad62f4db81a963c0e 100644
 --- a/chrome/browser/ui/webui/version/BUILD.gn
 +++ b/chrome/browser/ui/webui/version/BUILD.gn
-@@ -2,6 +2,7 @@
- # Use of this source code is governed by a BSD-style license that can be
- # found in the LICENSE file.
- 
-+import("//extensions/buildflags/buildflags.gni")
- import("//build/config/compiler/compiler.gni")
- import("//ui/webui/webui_features.gni")
- 
-@@ -52,7 +53,7 @@ source_set("version") {
- 
-   # version_ui.cc includes theme_source.h (under #if BUILDFLAG(IS_ANDROID)); the
-   # theme_source target exists wherever !is_android || enable_webui_ntp.
--  if (!is_android || enable_webui_ntp) {
-+  if (!is_android || enable_webui_ntp || enable_extensions_core) {
-     deps += [ "//chrome/browser/ui/webui:theme_source" ]
-   }
- 
+@@ -18,6 +18,7 @@ source_set("version") {
+   ]
+   deps = [
+     "//base",
++    "//brave/components/version_info",
+     "//chrome/browser:browser_process",
+     "//chrome/browser/profiles:profile",
+     "//chrome/common",

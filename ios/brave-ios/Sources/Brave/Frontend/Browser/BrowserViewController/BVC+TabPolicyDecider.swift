@@ -59,22 +59,6 @@ extension BrowserViewController: TabPolicyDecider {
       tab.browserData?.setCustomUserScript(scripts: scriptTypes)
     }
 
-    let request = response.url.flatMap { pendingRequests[$0.absoluteString] }
-
-    // If the content type is not HTML, create a temporary document so it can be downloaded and
-    // shared to external applications later. Otherwise, clear the old temporary document.
-    if responseInfo.isForMainFrame {
-      if response.mimeType?.isKindOfHTML == false, let request {
-        tab.temporaryDocument = TemporaryDocument(
-          preflightResponse: response,
-          request: request,
-          tab: tab
-        )
-      } else {
-        tab.temporaryDocument = nil
-      }
-    }
-
     return .allow
   }
 
@@ -159,7 +143,7 @@ extension BrowserViewController: TabPolicyDecider {
         return .cancel
       case .load(let resolvedURL):
         if resolvedURL.isIPFSScheme,
-          profileController.ipfsAPI.resolveGatewayUrl(for: resolvedURL) != nil
+          IpfsAPI.resolveGatewayUrl(for: resolvedURL) != nil
         {
           // FIXME: This should cancel & load the resolved IPFS URL
         } else {
@@ -191,11 +175,16 @@ extension BrowserViewController: TabPolicyDecider {
     )
 
     if let mainDocumentURL = request.mainDocumentURL {
-      if mainDocumentURL != tab.currentPageData?.mainFrameURL {
+      if requestInfo.isMainFrame || tab.currentPageData == nil,
+        mainDocumentURL != tab.currentPageData?.mainFrameURL
+      {
         // Clear the current page data if the page changes.
         // Do this before anything else so that we have a clean slate.
         tab.currentPageData = PageData(mainFrameURL: mainDocumentURL)
       }
+      // A subframe of another page, such as the previous page while a main-frame navigation is
+      // pending, must not replace the page scripts prepared for the current page.
+      let isForCurrentPage = mainDocumentURL == tab.currentPageData?.mainFrameURL
 
       // Handle the "forget me" feature on navigation
       if requestInfo.isMainFrame {
@@ -204,7 +193,7 @@ extension BrowserViewController: TabPolicyDecider {
 
         // Forget any websites that have Auto Shred set to Site Tabs Closed
         // if we navigated away from the previous domain
-        if let currentURL = tab.visibleURL,
+        if let currentURL = tab.lastCommittedURL,
           !InternalURL.isValid(url: currentURL),
           let currentETLDP1 = currentURL.baseDomain,
           mainDocumentURL.baseDomain != currentETLDP1
@@ -225,24 +214,27 @@ extension BrowserViewController: TabPolicyDecider {
           considerAllShieldsOption: true
         ) ?? true
 
-      if let modifiedRequest = getInternalRedirect(
-        from: request,
-        isMainFrame: requestInfo.isMainFrame,
-        in: tab,
-        isAdBlockEnabled: isAdBlockEnabled
-      ) {
-        tab.isInternalRedirect = true
-        tab.loadRequest(modifiedRequest)
+      // On iOS 27+ this is applied in place via `tab(_:alternateRequestFor:request:)`
+      if #unavailable(iOS 27) {
+        if let modifiedRequest = getInternalRedirect(
+          from: request,
+          isMainFrame: requestInfo.isMainFrame,
+          in: tab,
+          isAdBlockEnabled: isAdBlockEnabled
+        ) {
+          tab.isInternalRedirect = true
+          tab.loadRequest(modifiedRequest)
 
-        if let url = modifiedRequest.url {
-          Logger.module.debug(
-            "Redirected to `\(url.absoluteString, privacy: .private)`"
-          )
+          if let url = modifiedRequest.url {
+            Logger.module.debug(
+              "Redirected to `\(url.absoluteString, privacy: .private)`"
+            )
+          }
+
+          return .cancel
+        } else {
+          tab.isInternalRedirect = false
         }
-
-        return .cancel
-      } else {
-        tab.isInternalRedirect = false
       }
 
       // Set some additional user scripts
@@ -268,7 +260,7 @@ extension BrowserViewController: TabPolicyDecider {
         ])
       }
 
-      if !requestInfo.isNewWindow {
+      if !requestInfo.isNewWindow, isForCurrentPage {
         // Check if custom user scripts must be added to or removed from the web view.
         tab.currentPageData?.addSubframeURL(
           forRequestURL: requestURL,
@@ -291,8 +283,6 @@ extension BrowserViewController: TabPolicyDecider {
     // This is the normal case, opening a http or https url, which we handle by loading them in this WKWebView. We
     // always allow this. Additionally, data URIs are also handled just like normal web pages
     if ["http", "https", "data", "blob", "file"].contains(requestURL.scheme) {
-      pendingRequests[requestURL.absoluteString] = request
-
       // Cookie Blocking code below
       tab.browserData?.setScript(
         script: .cookieBlocking,
@@ -325,6 +315,11 @@ extension BrowserViewController: TabPolicyDecider {
 
 extension BrowserViewController {
   /// Get a possible redirect request from debouncing or query param stripping
+  @available(
+    iOS,
+    obsoleted: 27.0,
+    message: "On iOS 27+ this is applied in place via `tab(_:alternateRequestFor:request:)`"
+  )
   func getInternalRedirect(
     from request: URLRequest,
     isMainFrame: Bool,
@@ -364,8 +359,29 @@ extension BrowserViewController {
       return modifiedRequest
     }
 
+    return debouncedOrStrippedRequest(from: request, in: tab, isAdBlockEnabled: isAdBlockEnabled)
+  }
+
+  public func tab(_ tab: some TabState, alternateRequestFor request: URLRequest) -> URLRequest? {
+    // Only called for main frame navigations
+    guard let mainDocumentURL = request.mainDocumentURL else { return nil }
+    let isAdBlockEnabled =
+      tab.braveShieldsHelper?.shieldLevel(
+        for: mainDocumentURL,
+        considerAllShieldsOption: true
+      ).isEnabled ?? true
+    return debouncedOrStrippedRequest(from: request, in: tab, isAdBlockEnabled: isAdBlockEnabled)
+  }
+
+  /// Get a possible redirect request from debouncing or query param stripping
+  private func debouncedOrStrippedRequest(
+    from request: URLRequest,
+    in tab: some TabState,
+    isAdBlockEnabled: Bool
+  ) -> URLRequest? {
     // Only if shields are enabled
-    guard requestURL.isWebPage(includeDataURIs: false),
+    guard let requestURL = request.url,
+      requestURL.isWebPage(includeDataURIs: false),
       isAdBlockEnabled
     else { return nil }
 
@@ -375,7 +391,7 @@ extension BrowserViewController {
     // Lets get the redirect chain.
     // Then we simply get all elements up until the user allows us to redirect
     // (i.e. appropriate settings are enabled for that redirect rule)
-    if let debounceService = DebounceServiceFactory.get(privateMode: tab.isPrivate),
+    if let debounceService = DebounceServiceFactory.get(profile: tab.profile),
       debounceService.isEnabled,
       let lastCommittedURL = tab.lastCommittedURL,
       lastCommittedURL.baseDomain != requestURL.baseDomain
@@ -475,19 +491,5 @@ extension URLRequest {
     var modifiedRequest = self
     modifiedRequest.url = strippedURL
     return modifiedRequest
-  }
-
-  /// Allow local requests only if the request is privileged.
-  /// If the request is internal or unprivileged, we should deny it.
-  var isInternalUnprivileged: Bool {
-    guard let url = url else {
-      return true
-    }
-
-    if let url = InternalURL(url) {
-      return !url.isAuthorized
-    } else {
-      return false
-    }
   }
 }

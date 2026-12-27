@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ui/views/bookmarks/saved_tab_groups/saved_tab_group_bar.cc b/chrome/browser/ui/views/bookmarks/saved_tab_groups/saved_tab_group_bar.cc
-index 201ac592240d6f8882fd20ae560ae2e0d18ddd33..6c1aca1c73bbb7630cc348ec33e162deeb3e9e0c 100644
+index daf3ec9364d563ce781d9627b4d12410a30007cf..1c02fecdb6576eb4c5993b40bb00b545f99cfccf 100644
 --- a/chrome/browser/ui/views/bookmarks/saved_tab_groups/saved_tab_group_bar.cc
 +++ b/chrome/browser/ui/views/bookmarks/saved_tab_groups/saved_tab_group_bar.cc
-@@ -380,7 +380,7 @@ void SavedTabGroupBar::AddTabGroupButton(const SavedTabGroup& group,
+@@ -381,7 +381,7 @@ void SavedTabGroupBar::AddTabGroupButton(const SavedTabGroup& group,
    int clamped_index =
        index < num_buttons ? index : std::max(0, num_buttons - 1);
    views::View* view = AddChildViewAt(

@@ -6,12 +6,11 @@
 #ifndef BRAVE_COMPONENTS_BRAVE_ACCOUNT_FLOWS_FLOW_BASE_H_
 #define BRAVE_COMPONENTS_BRAVE_ACCOUNT_FLOWS_FLOW_BASE_H_
 
+#include <concepts>
 #include <list>
 #include <string>
-#include <type_traits>
 #include <utility>
 
-#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
@@ -20,14 +19,12 @@
 #include "base/types/expected.h"
 #include "brave/components/brave_account/brave_account_encryption.h"
 #include "brave/components/brave_account/brave_account_state_prefs.h"
-#include "brave/components/brave_account/endpoint_client/client.h"
-#include "brave/components/brave_account/endpoint_client/request_handle.h"
+#include "brave/components/brave_account/flows/make_error.h"
 #include "brave/components/brave_account/mojom/brave_account.mojom.h"
-#include "brave/components/brave_account/state_internal.h"
-
-namespace network {
-class SharedURLLoaderFactory;
-}  // namespace network
+#include "brave/components/endpoint_client/client.h"
+#include "brave/components/endpoint_client/request_handle.h"
+#include "mojo/public/cpp/bindings/struct_ptr.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
 
 namespace os_crypt_async {
 class Encryptor;
@@ -46,12 +43,11 @@ namespace brave_account {
 // state is destroyed -> its flows are destroyed -> their pending requests are
 // cancelled.
 //
-// Cancelling does not un-queue an already-posted response task, so every
-// callback that task would run must be bound through a `WeakPtr` to be
-// dropped. `SendFlowOwnedRequest()` binds the slot-erase through
-// `weak_factory_` here; the user callback it is given must be bound through
-// the derived flow's own `weak_factory_`. Each class needs its own factory,
-// since `base::WeakPtr` cannot downcast to bind a `&Derived::On...` method.
+// Cancelling is synchronous, so a cancelled request's callback never runs, and
+// response handlers can be bound with `base::Unretained(this)`.
+// `SendFlowOwnedRequest()` binds the slot-erase through `weak_factory_` here,
+// since a response handler's pref write can destroy this flow before the
+// `.Then()` continuation runs.
 //
 // Rules for flow implementers:
 //
@@ -72,65 +68,57 @@ namespace brave_account {
 //     never guaranteed in the first place.
 class FlowBase {
  public:
-  FlowBase(const FlowBase&) = delete;
-  FlowBase& operator=(const FlowBase&) = delete;
-
- protected:
   FlowBase(AccountStatePrefs& account_state_prefs,
            scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
            const os_crypt_async::Encryptor& encryptor);
 
+  FlowBase(const FlowBase&) = delete;
+  FlowBase& operator=(const FlowBase&) = delete;
+
+ protected:
   ~FlowBase();
 
   std::string Encrypt(const std::string& plain_text) const;
   std::string Decrypt(const std::string& base64) const;
 
-  template <typename Error = void>
-  auto GetDecryptedVerificationToken(
+  template <typename Error>
+  using StringOr = base::expected<std::string, mojo::StructPtr<Error>>;
+
+  std::string GetDecryptedVerificationToken(
+      mojom::VerificationIntentPtr intent) const;
+
+  template <typename Error>
+  StringOr<Error> GetDecryptedVerificationToken(
       mojom::VerificationIntentPtr intent) const {
-    if constexpr (std::is_void_v<Error>) {
-      return Decrypt(
-          account_state_prefs_->GetVerificationToken(std::move(intent)));
-    } else {
-      using Expected =
-          base::expected<std::string, decltype(Error::NewClientError(nullptr))>;
+    using Code = internal::ClientErrorCodeOf<Error>;
 
-      const auto encrypted_verification_token =
-          account_state_prefs_->GetVerificationToken(std::move(intent));
-      if (encrypted_verification_token.empty()) {
-        return Expected(internal::MakeCalledInWrongStateError<Error>());
-      }
-
-      auto verification_token = Decrypt(encrypted_verification_token);
-      if (verification_token.empty()) {
-        return Expected(
-            internal::MakeVerificationTokenDecryptionFailedError<Error>());
-      }
-
-      return Expected(std::move(verification_token));
+    const auto encrypted_verification_token =
+        account_state_prefs_->GetVerificationToken(std::move(intent));
+    if (encrypted_verification_token.empty()) {
+      return internal::MakeClientError<Error>(Code::kCalledInWrongState);
     }
+
+    auto verification_token = Decrypt(encrypted_verification_token);
+    if (verification_token.empty()) {
+      return internal::MakeClientError<Error>(
+          Code::kVerificationTokenDecryptionFailed);
+    }
+
+    return verification_token;
   }
 
-  template <typename Error = void>
-  auto GetDecryptedAuthenticationToken() const {
-    const auto encrypted_authentication_token =
-        account_state_prefs_->GetAuthenticationToken();
-    CHECK(!encrypted_authentication_token.empty());
+  std::string GetDecryptedAuthenticationToken() const;
 
-    auto authentication_token = Decrypt(encrypted_authentication_token);
-    if constexpr (std::is_void_v<Error>) {
-      return authentication_token;
-    } else {
-      using Expected =
-          base::expected<std::string, decltype(Error::NewClientError(nullptr))>;
-
-      if (authentication_token.empty()) {
-        return Expected(
-            internal::MakeAuthenticationTokenDecryptionFailedError<Error>());
-      }
-
-      return Expected(std::move(authentication_token));
+  template <typename Error>
+  StringOr<Error> GetDecryptedAuthenticationToken() const {
+    auto authentication_token = GetDecryptedAuthenticationToken();
+    if (authentication_token.empty()) {
+      using Code = internal::ClientErrorCodeOf<Error>;
+      return internal::MakeClientError<Error>(
+          Code::kAuthenticationTokenDecryptionFailed);
     }
+
+    return authentication_token;
   }
 
   // Caller-owned: the returned handle cancels the request when destroyed.
@@ -142,19 +130,28 @@ class FlowBase {
       base::OnceCallback<void(Response)> callback) {
     return endpoint_client::Client<Endpoint>::template Send<
         endpoint_client::RequestCancelability::kCancelable>(
-        url_loader_factory_, std::move(request), std::move(callback));
+        *url_loader_factory_, std::move(request), std::move(callback));
   }
 
   // Flow-owned: the handle is parked in `in_flight_` and cancelled by
-  // `~FlowBase`. The default for response-driven flows.
-  template <typename Endpoint, typename Request, typename Response>
+  // `~FlowBase`, so `handler` is bound with `base::Unretained<>()`. The
+  // default for response-driven flows.
+  template <typename Endpoint,
+            typename Request,
+            typename Flow,
+            typename... Params,
+            typename... Args>
+    requires std::derived_from<Flow, FlowBase>
   void SendFlowOwnedRequest(Request request,
-                            base::OnceCallback<void(Response)> callback) {
+                            void (Flow::*handler)(Params...),
+                            Args&&... args) {
     auto slot = in_flight_.emplace(in_flight_.end());
     *slot = SendCallerOwnedRequest<Endpoint>(
         std::move(request),
-        std::move(callback).Then(base::BindOnce(
-            &FlowBase::RemoveRequestHandle, weak_factory_.GetWeakPtr(), slot)));
+        base::BindOnce(handler, base::Unretained(static_cast<Flow*>(this)),
+                       std::forward<Args>(args)...)
+            .Then(base::BindOnce(&FlowBase::RemoveRequestHandle,
+                                 weak_factory_.GetWeakPtr(), slot)));
   }
 
   // Unowned: fire-and-forget, no callback, not cancelable. Use only for
@@ -162,7 +159,7 @@ class FlowBase {
   template <typename Endpoint, typename Request>
   void SendUnownedRequest(Request request) {
     endpoint_client::Client<Endpoint>::Send(
-        url_loader_factory_, std::move(request),
+        *url_loader_factory_, std::move(request),
         base::BindOnce([](typename Endpoint::Response) {}));
   }
 

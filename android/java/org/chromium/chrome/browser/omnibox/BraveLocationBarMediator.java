@@ -28,7 +28,6 @@ import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteCoordinator;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxLoadUrlParams;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.theme.ThemeUtils;
-import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.components.browser_ui.accessibility.PageZoomIndicatorCoordinator;
 import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.AutocompleteInput.AutocompleteState;
@@ -58,9 +57,6 @@ public class BraveLocationBarMediator extends LocationBarMediator {
     private AutocompleteCoordinator mAutocompleteCoordinator;
     private UrlBarCoordinator mUrlCoordinator;
 
-    private static final @BrandedColorScheme int BRANDED_COLOR_SCHEME =
-            BrandedColorScheme.APP_DEFAULT;
-
     // The fields mWindowAndroid, mLocationBarLayout, mContext, mTemplateUrlServiceSupplier are
     // initialized at LocationBarMediator.ctor and are declared here only to be removed later
     // with asm. NullAway expects them to be initialized here, so ignore this warning.
@@ -84,6 +80,7 @@ public class BraveLocationBarMediator extends LocationBarMediator {
             Supplier<@Nullable ModalDialogManager> modalDialogManagerSupplier,
             @Nullable PageZoomIndicatorCoordinator pageZoomIndicatorCoordinator,
             FuseboxCoordinator fuseboxCoordinator,
+            FuseboxGuidedTourController fuseboxGuidedTourController,
             LocationBarEmbedder locationBarEmbedder,
             @Nullable OmniboxChipManager omniboxChipManager,
             @Nullable LocationBarFocusScrimHandler scrimHandler,
@@ -107,6 +104,7 @@ public class BraveLocationBarMediator extends LocationBarMediator {
                 modalDialogManagerSupplier,
                 pageZoomIndicatorCoordinator,
                 fuseboxCoordinator,
+                fuseboxGuidedTourController,
                 locationBarEmbedder,
                 omniboxChipManager,
                 scrimHandler,
@@ -119,6 +117,10 @@ public class BraveLocationBarMediator extends LocationBarMediator {
 
     public static Class<LensController> getLensControllerClass() {
         return LensController.class;
+    }
+
+    public static Class<FuseboxGuidedTourController> getFuseboxGuidedTourControllerClass() {
+        return FuseboxGuidedTourController.class;
     }
 
     public static Class<LocationBarNavigator> getLocationBarNavigatorClass() {
@@ -158,7 +160,7 @@ public class BraveLocationBarMediator extends LocationBarMediator {
         if (mLocationBarLayout instanceof BraveLocationBarLayout) {
             ((BraveLocationBarLayout) mLocationBarLayout)
                     .setQRButtonTint(
-                            ThemeUtils.getThemedToolbarIconTint(mContext, BRANDED_COLOR_SCHEME));
+                            ThemeUtils.getThemedToolbarIconTint(mContext, getBrandedColorScheme()));
         }
     }
 
@@ -272,6 +274,6 @@ public class BraveLocationBarMediator extends LocationBarMediator {
                 UrlBar.ScrollType.NO_SCROLL,
                 TextSelection.SELECT_ALL);
         mAutocompleteCoordinator.startAutocompleteForQuery(query);
-        mUrlCoordinator.setKeyboardVisibility(true, false);
+        mUrlCoordinator.setKeyboardVisibility(true);
     }
 }

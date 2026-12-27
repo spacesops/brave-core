@@ -109,7 +109,11 @@ async function applyPatches(printPatchFailuresInJson?: boolean) {
   // comes from `patches/.repositories.cfg`, the same file plaster reads.
   const allPatchStatus: Awaited<ReturnType<GitPatcher['applyPatches']>> = []
   for (const repo of getPatchedRepositories()) {
-    const patcher = new GitPatcher(repo.patchDir, repo.path)
+    const patcher = new GitPatcher(
+      repo.patchDir,
+      repo.path,
+      Log.isEnabledFor(Log.Level.DETAIL),
+    )
     const patchStatus = await patcher.applyPatches()
     // Log status for all patches. Entries are differentiated for logging by
     // naming each source the way the whole checkout sees it, rather than the
@@ -159,7 +163,7 @@ function updateFileUTimesIfOverrideIsNewer(original: string, override: string) {
   if (isOverrideNewer(original, override)) {
     const date = new Date()
     fs.utimesSync(original, date, date)
-    console.log(original + ' is touched.')
+    Log.detail(original + ' is touched.')
     return true
   }
   return false
@@ -169,7 +173,7 @@ function deleteFileIfOverrideIsNewer(original: string, override: string) {
   if (fs.existsSync(original) && isOverrideNewer(original, override)) {
     try {
       fs.unlinkSync(original)
-      console.log(original + ' has been deleted.')
+      Log.detail(original + ' has been deleted.')
       return true
     } catch (err) {
       console.error('Unable to delete file: ' + original + ' error: ', err)
@@ -224,6 +228,10 @@ const util = {
       if (!continueOnFail) {
         if (skipLogging) {
           console.log(cmd, args, 'exited with status', prog.status, cmdOptions)
+        } else if (!Log.isEnabledFor(Log.Level.DETAIL)) {
+          console.log(
+            `${cmd} ${args.join(' ')} exited with status ${prog.status}`,
+          )
         }
 
         console.log(prog.stdout && prog.stdout.toString())
@@ -434,7 +442,6 @@ const util = {
     const additionalGen = getAdditionalGenLocation()
 
     // Touch original files by updating mtime.
-    let isDirty = false
     const chromiumSrcDirLen = chromiumSrcDir.length
     sourceFiles.forEach((chromiumSrcFile) => {
       const relativeChromiumSrcFile = chromiumSrcFile.slice(chromiumSrcDirLen)
@@ -458,9 +465,7 @@ const util = {
 
       if (fs.existsSync(overriddenFile)) {
         // If overriddenFile is older than file in chromium_src, touch it to trigger rebuild.
-        isDirty =
-          updateFileUTimesIfOverrideIsNewer(overriddenFile, chromiumSrcFile)
-          || isDirty
+        updateFileUTimesIfOverrideIsNewer(overriddenFile, chromiumSrcFile)
       } else {
         // If the original file doesn't exist, assume that it's in the gen dir.
         overriddenFile = path.join(
@@ -468,9 +473,7 @@ const util = {
           'gen',
           relativeChromiumSrcFile,
         )
-        isDirty =
-          deleteFileIfOverrideIsNewer(overriddenFile, chromiumSrcFile)
-          || isDirty
+        deleteFileIfOverrideIsNewer(overriddenFile, chromiumSrcFile)
         // Also check the secondary gen dir, if exists
         if (additionalGen) {
           overriddenFile = path.join(
@@ -479,24 +482,10 @@ const util = {
             'gen',
             relativeChromiumSrcFile,
           )
-          isDirty =
-            deleteFileIfOverrideIsNewer(overriddenFile, chromiumSrcFile)
-            || isDirty
+          deleteFileIfOverrideIsNewer(overriddenFile, chromiumSrcFile)
         }
       }
     })
-    if (isDirty && config.rbeService) {
-      // Cleanup Reproxy deps cache on chromium_src override change.
-      const reproxyCacheDir = `${config.rootDir}/.reproxy_cache`
-      if (fs.existsSync(reproxyCacheDir)) {
-        const cacheFileFilter = (file: string) => {
-          return file.endsWith('.cache') || file.endsWith('.cache.sha256')
-        }
-        for (const file of util.walkSync(reproxyCacheDir, cacheFileFilter)) {
-          fs.rmSync(file)
-        }
-      }
-    }
     Log.progressFinish('touch original files overridden by chromium_src')
   },
 
@@ -526,6 +515,9 @@ const util = {
       const hasBuildArgsUpdated = util.writeGnBuildArgs(outputDir, buildArgs)
       const shouldCheck = isCI
       const internalOpts = shouldCheck ? ['--check'] : []
+      if (!Log.isEnabledFor(Log.Level.DETAIL)) {
+        internalOpts.push('-q')
+      }
 
       const shouldRunGnGen =
         config.force_gn_gen
@@ -652,6 +644,7 @@ const util = {
       ...targets,
       '-k',
       String(numCompileFailure),
+      ...(Log.isEnabledFor(Log.Level.DETAIL) ? [] : ['--quiet']),
       ...config.extraNinjaOpts,
     ]
 
@@ -832,20 +825,39 @@ const util = {
   },
 
   // Get the files that have been changed in the current diff with base branch.
-  getChangedFiles: (repoDir: string, base: string, skipLogging = false) => {
+  // `paths` (files or directories, relative to `repoDir`) limit the result to
+  // the changes under them.
+  getChangedFiles: (
+    repoDir: string,
+    base: string,
+    skipLogging = false,
+    paths: string[] = [],
+  ) => {
     const upstreamCommit = util
       .run('git', ['merge-base', 'HEAD', base], { cwd: repoDir, skipLogging })
       .stdout.toString()
       .trim()
 
     return util
-      .run('git', ['diff', '--name-only', '--diff-filter=d', upstreamCommit], {
-        cwd: repoDir,
-        skipLogging,
-      })
+      .run(
+        'git',
+        [
+          'diff',
+          '--name-only',
+          '--diff-filter=d',
+          upstreamCommit,
+          '--',
+          ...paths,
+        ],
+        {
+          cwd: repoDir,
+          skipLogging,
+        },
+      )
       .stdout.toString()
       .trim()
       .split('\n')
+      .filter(Boolean)
   },
 
   massRename: () => {

@@ -4,7 +4,7 @@
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import * as React from 'react'
-import Button from '@brave/leo/react/button'
+import Button from '@brave/nala/react/button'
 
 import { formatString } from '$web-common/formatString'
 
@@ -54,19 +54,9 @@ export function MetricsStep(props: StepComponentProps) {
         <div className='step-text'>
           <StepHeader />
           <h1>{getString('WELCOME_PAGE_METRICS_STEP_TITLE')}</h1>
-          <p>{getString('WELCOME_PAGE_METRICS_STEP_TEXT1')}</p>
           <p>
-            {formatString(getString('WELCOME_PAGE_METRICS_STEP_TEXT2'), {
-              $1: (
-                <a
-                  href='chrome://settings/privacy'
-                  target='_blank'
-                  rel='noopener noreferrer'
-                >
-                  brave://settings/privacy
-                </a>
-              ),
-              $2: (content) => (
+            {formatString(getString('WELCOME_PAGE_METRICS_STEP_TEXT'), {
+              $1: (content) => (
                 <a
                   href='https://brave.com/privacy/browser/'
                   target='_blank'

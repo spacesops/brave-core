@@ -5,8 +5,6 @@
 
 package org.chromium.chrome.browser.crypto_wallet.activities;
 
-import static org.chromium.chrome.browser.crypto_wallet.activities.BraveWalletDAppsActivity.ActivityType.GET_ENCRYPTION_PUBLIC_KEY_REQUEST;
-
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
@@ -29,7 +27,6 @@ import org.chromium.chrome.browser.crypto_wallet.fragments.WalletFragmentCallbac
 import org.chromium.chrome.browser.crypto_wallet.fragments.dapps.AddSwitchChainNetworkFragment;
 import org.chromium.chrome.browser.crypto_wallet.fragments.dapps.AddTokenFragment;
 import org.chromium.chrome.browser.crypto_wallet.fragments.dapps.ConnectAccountFragment;
-import org.chromium.chrome.browser.crypto_wallet.fragments.dapps.EncryptionKeyFragment;
 import org.chromium.chrome.browser.crypto_wallet.fragments.dapps.SignMessageErrorFragment;
 import org.chromium.chrome.browser.crypto_wallet.fragments.dapps.SignMessageFragment;
 import org.chromium.chrome.browser.crypto_wallet.fragments.dapps.SignSolTransactionsFragment;
@@ -67,8 +64,6 @@ public class BraveWalletDAppsActivity extends BraveWalletBaseActivity
         ADD_TOKEN,
         CONNECT_ACCOUNT,
         CONFIRM_TRANSACTION,
-        DECRYPT_REQUEST,
-        GET_ENCRYPTION_PUBLIC_KEY_REQUEST,
         SIGN_TRANSACTION_DEPRECATED,
         SIGN_SOL_TRANSACTIONS,
         SIWE_MESSAGE,
@@ -145,7 +140,7 @@ public class BraveWalletDAppsActivity extends BraveWalletBaseActivity
                             transactionInfo.id,
                             success -> {
                                 if (!success) {
-                                    Log.e(TAG, "Transaction failed " + transactionInfo.id);
+                                    Log.e(TAG, "Transaction failed %s", transactionInfo.id);
                                 }
                             });
         }
@@ -200,72 +195,81 @@ public class BraveWalletDAppsActivity extends BraveWalletBaseActivity
 
     private void processPendingDappsRequest() {
         mFragment = null;
-        if (mActivityType == ActivityType.SIGN_MESSAGE) {
-            mFragment = new SignMessageFragment();
-        } else if (mActivityType == ActivityType.SIWE_MESSAGE) {
-            mFragment = new SiweMessageFragment();
-        } else if (mActivityType == ActivityType.SIGN_MESSAGE_ERROR) {
-            mFragment = new SignMessageErrorFragment();
-        } else if (mActivityType == ActivityType.ADD_TOKEN) {
-            mFragment = new AddTokenFragment();
-        } else if (mActivityType == ActivityType.CONFIRM_TRANSACTION) {
-            mKeyringService.getAllAccounts(
-                    allAccounts -> {
-                        if (mPendingTxHelper != null) {
-                            mPendingTxHelper.destroy();
-                        }
-                        mPendingTxHelper =
-                                new PendingTxHelper(
-                                        getTxService(), allAccounts.accounts, false, true);
-                        mPendingTxHelper.mHasNoPendingTxAfterProcessing.observe(
-                                this,
-                                hasNoPendingTx -> {
-                                    if (hasNoPendingTx) {
-                                        onAllRequestsHandled();
-                                    }
-                                });
-                        mPendingTxHelper.mSelectedPendingRequest.observe(
-                                this,
-                                transactionInfo -> {
-                                    if (transactionInfo == null
-                                            || mPendingTxHelper
-                                                    .getPendingTransactions()
-                                                    .isEmpty()) {
-                                        return;
-                                    }
-                                    if (mApproveTxBottomSheetDialogFragment != null
-                                            && mApproveTxBottomSheetDialogFragment.isVisible()) {
-                                        // TODO: instead of dismiss, show the details of new Tx once
-                                        //  onNextTransaction implementation is done
-                                        mApproveTxBottomSheetDialogFragment.dismiss();
-                                    }
-                                    mCurrentTransaction = transactionInfo;
-                                    mPendingTransactions.clear();
-                                    mPendingTransactions.addAll(
-                                            mPendingTxHelper.getPendingTransactions());
-                                    mApproveTxBottomSheetDialogFragment =
-                                            new ApproveTxBottomSheetDialogFragment();
-                                    mApproveTxBottomSheetDialogFragment.show(
-                                            getSupportFragmentManager());
-                                    mPendingTxHelper.mTransactionInfoLd.observe(
-                                            this,
-                                            transactionInfos -> {
-                                                mApproveTxBottomSheetDialogFragment.setTxList(
-                                                        transactionInfos);
-                                            });
-                                });
-                        mPendingTxHelper.fetchTransactions();
-                    });
-        } else if (mActivityType == ActivityType.ADD_ETHEREUM_CHAIN
-                || mActivityType == ActivityType.SWITCH_ETHEREUM_CHAIN) {
-            mFragment = AddSwitchChainNetworkFragment.newInstance(mActivityType);
-        } else if (mActivityType == ActivityType.SIGN_SOL_TRANSACTIONS) {
-            mFragment = new SignSolTransactionsFragment();
-        } else if (mActivityType == ActivityType.CONNECT_ACCOUNT) {
-            mFragment = new ConnectAccountFragment();
-        } else if (mActivityType == GET_ENCRYPTION_PUBLIC_KEY_REQUEST
-                || mActivityType == ActivityType.DECRYPT_REQUEST) {
-            mFragment = EncryptionKeyFragment.newInstance(mActivityType);
+        switch (mActivityType) {
+            case ActivityType.SIGN_MESSAGE:
+                mFragment = new SignMessageFragment();
+                break;
+            case ActivityType.SIWE_MESSAGE:
+                mFragment = new SiweMessageFragment();
+                break;
+            case ActivityType.SIGN_MESSAGE_ERROR:
+                mFragment = new SignMessageErrorFragment();
+                break;
+            case ActivityType.ADD_TOKEN:
+                mFragment = new AddTokenFragment();
+                break;
+            case ActivityType.CONFIRM_TRANSACTION:
+                mKeyringService.getAllAccounts(
+                        allAccounts -> {
+                            if (mPendingTxHelper != null) {
+                                mPendingTxHelper.destroy();
+                            }
+                            mPendingTxHelper =
+                                    new PendingTxHelper(
+                                            getTxService(), allAccounts.accounts, false, true);
+                            mPendingTxHelper.mHasNoPendingTxAfterProcessing.observe(
+                                    this,
+                                    hasNoPendingTx -> {
+                                        if (hasNoPendingTx) {
+                                            onAllRequestsHandled();
+                                        }
+                                    });
+                            mPendingTxHelper.mSelectedPendingRequest.observe(
+                                    this,
+                                    transactionInfo -> {
+                                        if (transactionInfo == null
+                                                || mPendingTxHelper
+                                                        .getPendingTransactions()
+                                                        .isEmpty()) {
+                                            return;
+                                        }
+                                        if (mApproveTxBottomSheetDialogFragment != null
+                                                && mApproveTxBottomSheetDialogFragment
+                                                        .isVisible()) {
+                                            // TODO: instead of dismiss, show the details of new Tx
+                                            // once onNextTransaction implementation is done
+                                            mApproveTxBottomSheetDialogFragment.dismiss();
+                                        }
+                                        mCurrentTransaction = transactionInfo;
+                                        mPendingTransactions.clear();
+                                        mPendingTransactions.addAll(
+                                                mPendingTxHelper.getPendingTransactions());
+                                        mApproveTxBottomSheetDialogFragment =
+                                                new ApproveTxBottomSheetDialogFragment();
+                                        mApproveTxBottomSheetDialogFragment.show(
+                                                getSupportFragmentManager());
+                                        mPendingTxHelper.mTransactionInfoLd.observe(
+                                                this,
+                                                transactionInfos -> {
+                                                    mApproveTxBottomSheetDialogFragment.setTxList(
+                                                            transactionInfos);
+                                                });
+                                    });
+                            mPendingTxHelper.fetchTransactions();
+                        });
+                break;
+            case ActivityType.ADD_ETHEREUM_CHAIN:
+            case ActivityType.SWITCH_ETHEREUM_CHAIN:
+                mFragment = AddSwitchChainNetworkFragment.newInstance(mActivityType);
+                break;
+            case ActivityType.SIGN_SOL_TRANSACTIONS:
+                mFragment = new SignSolTransactionsFragment();
+                break;
+            case ActivityType.CONNECT_ACCOUNT:
+                mFragment = new ConnectAccountFragment();
+                break;
+            default:
+                break;
         }
         showCurrentFragment();
     }

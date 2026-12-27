@@ -17,14 +17,17 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
-#include "brave/components/brave_wallet/browser/brave_wallet_service.h"
+#include "brave/components/brave_wallet/browser/brave_wallet_service_delegate.h"
 #include "brave/components/brave_wallet/browser/brave_wallet_utils.h"
 #include "brave/components/brave_wallet/browser/json_rpc_service.h"
 #include "brave/components/brave_wallet/browser/keyring_service.h"
 #include "brave/components/brave_wallet/browser/polkadot/polkadot_dapp_utils.h"
+#include "brave/components/brave_wallet/browser/polkadot/polkadot_test_utils.h"
+#include "brave/components/brave_wallet/browser/polkadot/polkadot_wallet_service.h"
 #include "brave/components/brave_wallet/browser/pref_names.h"
 #include "brave/components/brave_wallet/browser/test_utils.h"
 #include "brave/components/brave_wallet/common/brave_wallet.mojom.h"
+#include "brave/components/brave_wallet/common/common_utils.h"
 #include "brave/components/brave_wallet/common/features.h"
 #include "brave/components/brave_wallet/common/test_utils.h"
 #include "components/grit/brave_components_strings.h"
@@ -41,6 +44,8 @@
 
 using base::test::TestFuture;
 using testing::_;
+using testing::ByMove;
+using testing::Return;
 
 namespace brave_wallet {
 
@@ -80,17 +85,14 @@ class MockBraveWalletProviderDelegate : public BraveWalletProviderDelegate {
   MOCK_METHOD0(WalletInteractionDetected, void());
   MOCK_METHOD2(ShowAccountCreation,
                void(mojom::CoinType type, const url::Origin& origin));
-  MOCK_METHOD4(RequestPermissions,
-               void(mojom::CoinType type,
-                    const std::vector<std::string>& accounts,
+  MOCK_METHOD3(RequestPermissions,
+               void(const std::vector<mojom::AccountIdPtr>& accounts,
                     const url::Origin& origin,
                     RequestPermissionsCallback));
-  MOCK_METHOD2(IsAccountAllowed,
-               bool(mojom::CoinType type, const std::string& account));
-  MOCK_METHOD2(GetAllowedAccounts,
-               std::optional<std::vector<std::string>>(
-                   mojom::CoinType type,
-                   const std::vector<std::string>& accounts));
+  MOCK_METHOD1(IsAccountAllowed, bool(const mojom::AccountIdPtr& account));
+  MOCK_METHOD1(GetAllowedAccounts,
+               std::vector<mojom::AccountIdPtr>(
+                   const std::vector<mojom::AccountIdPtr>& accounts));
   MOCK_METHOD1(IsPermissionDenied, bool(mojom::CoinType type));
   MOCK_METHOD1(AddSolanaConnectedAccount, void(const std::string& account));
   MOCK_METHOD1(RemoveSolanaConnectedAccount, void(const std::string& account));
@@ -130,8 +132,13 @@ class PolkadotProviderImplUnitTest : public testing::Test {
     service_delegate_ = TestBraveWalletServiceDelegate::Create();
     keyring_service_->SetDelegate(service_delegate_.get());
 
+    polkadot_wallet_service_ = std::make_unique<PolkadotWalletService>(
+        *keyring_service_, *network_manager_, prefs_,
+        url_loader_factory_.GetSafeWeakWrapper(), NoParachainUrlMap(),
+        NoOriginPermissionChecking());
+
     provider_ = std::make_unique<PolkadotProviderImpl>(
-        *keyring_service_,
+        *keyring_service_, *polkadot_wallet_service_,
         base::BindLambdaForTesting(
             [this]() -> std::unique_ptr<BraveWalletProviderDelegate> {
               auto delegate = std::make_unique<
@@ -172,36 +179,45 @@ class PolkadotProviderImplUnitTest : public testing::Test {
     ASSERT_TRUE(future.Get());
   }
 
-  // Makes the permission layer report `accounts` as already granted, so
-  // `Enable` takes the kHasAllowedAccounts path without prompting.
-  void SetAllowedAccounts(std::vector<std::string> accounts) {
-    ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-        .WillByDefault([accounts = std::move(accounts)](
-                           mojom::CoinType coin,
-                           const std::vector<std::string>& candidates) {
-          EXPECT_EQ(coin, mojom::CoinType::DOT);
-          return accounts;
-        });
+  void SetAllowedAccounts(mojom::AccountIdPtr account) {
+    std::vector<mojom::AccountIdPtr> accounts;
+    if (account) {
+      accounts.push_back(std::move(account));
+    }
+    EXPECT_CALL(*delegate(), GetAllowedAccounts(_))
+        .WillOnce(Return(ByMove(std::move(accounts))));
   }
 
-  // Makes the connect prompt resolve with `granted`.
-  void SetPermissionRequestResult(mojom::RequestPermissionsError error,
-                                  std::vector<std::string> granted) {
-    ON_CALL(*delegate(), RequestPermissions(_, _, _, _))
-        .WillByDefault(
-            [error, granted = std::move(granted)](
-                mojom::CoinType coin, const std::vector<std::string>& accounts,
+  static std::vector<mojom::AccountIdPtr> AccountIdVector(
+      const mojom::AccountIdPtr& id) {
+    std::vector<mojom::AccountIdPtr> result;
+    result.push_back(id.Clone());
+    return result;
+  }
+
+  // Makes the connect prompt resolve with `error` and nothing granted.
+  void RespondToPermissionRequestWithError(
+      mojom::RequestPermissionsError error) {
+    EXPECT_CALL(*delegate(), RequestPermissions(
+                                 _, url::Origin::Create(GURL(kTestOrigin)), _))
+        .WillOnce(
+            [=](const std::vector<mojom::AccountIdPtr>& accounts,
                 const url::Origin& origin,
                 MockBraveWalletProviderDelegate::RequestPermissionsCallback
-                    callback) {
-              EXPECT_EQ(coin, mojom::CoinType::DOT);
-              EXPECT_EQ(origin, url::Origin::Create(GURL(kTestOrigin)));
-              std::move(callback).Run(error, granted);
-            });
+                    callback) { std::move(callback).Run(error, {}); });
   }
 
-  std::string PermissionIdentifier(const mojom::AccountInfoPtr& account) {
-    return GetAccountPermissionIdentifier(account->account_id);
+  // Makes the connect prompt grant every account it was asked for.
+  void RespondToPermissionRequestWithAllAccounts() {
+    EXPECT_CALL(*delegate(), RequestPermissions(
+                                 _, url::Origin::Create(GURL(kTestOrigin)), _))
+        .WillOnce([](const std::vector<mojom::AccountIdPtr>& accounts,
+                     const url::Origin& origin,
+                     MockBraveWalletProviderDelegate::RequestPermissionsCallback
+                         callback) {
+          std::move(callback).Run(mojom::RequestPermissionsError::kNone,
+                                  mojo::Clone(accounts));
+        });
   }
 
   PolkadotProviderImpl* provider() { return provider_.get(); }
@@ -233,6 +249,7 @@ class PolkadotProviderImplUnitTest : public testing::Test {
   std::unique_ptr<NetworkManager> network_manager_;
   std::unique_ptr<JsonRpcService> json_rpc_service_;
   std::unique_ptr<KeyringService> keyring_service_;
+  std::unique_ptr<PolkadotWalletService> polkadot_wallet_service_;
 
   std::vector<raw_ptr<MockBraveWalletProviderDelegate>> delegates_;
   std::unique_ptr<PolkadotProviderImpl> provider_;
@@ -245,10 +262,10 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_AlreadyPermitted) {
 
   // Pre-seeding the allowed accounts puts us into a pre-approved state, so we
   // don't need to request permissions again.
-  SetAllowedAccounts({PermissionIdentifier(account)});
+  SetAllowedAccounts(account->account_id.Clone());
 
   EXPECT_CALL(*delegate(), WalletInteractionDetected()).Times(1);
-  EXPECT_CALL(*delegate(), RequestPermissions(_, _, _, _)).Times(0);
+  EXPECT_CALL(*delegate(), RequestPermissions(_, _, _)).Times(0);
 
   TestFuture<mojo::PendingRemote<mojom::PolkadotApi>,
              mojom::PolkadotProviderErrorBundlePtr>
@@ -259,8 +276,7 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_AlreadyPermitted) {
   ASSERT_TRUE(pending_api);
   ASSERT_FALSE(enable_error);
 
-  ON_CALL(*api_delegate(),
-          IsAccountAllowed(mojom::CoinType::DOT, PermissionIdentifier(account)))
+  ON_CALL(*api_delegate(), IsAccountAllowed(EqualsMojo(account->account_id)))
       .WillByDefault(testing::Return(true));
 
   ExpectSingleInjectedAccount(std::move(pending_api), account);
@@ -270,11 +286,8 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_PermissionRequestGranted) {
   CreateWallet();
   auto account = AddAccount();
   ASSERT_TRUE(account);
-  SetAllowedAccounts({});
-  SetPermissionRequestResult(mojom::RequestPermissionsError::kNone,
-                             {PermissionIdentifier(account)});
-
-  EXPECT_CALL(*delegate(), RequestPermissions(_, _, _, _)).Times(1);
+  SetAllowedAccounts(nullptr);
+  RespondToPermissionRequestWithAllAccounts();
 
   TestFuture<mojo::PendingRemote<mojom::PolkadotApi>,
              mojom::PolkadotProviderErrorBundlePtr>
@@ -285,8 +298,7 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_PermissionRequestGranted) {
   ASSERT_TRUE(pending_api);
   ASSERT_FALSE(enable_error);
 
-  ON_CALL(*api_delegate(),
-          IsAccountAllowed(mojom::CoinType::DOT, PermissionIdentifier(account)))
+  ON_CALL(*api_delegate(), IsAccountAllowed(EqualsMojo(account->account_id)))
       .WillByDefault(testing::Return(true));
 
   ExpectSingleInjectedAccount(std::move(pending_api), account);
@@ -296,9 +308,9 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_ImportedAccountIsADappAccount) {
   CreateWallet();
   auto imported = AddAccount(mojom::KeyringId::kPolkadotImport);
   ASSERT_TRUE(imported);
-  SetAllowedAccounts({PermissionIdentifier(imported)});
+  SetAllowedAccounts(imported->account_id.Clone());
 
-  EXPECT_CALL(*delegate(), RequestPermissions(_, _, _, _)).Times(0);
+  EXPECT_CALL(*delegate(), RequestPermissions(_, _, _)).Times(0);
 
   TestFuture<mojo::PendingRemote<mojom::PolkadotApi>,
              mojom::PolkadotProviderErrorBundlePtr>
@@ -309,8 +321,7 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_ImportedAccountIsADappAccount) {
   ASSERT_TRUE(pending_api);
   ASSERT_FALSE(enable_error);
 
-  ON_CALL(*api_delegate(), IsAccountAllowed(mojom::CoinType::DOT,
-                                            PermissionIdentifier(imported)))
+  ON_CALL(*api_delegate(), IsAccountAllowed(EqualsMojo(imported->account_id)))
       .WillByDefault(testing::Return(true));
 
   ExpectSingleInjectedAccount(std::move(pending_api), imported);
@@ -327,8 +338,11 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_TabInactive) {
   provider()->Enable(future.GetCallback());
 
   EXPECT_FALSE(future.Get<0>());
-  ASSERT_TRUE(future.Get<1>());
-  EXPECT_EQ(future.Get<1>()->code, mojom::PolkadotProviderError::kUnknown);
+  EXPECT_THAT(
+      future.Get<1>(),
+      EqualsMojo(mojom::PolkadotProviderErrorBundle::New(
+          mojom::PolkadotProviderError::kUnknown,
+          l10n_util::GetStringUTF8(IDS_WALLET_TAB_IS_NOT_ACTIVE_ERROR))));
 }
 
 TEST_F(PolkadotProviderImplUnitTest, Enable_DeniedGlobally) {
@@ -343,12 +357,16 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_DeniedGlobally) {
   provider()->Enable(future.GetCallback());
 
   EXPECT_FALSE(future.Get<0>());
-  ASSERT_TRUE(future.Get<1>());
-  EXPECT_EQ(future.Get<1>()->code, mojom::PolkadotProviderError::kUnknown);
+  EXPECT_THAT(future.Get<1>(),
+              EqualsMojo(mojom::PolkadotProviderErrorBundle::New(
+                  mojom::PolkadotProviderError::kUnknown,
+                  l10n_util::GetStringUTF8(IDS_WALLET_USER_REJECTED_REQUEST))));
 }
 
 TEST_F(PolkadotProviderImplUnitTest, Enable_NoWallet) {
   EXPECT_CALL(*delegate(), WalletInteractionDetected()).Times(1);
+  EXPECT_CALL(*delegate(), ShowAccountCreation(_, _)).Times(0);
+  EXPECT_CALL(*delegate(), GetAllowedAccounts(_)).Times(0);
 
   TestFuture<mojo::PendingRemote<mojom::PolkadotApi>,
              mojom::PolkadotProviderErrorBundlePtr>
@@ -356,24 +374,10 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_NoWallet) {
   provider()->Enable(future.GetCallback());
 
   EXPECT_FALSE(future.Get<0>());
-  EXPECT_TRUE(future.Get<1>());
-}
-
-TEST_F(PolkadotProviderImplUnitTest, Enable_GetAllowedAccountsFailed) {
-  CreateWallet();
-  ASSERT_TRUE(AddAccount());
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(testing::Return(std::nullopt));
-
-  TestFuture<mojo::PendingRemote<mojom::PolkadotApi>,
-             mojom::PolkadotProviderErrorBundlePtr>
-      future;
-  provider()->Enable(future.GetCallback());
-
-  EXPECT_FALSE(future.Get<0>());
-  ASSERT_TRUE(future.Get<1>());
-  EXPECT_EQ(future.Get<1>()->code,
-            mojom::PolkadotProviderError::kInternalError);
+  EXPECT_THAT(future.Get<1>(),
+              EqualsMojo(mojom::PolkadotProviderErrorBundle::New(
+                  mojom::PolkadotProviderError::kUnknown,
+                  l10n_util::GetStringUTF8(IDS_WALLET_USER_REJECTED_REQUEST))));
 }
 
 TEST_F(PolkadotProviderImplUnitTest, Enable_PermissionRequestDeclined) {
@@ -382,8 +386,8 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_PermissionRequestDeclined) {
 
   CreateWallet();
   ASSERT_TRUE(AddAccount());
-  SetAllowedAccounts({});
-  SetPermissionRequestResult(mojom::RequestPermissionsError::kNone, {});
+  SetAllowedAccounts(nullptr);
+  RespondToPermissionRequestWithError(mojom::RequestPermissionsError::kNone);
 
   TestFuture<mojo::PendingRemote<mojom::PolkadotApi>,
              mojom::PolkadotProviderErrorBundlePtr>
@@ -402,8 +406,9 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_PermissionRequestDeclined) {
 TEST_F(PolkadotProviderImplUnitTest, Enable_PermissionRequestInternalError) {
   CreateWallet();
   ASSERT_TRUE(AddAccount());
-  SetAllowedAccounts({});
-  SetPermissionRequestResult(mojom::RequestPermissionsError::kInternal, {});
+  SetAllowedAccounts(nullptr);
+  RespondToPermissionRequestWithError(
+      mojom::RequestPermissionsError::kInternal);
 
   TestFuture<mojo::PendingRemote<mojom::PolkadotApi>,
              mojom::PolkadotProviderErrorBundlePtr>
@@ -419,9 +424,9 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_PermissionRequestInternalError) {
 TEST_F(PolkadotProviderImplUnitTest, Enable_PermissionRequestInProgress) {
   CreateWallet();
   ASSERT_TRUE(AddAccount());
-  SetAllowedAccounts({});
-  SetPermissionRequestResult(mojom::RequestPermissionsError::kRequestInProgress,
-                             {});
+  SetAllowedAccounts(nullptr);
+  RespondToPermissionRequestWithError(
+      mojom::RequestPermissionsError::kRequestInProgress);
 
   TestFuture<mojo::PendingRemote<mojom::PolkadotApi>,
              mojom::PolkadotProviderErrorBundlePtr>
@@ -439,7 +444,9 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_AllowedAccountIsUnknown) {
 
   CreateWallet();
   ASSERT_TRUE(AddAccount());
-  SetAllowedAccounts({"not-an-account-we-hold"});
+  SetAllowedAccounts(MakeIndexBasedAccountId(
+      mojom::CoinType::DOT, mojom::KeyringId::kPolkadotMainnet,
+      mojom::AccountKind::kDerived, 999));
 
   TestFuture<mojo::PendingRemote<mojom::PolkadotApi>,
              mojom::PolkadotProviderErrorBundlePtr>
@@ -491,7 +498,7 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_TestnetAccountIsNotADappAccount) {
   CreateWallet();
   ASSERT_TRUE(AddAccount(mojom::KeyringId::kPolkadotTestnet));
 
-  EXPECT_CALL(*delegate(), GetAllowedAccounts(_, _)).Times(0);
+  EXPECT_CALL(*delegate(), GetAllowedAccounts(_)).Times(0);
   EXPECT_CALL(*delegate(),
               ShowAccountCreation(mojom::CoinType::DOT,
                                   url::Origin::Create(GURL(kTestOrigin))))
@@ -523,28 +530,23 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_OffersEveryDappAccountAsCandidate) {
   ASSERT_TRUE(AddAccount(mojom::KeyringId::kPolkadotTestnet, 0));
   ASSERT_TRUE(AddAccount(mojom::KeyringId::kPolkadotImportTestnet, 0));
 
-  const std::string first_id = PermissionIdentifier(first);
-  const std::vector<std::string> dapp_accounts = {
-      first_id, PermissionIdentifier(second), PermissionIdentifier(imported)};
+  const auto dapp_accounts = testing::UnorderedElementsAre(
+      EqualsMojo(first->account_id), EqualsMojo(second->account_id),
+      EqualsMojo(imported->account_id));
 
-  EXPECT_CALL(
-      *delegate(),
-      GetAllowedAccounts(mojom::CoinType::DOT,
-                         testing::UnorderedElementsAreArray(dapp_accounts)))
-      .WillOnce(testing::Return(std::vector<std::string>()));
+  EXPECT_CALL(*delegate(), GetAllowedAccounts(dapp_accounts))
+      .WillOnce([](const std::vector<mojom::AccountIdPtr>&) {
+        return std::vector<mojom::AccountIdPtr>();
+      });
 
-  EXPECT_CALL(*delegate(),
-              RequestPermissions(
-                  mojom::CoinType::DOT,
-                  testing::UnorderedElementsAreArray(dapp_accounts), _, _))
-      .WillOnce(
-          [first_id](mojom::CoinType, const std::vector<std::string>&,
-                     const url::Origin&,
-                     MockBraveWalletProviderDelegate::RequestPermissionsCallback
-                         callback) {
-            std::move(callback).Run(mojom::RequestPermissionsError::kNone,
-                                    std::vector<std::string>{first_id});
-          });
+  EXPECT_CALL(*delegate(), RequestPermissions(dapp_accounts, _, _))
+      .WillOnce([first_id = first->account_id.Clone()](
+                    const std::vector<mojom::AccountIdPtr>&, const url::Origin&,
+                    MockBraveWalletProviderDelegate::RequestPermissionsCallback
+                        callback) mutable {
+        std::move(callback).Run(mojom::RequestPermissionsError::kNone,
+                                AccountIdVector(first_id));
+      });
 
   TestFuture<mojo::PendingRemote<mojom::PolkadotApi>,
              mojom::PolkadotProviderErrorBundlePtr>
@@ -605,7 +607,7 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_WalletLocked_ResolvesAfterUnlock) {
   CreateWallet();
   auto account = AddAccount();
   ASSERT_TRUE(account);
-  SetAllowedAccounts({PermissionIdentifier(account)});
+  SetAllowedAccounts(account->account_id.Clone());
   keyring_service()->Lock();
 
   base::test::TestFuture<::mojo::PendingRemote<mojom::PolkadotApi>,
@@ -624,13 +626,15 @@ TEST_F(PolkadotProviderImplUnitTest, Enable_WalletLocked_ResolvesAfterUnlock) {
 TEST_F(PolkadotProviderImplUnitTest,
        Enable_WalletLocked_ReevaluatedAfterUnlock) {
   // Prove that unlocking the wallet with a pending request still goes through
-  // the same permission evaluation routines indirectly via the call to the
-  // BraveWalletProvider's GetAllowedAccounts call.
+  // the same permission evaluation routines: `GetAllowedAccounts` finds nothing
+  // allowed, so a permission request is made, and its failure is what the
+  // parked `Enable` resolves with.
 
   CreateWallet();
   ASSERT_TRUE(AddAccount());
-  ON_CALL(*delegate(), GetAllowedAccounts(_, _))
-      .WillByDefault(testing::Return(std::nullopt));
+  SetAllowedAccounts(nullptr);
+  RespondToPermissionRequestWithError(
+      mojom::RequestPermissionsError::kInternal);
   keyring_service()->Lock();
 
   base::test::TestFuture<::mojo::PendingRemote<mojom::PolkadotApi>,

@@ -1,8 +1,8 @@
 diff --git a/build/config/android/rules.gni b/build/config/android/rules.gni
-index bba7c3685292ed166ecd41425d5991f3b0b9babe..6010b3fe7cb2a29f8fce07daab9d87ac0393c18e 100644
+index 23d44688d36f248868f33342d1359febc28a5d52..7377c8d97c3a4c01b164d6ebd9b4327ab028914c 100644
 --- a/build/config/android/rules.gni
 +++ b/build/config/android/rules.gni
-@@ -412,6 +412,11 @@ if (!is_robolectric && enable_java_templates) {
+@@ -415,6 +415,11 @@ if (!is_robolectric && enable_java_templates) {
    #     output = "$target_gen_dir/AndroidManifest.xml"
    #   }
    template("jinja_template") {
@@ -11,6 +11,6 @@ index bba7c3685292ed166ecd41425d5991f3b0b9babe..6010b3fe7cb2a29f8fce07daab9d87ac
 +    } else {
 +      invoker.includes = brave_android_manifest_includes
 +    }
-     action_with_pydeps(target_name) {
+     python_action(target_name) {
        forward_variables_from(invoker, TESTONLY_AND_VISIBILITY + [ "deps" ])
        inputs = [ invoker.input ]

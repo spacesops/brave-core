@@ -32,16 +32,16 @@ _SRC_DIR = Path(__file__).resolve().parents[3]
 # vpython virtualenv.
 sys.path.insert(0, str(_SRC_DIR / 'third_party' / 'depot_tools'))
 
-import gclient  # pylint: disable=wrong-import-position,import-error
-import gclient_eval  # pylint: disable=wrong-import-position,import-error
-import gclient_paths  # pylint: disable=wrong-import-position,import-error
-import gclient_utils  # pylint: disable=wrong-import-position,import-error
+import gclient  # pylint: disable=wrong-import-position,import-error  # noqa: E402
+import gclient_eval  # pylint: disable=wrong-import-position,import-error  # noqa: E402
+import gclient_paths  # pylint: disable=wrong-import-position,import-error  # noqa: E402
+import gclient_utils  # pylint: disable=wrong-import-position,import-error  # noqa: E402
 
-from extra_deps import (  # pylint: disable=wrong-import-position
+from extra_deps import (  # pylint: disable=wrong-import-position  # noqa: E402
     EXTRA_DEPS,
     EXTRA_DEPS_FILE,
 )
-from tarball_installer import (  # pylint: disable=wrong-import-position
+from tarball_installer import (  # pylint: disable=wrong-import-position  # noqa: E402
     TarballInstaller,
 )
 
@@ -272,9 +272,16 @@ class ExtraDepsRunner:
             raise RuntimeError(
                 f'Could not find a .gclient root from {_SRC_DIR.parent}'
             )
+        config_file = Path(root) / options.config_filename
+        config = gclient_eval.ParseLocalConfig(
+            gclient_utils.FileRead(config_file), str(config_file)
+        )
+        # Nothing here fetches through the git cache, so its location doesn't
+        # matter, and `SetConfig()` rejects one inside the gclient root.
+        config.pop('cache_dir', None)
         client = gclient.GClient(root, options)
         client.SetConfig(
-            gclient_utils.FileRead(Path(root) / options.config_filename)
+            ''.join(f'{name} = {value!r}\n' for name, value in config.items())
         )
         return cls(client)
 

@@ -5,7 +5,7 @@
 
 import * as React from 'react'
 import styled from 'styled-components'
-import * as leo from '@brave/leo/tokens/css/variables'
+import * as leo from '@brave/nala/tokens/css/variables'
 
 // Types / constants
 import { BraveWallet } from '../../../constants/types'
@@ -13,7 +13,7 @@ import { UNKNOWN_TOKEN_COINGECKO_ID } from '../../../common/constants/magics'
 
 // Utils
 import { getLocale } from '../../../../common/locale'
-import { findTokenByContractAddress } from '../../../utils/asset-utils'
+import { findTokenByChainAndContractAddress } from '../../../utils/asset-utils'
 import { getAccountLabel, getAddressLabel } from '../../../utils/account-utils'
 
 // Styled components
@@ -65,6 +65,7 @@ interface Props {
   queueLength: number
   queueNumber: number
   isDisabled: boolean
+  isSignDelayed?: boolean
   onQueueNextSignMessage: () => void
   onSignIn: () => void
   onCancel: () => void
@@ -76,6 +77,7 @@ export function SignCowSwapOrder(props: Props) {
     queueLength,
     queueNumber,
     isDisabled,
+    isSignDelayed,
     onQueueNextSignMessage,
     onSignIn,
     onCancel,
@@ -90,10 +92,20 @@ export function SignCowSwapOrder(props: Props) {
   const cowSwapOrder = data.signData.ethSignTypedData?.meta?.cowSwapOrder
 
   const buyToken = cowSwapOrder?.buyToken
-    ? findTokenByContractAddress(cowSwapOrder.buyToken, combinedTokensList)
+    ? findTokenByChainAndContractAddress(
+        cowSwapOrder.buyToken,
+        data.chainId,
+        data.coin,
+        combinedTokensList,
+      )
     : undefined
   const sellToken = cowSwapOrder?.sellToken
-    ? findTokenByContractAddress(cowSwapOrder.sellToken, combinedTokensList)
+    ? findTokenByChainAndContractAddress(
+        cowSwapOrder.sellToken,
+        data.chainId,
+        data.coin,
+        combinedTokensList,
+      )
     : undefined
 
   const { data: network } = useGetNetworkQuery({
@@ -125,7 +137,7 @@ export function SignCowSwapOrder(props: Props) {
 
       <HeaderTitle>{getLocale(S.BRAVE_WALLET_SWAP_REVIEW_HEADER)}</HeaderTitle>
 
-      <Origin originInfo={data.originInfo} />
+      <Origin originInfo={data.dappOriginInfo} />
 
       {!showDetails && (
         <SwapBase
@@ -195,8 +207,13 @@ export function SignCowSwapOrder(props: Props) {
         <NavButton
           buttonType='sign'
           text={getLocale(S.BRAVE_WALLET_SIGN_TRANSACTION_BUTTON)}
-          onSubmit={onSignIn}
-          disabled={isDisabled}
+          onSubmit={() => {
+            if (isSignDelayed) {
+              return
+            }
+            onSignIn()
+          }}
+          disabled={isDisabled || isSignDelayed}
         />
       </SignPanelButtonRow>
     </StyledWrapper>

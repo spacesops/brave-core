@@ -1,26 +1,23 @@
 diff --git a/chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.cc b/chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.cc
-index dc0975fd520ff89f405ed2e13bf1fdcefcd1c88c..1282142e116ec031f5eb458a15468ca746be47f5 100644
+index 9b1834afe85d52fcfced25390ae6ca66f14d44fd..5c6272d63cc2cc815c168e2ce69df2ed14d76f3f 100644
 --- a/chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.cc
 +++ b/chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.cc
-@@ -767,7 +767,16 @@ std::string SearchboxHandler::AutocompleteIconToResourceName(
+@@ -853,6 +853,14 @@ std::string SearchboxHandler::VectorIconToResourceName(
  #endif
  
    if (resource_name.empty()) {
--    DUMP_WILL_BE_NOTREACHED()
 +    if (icon.name == kLeoWindowTabNewIcon.name) {
-+    return kLeoWindowTabNewIconResourceName;
-+  } else if (icon.name == kLeoMessageBubbleAskIcon.name) {
-+    return kLeoMessageBubbleAskIconResourceName;
-+  }
-+  // This function is used for the WebUI Omnibox which isn't enabled in
-+  // Brave, so its okay to disable the DUMP_WILL_BE_NOTREACHED() check
-+  // here and use the default icon instead.
-+  if ((true)) return "";
-+  DUMP_WILL_BE_NOTREACHED()
++      return kLeoWindowTabNewIconResourceName;
++    } else if (icon.name == kLeoMessageBubbleAskIcon.name) {
++      return kLeoMessageBubbleAskIconResourceName;
++    }
++    if ((true)) {
++      return "";
++    }
+     DUMP_WILL_BE_NOTREACHED()
          << "Every autocomplete icon must have an equivalent SVG "
             "resource for the NTP Realbox. icon.name: '"
-         << icon.name << "'";
-@@ -1361,7 +1370,7 @@ void SearchboxHandler::QueryAutocomplete(
+@@ -1512,7 +1520,7 @@ void SearchboxHandler::QueryAutocomplete(
    current_query_id_ = query_id;
  
    std::u16string input_with_keyword = input;

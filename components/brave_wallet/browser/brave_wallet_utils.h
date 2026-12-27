@@ -12,9 +12,11 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/types/optional_ref.h"
 #include "brave/components/brave_wallet/common/brave_wallet.mojom.h"
 #include "brave/components/brave_wallet/common/brave_wallet_types.h"
 #include "brave/components/brave_wallet/common/buildflags/buildflags.h"
+#include "url/origin.h"
 
 static_assert(BUILDFLAG(ENABLE_BRAVE_WALLET));
 class PrefService;
@@ -73,11 +75,6 @@ mojom::DefaultWallet GetDefaultSolanaWallet(PrefService* prefs);
 mojom::DefaultWallet GetDefaultCardanoWallet(PrefService* prefs);
 void SetDefaultBaseCurrency(PrefService* prefs, std::string_view currency);
 std::string GetDefaultBaseCurrency(PrefService* prefs);
-void SetDefaultBaseCryptocurrency(PrefService* prefs,
-                                  std::string_view cryptocurrency);
-std::string GetDefaultBaseCryptocurrency(PrefService* prefs);
-
-std::string GetEnsRegistryContractAddress(std::string_view chain_id);
 
 mojom::BlockchainTokenPtr GetUserAsset(
     PrefService* prefs,
@@ -122,6 +119,8 @@ std::string GetWeb3ClientVersion();
 std::string eTLDPlusOne(const url::Origin& origin);
 
 mojom::OriginInfoPtr MakeOriginInfo(const url::Origin& origin);
+mojom::DappOriginInfoPtr MakeDappOriginInfo(
+    base::optional_ref<const url::Origin> dapp_origin);
 
 // Hex string of random 32 bytes.
 std::string GenerateRandomHexString();
@@ -156,6 +155,14 @@ std::string SPLTokenProgramToProgramID(mojom::SPLTokenProgram program);
 
 std::string GetAccountPermissionIdentifier(
     const mojom::AccountIdPtr& account_id);
+
+std::vector<std::string> GetAccountPermissionIdentifiers(
+    const std::vector<mojom::AccountIdPtr>& account_ids);
+
+// Returns the coin type shared by all `accounts`, or nullopt if `accounts` is
+// empty or contains accounts of different coin types.
+std::optional<mojom::CoinType> GetAccountsCoinType(
+    const std::vector<mojom::AccountIdPtr>& accounts);
 
 bool IsBraveWalletOrigin(const url::Origin& origin);
 

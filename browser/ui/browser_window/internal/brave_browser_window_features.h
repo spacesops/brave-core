@@ -9,6 +9,7 @@
 #include <memory>
 
 #include "base/memory/raw_ref.h"
+#include "brave/browser/ui/peek/buildflags/buildflags.h"
 #include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
 #include "brave/components/brave_rewards/core/buildflags/buildflags.h"
 #include "brave/components/brave_vpn/common/buildflags/buildflags.h"
@@ -17,12 +18,17 @@
 #include "ui/base/unowned_user_data/user_data_factory.h"
 
 class AIChatSidePanelTabTransferBridge;
+class BeforeUnloadIgnoreController;
 class BraveNonClientHitTestHelper;
 class BraveShieldsUIContentsCache;
 class BraveVPNController;
-class BrowserView;
 class BrowserWindowInterface;
+class ClosingLastTabController;
+class PeekController;
+class PinnedTabResetController;
 class PlaylistSidePanelCoordinator;
+class ShieldsHelpBubbleController;
+class TabCyclingController;
 class TreeTabSessionManager;
 class WindowClosingConfirmController;
 class WorkspacesBubbleController;
@@ -54,7 +60,7 @@ class BraveBrowserWindowFeatures {
   ~BraveBrowserWindowFeatures();
 
   void Init();
-  void InitPostBrowserViewConstruction(BrowserView* browser_view);
+  void InitPostWindowConstruction();
   void TearDownPreBrowserWindowDestruction();
 
  private:
@@ -98,12 +104,27 @@ class BraveBrowserWindowFeatures {
 
   std::unique_ptr<TreeTabSessionManager> tree_tab_session_manager_;
 
+  std::unique_ptr<TabCyclingController> tab_cycling_controller_;
+
+  std::unique_ptr<ShieldsHelpBubbleController> shields_help_bubble_controller_;
+
   std::unique_ptr<screenshot::ScreenshotController> screenshot_controller_;
 
   std::unique_ptr<WorkspacesBubbleController> workspaces_bubble_controller_;
 
+#if BUILDFLAG(ENABLE_PEEK)
+  std::unique_ptr<PeekController> peek_controller_;
+#endif
+
   std::unique_ptr<WindowClosingConfirmController>
       window_closing_confirm_controller_;
+
+  std::unique_ptr<ClosingLastTabController> closing_last_tab_controller_;
+
+  std::unique_ptr<PinnedTabResetController> pinned_tab_reset_controller_;
+
+  std::unique_ptr<BeforeUnloadIgnoreController>
+      before_unload_ignore_controller_;
 };
 
 #endif  // BRAVE_BROWSER_UI_BROWSER_WINDOW_INTERNAL_BRAVE_BROWSER_WINDOW_FEATURES_H_

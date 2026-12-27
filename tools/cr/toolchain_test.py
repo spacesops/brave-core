@@ -14,21 +14,20 @@ Layers:
   `Toolchain.find_culprit`, `RustToolchain.is_published`, and `Toolchain.check`,
   driven against a `FakeChromiumRepo`.
 
-* Recovery -- `recover` across all three toolchains: `is_published` decides
-  whether CI has to build before the repin.
+* Recovery -- `ensure_published` across all three toolchains: `is_published`
+  decides whether CI has to build.
 
 * Repin -- `RustToolchain.repin` and `XcodeToolchain.repin` end-to-end against a
   `FakeChromiumRepo` with the commit-msg hook installed (builders faked, so no
   network), validating the file rewrite *and* the `tags=toolchain` /
   `culprit=<hash>` commit.
 
-* CI delegation -- `Toolchain.trigger` fans out to `ci.JenkinsCi` with the
-  toolchain's frozen job URLs.
+* CI delegation -- `Toolchain.trigger` fans out to `ci.jenkins.JenkinsCi` with
+  the toolchain's frozen job URLs.
 """
 
 from __future__ import annotations
 
-import shutil
 import stat
 import unittest
 from pathlib import Path
@@ -38,7 +37,7 @@ import toolchain
 from test.fake_chromium_repo import FakeChromiumRepo
 from versioning import Version
 
-# Source of the commit-msg hook, copied into the fake brave repo so the
+# Source of the commit-msg hook, run from the fake brave repo so the
 # `tags` / `culprit` env wiring is exercised exactly as in production.
 HOOK_SOURCE: Path = Path(__file__).resolve().parent / 'alias' / 'commit-msg.py'
 
@@ -82,13 +81,6 @@ extra_deps = {
                 'condition': 'host_os == "mac" and host_cpu == "arm64"',
             },
             {
-                'object_name': 'old-mac-1.tar.xz',
-                'sha256sum': 'oldmacsha',
-                'size_bytes': 1,
-                'overlayed_on': 'Mac/old-upstream.tar.xz',
-                'condition': 'host_os == "mac" and host_cpu == "x64"',
-            },
-            {
                 'object_name': 'old-win-1.tar.xz',
                 'sha256sum': 'oldwinsha',
                 'size_bytes': 1,
@@ -124,13 +116,39 @@ class GetAssignedValueTest(unittest.TestCase):
             '26.5',
         )
 
-    def test_added_and_removed_filters(self):
-        diff = "-SDK_VERSION = '1'\n+SDK_VERSION = '2'\n"
+    def test_reads_a_value_wrapped_in_parentheses(self):
+        for name, contents in (
+            ('one literal', "RUST_REVISION = (\n    'abc'\n)\n"),
+            (
+                'joined literals',
+                "RUST_REVISION = (\n    'a'\n    'bc'  # x\n)\n",
+            ),
+            ('inline', "RUST_REVISION = ('abc')\n"),
+            ('after others', "A = 1\nRUST_REVISION = (\n    'abc'\n)\nB = 2\n"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(
+                    toolchain.get_assigned_value(contents, 'RUST_REVISION'),
+                    'abc',
+                )
+
+    def test_ignores_what_is_not_an_assignment_of_the_key(self):
+        for name, contents in (
+            ('a comment', "# RUST_REVISION = 'abc'\n"),
+            ('a comparison', "if RUST_REVISION == 'abc':\n  pass\n"),
+            ('another key', "OTHER_RUST_REVISION = 'abc'\n"),
+            ('a different name', "RUST_REVISION_X = 'abc'\n"),
+            ('a diff line', "+RUST_REVISION = 'abc'\n"),
+            ('a wrapped number', "RUST_REVISION = (\n    1\n)\n"),
+        ):
+            with self.subTest(name):
+                self.assertIsNone(
+                    toolchain.get_assigned_value(contents, 'RUST_REVISION')
+                )
+
+    def test_drops_a_trailing_comment(self):
         self.assertEqual(
-            toolchain.get_assigned_value(diff, 'SDK_VERSION', added=True), '2'
-        )
-        self.assertEqual(
-            toolchain.get_assigned_value(diff, 'SDK_VERSION', removed=True), '1'
+            toolchain.get_assigned_value("X = 'a'  # why 'b'\n", 'X'), 'a'
         )
 
 
@@ -212,7 +230,7 @@ class ProvenanceCommentTest(unittest.TestCase):
 
 
 class TriggerTest(unittest.TestCase):
-    """`Toolchain.trigger` fans out to `ci.JenkinsCi` with the frozen URLs."""
+    """`Toolchain.trigger` fans out to `JenkinsCi` with the frozen URLs."""
 
     def _trigger(self, target, **properties):
         launcher = MagicMock()
@@ -225,13 +243,13 @@ class TriggerTest(unittest.TestCase):
         self.assertIsNone(spec.build_param)
         self.assertEqual(spec.properties, ('brave_subrevision', 'chromium_ref'))
 
-    def test_rust_triggers_four_jobs_with_properties_payload(self):
+    def test_rust_triggers_three_jobs_with_properties_payload(self):
         rust = toolchain.RustToolchain()
         launcher = self._trigger(rust, brave_subrevision=7)
         launcher.trigger.assert_called_once()
         args, kwargs = launcher.trigger.call_args
         self.assertEqual(args[0], rust.spec.job_urls)
-        self.assertEqual(len(args[0]), 4)
+        self.assertEqual(len(args[0]), 3)
         # Rust has no build parameter; the tag rides in the PROPERTIES payload,
         # with `chromium_ref` filled from the triggered version as a
         # fully-qualified tag ref.
@@ -247,7 +265,7 @@ class TriggerTest(unittest.TestCase):
     def test_rust_defaults_its_brave_subrevision(self):
         # `brave_subrevision` is not derivable from the version, but a build
         # nobody has made is always the first one -- which is what lets
-        # `recover` trigger without supplying it.
+        # `ensure_published` trigger without supplying it.
         rust = toolchain.RustToolchain()
         launcher = self._trigger(rust)
         _, kwargs = launcher.trigger.call_args
@@ -329,6 +347,16 @@ class _FakeRepoTest(unittest.TestCase):
         self.repo.setup()
         self.addCleanup(self.repo.cleanup)
         self.repo._run_git_command(['checkout', '-b', 'cr150'], self.repo.brave)
+        # The hook links culprits through Chromium's origin.
+        self.repo._run_git_command(
+            [
+                'remote',
+                'add',
+                'origin',
+                'https://chromium.googlesource.com/chromium/src.git',
+            ],
+            self.repo.chromium,
+        )
         self._install_commit_msg_hook()
 
     def _install_commit_msg_hook(self) -> None:
@@ -337,7 +365,13 @@ class _FakeRepoTest(unittest.TestCase):
         dest = hooks_dir / 'commit-msg'
         if dest.exists() or dest.is_symlink():
             dest.unlink()
-        shutil.copy2(HOOK_SOURCE, dest)
+        # A shim, as `git cr install-hook` writes on Windows: the hook imports
+        # its `tools/cr` neighbours through its own path, which a copy loses.
+        dest.write_text(
+            f'#!/bin/sh\nexec python3 "{HOOK_SOURCE.as_posix()}" "$@"\n',
+            encoding='utf-8',
+            newline='\n',
+        )
         dest.chmod(
             dest.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
         )
@@ -548,6 +582,12 @@ XCODE_TOOLCHAIN_DOWNLOAD_URL = (
 MAC_MINIMUM_OS_VERSION = [19, 4]
 """
 
+# The shape a formatter gives the long hash in the real script.
+HERMETIC_XCODE_SCRIPT_WRAPPED_HASH = HERMETIC_XCODE_SCRIPT_INITIAL.replace(
+    "MAC_BINARIES_HASH = 'oldhash'",
+    "MAC_BINARIES_HASH = (\n    'oldhash'\n)",
+)
+
 MAC_SDK_GNI_INITIAL = """\
   mac_sdk_official_version = "26.4"
   mac_sdk_official_build_version = "25E236"
@@ -668,6 +708,47 @@ class XcodeRepinTest(_FakeRepoTest):
         )
         self.assertIn('mac: Switch to SDK 26.5', message)
 
+    def test_hash_wrapped_in_parentheses_is_pinned(self):
+        self._seed_hermetic_xcode_script(HERMETIC_XCODE_SCRIPT_WRAPPED_HASH)
+        self._seed_mac_sdk_bump()
+
+        self.xcode.repin(Version(CHROMIUM_TAG), culprit=None)
+
+        script = self._read_hermetic_xcode_script()
+        self.assertIn(
+            f"MAC_BINARIES_HASH = (\n    '{FAKE_INDEX['sha256sum']}'\n)",
+            script,
+        )
+        self.assertNotIn('oldhash', script)
+
+    def test_a_constant_the_script_lacks_fails_the_repin(self):
+        script = HERMETIC_XCODE_SCRIPT_INITIAL.replace(
+            'MAC_BINARIES_SIZE = 999\n', ''
+        )
+        self._seed_hermetic_xcode_script(script)
+        self._seed_mac_sdk_bump()
+
+        with self.assertRaisesRegex(
+            toolchain.BadOutcomeException, 'MAC_BINARIES_SIZE'
+        ):
+            self.xcode.repin(Version(CHROMIUM_TAG), culprit=None)
+
+        self.assertEqual(self._read_hermetic_xcode_script(), script)
+
+    def test_a_script_without_the_minimum_os_block_fails_the_repin(self):
+        script = HERMETIC_XCODE_SCRIPT_INITIAL.replace(
+            'MAC_MINIMUM_OS_VERSION = [19, 4]\n', ''
+        )
+        self._seed_hermetic_xcode_script(script)
+        self._seed_mac_sdk_bump()
+
+        with self.assertRaisesRegex(
+            toolchain.BadOutcomeException, 'MAC_MINIMUM_OS_VERSION'
+        ):
+            self.xcode.repin(Version(CHROMIUM_TAG), culprit=None)
+
+        self.assertEqual(self._read_hermetic_xcode_script(), script)
+
     def test_size_taken_from_archive_when_index_lacks_it(self):
         # Indices published before `size_bytes` existed still repin, with the
         # size taken from the archive's `Content-Length`.
@@ -719,9 +800,8 @@ class XcodeRepinTest(_FakeRepoTest):
 
     def test_already_pinned_second_run_is_a_no_op(self):
         # Repinning is idempotent: a second run over the same values commits
-        # nothing and does not raise, so `recover` re-running the pre-run
-        # checks (e.g. under `--continue`) can't manufacture an advisory for a
-        # pin that is already correct.
+        # nothing and does not raise, so a lift repinning a recovered toolchain
+        # that is already correct can't fail.
         self._seed_mac_sdk_bump()
 
         self.xcode.repin(Version(CHROMIUM_TAG), culprit=None)
@@ -1043,6 +1123,82 @@ class DetectionTest(_FakeRepoTest):
         # base..base is an empty range: nothing changed.
         self.assertFalse(self.rust.was_updated(base, base))
 
+    def test_was_updated_when_only_a_wrapped_value_changes(self):
+        # The diff of a wrapped value has no line with the key on it.
+        def pin(revision):
+            self.repo.write_and_stage_file(
+                'tools/rust/update_rust.py',
+                f"RUST_REVISION = (\n    '{revision}'\n)\n",
+                self.repo.chromium,
+            )
+            self.repo.write_and_stage_file(
+                'tools/clang/scripts/update.py',
+                "CLANG_REVISION = 'clang'\n",
+                self.repo.chromium,
+            )
+            return self.repo.commit(f'Pin {revision}', self.repo.chromium)
+
+        base = pin('old')
+        commit = pin('new')
+
+        self.assertTrue(self.rust.was_updated(base, commit))
+        self.assertEqual(self.rust._revision(commit), 'new-?-clang')
+
+    def test_was_updated_when_a_constant_appears_or_goes(self):
+        self._seed_rust_range()
+        self.repo.write_and_stage_file(
+            'tools/rust/update_rust.py',
+            "RUST_REVISION = 'new'\n",
+            self.repo.chromium,
+        )
+        removed = self.repo.commit('Drop the sub revision', self.repo.chromium)
+
+        self.assertTrue(self.rust.was_updated(CHROMIUM_TAG, removed))
+
+    def test_was_updated_reads_files_missing_at_a_ref_as_unset(self):
+        self.repo.write_and_stage_file(
+            'tools/clang/scripts/update.py',
+            "CLANG_REVISION = 'clang'\n",
+            self.repo.chromium,
+        )
+        base = self.repo.commit('Only the clang pin', self.repo.chromium)
+        self.repo.write_and_stage_file(
+            'README', 'Unrelated.\n', self.repo.chromium
+        )
+        unchanged = self.repo.commit('Unrelated change', self.repo.chromium)
+        self.repo.write_and_stage_file(
+            'tools/rust/update_rust.py',
+            "RUST_REVISION = 'new'\n",
+            self.repo.chromium,
+        )
+        added = self.repo.commit('Add the rust pin', self.repo.chromium)
+
+        self.assertFalse(self.rust.was_updated(base, unchanged))
+        self.assertTrue(self.rust.was_updated(unchanged, added))
+        self.assertEqual(self.rust._revision(base), '?-?-clang')
+
+    def test_find_culprit_pickaxes_a_wrapped_value(self):
+        self.repo.write_and_stage_file(
+            'tools/rust/update_rust.py',
+            "RUST_REVISION = (\n    'old'\n)\n",
+            self.repo.chromium,
+        )
+        self.repo.write_and_stage_file(
+            'tools/clang/scripts/update.py',
+            "CLANG_REVISION = 'clang'\n",
+            self.repo.chromium,
+        )
+        self.repo.commit('Base pin', self.repo.chromium)
+        self.repo.write_and_stage_file(
+            'tools/rust/update_rust.py',
+            "RUST_REVISION = (\n    'new'\n)\n",
+            self.repo.chromium,
+        )
+        culprit = self.repo.commit('Roll rust', self.repo.chromium)
+        self.repo._run_git_command(['tag', CHROMIUM_TAG], self.repo.chromium)
+
+        self.assertEqual(self.rust.find_culprit(CHROMIUM_TAG), culprit)
+
     def test_find_culprit_pickaxes_the_bump(self):
         _, culprit = self._seed_rust_range()
         self.assertEqual(self.rust.find_culprit(CHROMIUM_TAG), culprit)
@@ -1113,13 +1269,13 @@ class IsPublishedTest(unittest.TestCase):
         self.assertFalse(published)
 
 
-class RecoverTest(unittest.TestCase):
-    """`recover` builds only when needed, then repins.
+class EnsurePublishedTest(unittest.TestCase):
+    """`ensure_published` builds only when needed, and never repins.
 
     One inherited implementation serves every toolchain, so each case runs
     across all three. `is_published` is pinned explicitly throughout: False is
-    the plain forward roll (build, then repin), True is the revert onto an
-    already-built revision (repin only, no CI).
+    the plain forward roll (build first), True is the revert onto an
+    already-built revision (no CI).
     """
 
     def setUp(self):
@@ -1130,7 +1286,7 @@ class RecoverTest(unittest.TestCase):
             toolchain.WindowsToolchain(),
         )
 
-    def test_success_triggers_watches_and_repins(self):
+    def test_success_triggers_and_watches(self):
         for tc in self.toolchains:
             with (
                 self.subTest(toolchain=tc.spec.key),
@@ -1138,24 +1294,22 @@ class RecoverTest(unittest.TestCase):
                 patch.object(tc, 'trigger', return_value=True) as trigger,
                 patch.object(tc, 'repin') as repin,
             ):
-                self.assertTrue(tc.recover(self.version, 'culprithash'))
+                self.assertTrue(tc.ensure_published(self.version))
                 # No toolchain-specific arguments: `brave_subrevision` reaches
-                # the Rust job through the PROPERTIES payload, and its pin
-                # through `repin`'s default.
+                # the Rust job through the PROPERTIES payload.
                 trigger.assert_called_once_with(self.version, watch=True)
-                repin.assert_called_once_with(self.version, 'culprithash')
+                # The repin is left to the lift, after its version commit.
+                repin.assert_not_called()
 
-    def test_published_repins_without_building(self):
+    def test_published_does_not_build(self):
         for tc in self.toolchains:
             with (
                 self.subTest(toolchain=tc.spec.key),
                 patch.object(tc, 'is_published', return_value=True),
                 patch.object(tc, 'trigger') as trigger,
-                patch.object(tc, 'repin') as repin,
             ):
-                self.assertTrue(tc.recover(self.version, 'culprithash'))
+                self.assertTrue(tc.ensure_published(self.version))
                 trigger.assert_not_called()
-                repin.assert_called_once_with(self.version, 'culprithash')
 
     def test_failed_build_keeps_advisory(self):
         for tc in self.toolchains:
@@ -1163,10 +1317,8 @@ class RecoverTest(unittest.TestCase):
                 self.subTest(toolchain=tc.spec.key),
                 patch.object(tc, 'is_published', return_value=False),
                 patch.object(tc, 'trigger', return_value=False),
-                patch.object(tc, 'repin') as repin,
             ):
-                self.assertFalse(tc.recover(self.version, 'h'))
-                repin.assert_not_called()
+                self.assertFalse(tc.ensure_published(self.version))
 
     def test_missing_credentials_keeps_advisory(self):
         for tc in self.toolchains:
@@ -1178,34 +1330,62 @@ class RecoverTest(unittest.TestCase):
                     'trigger',
                     side_effect=toolchain.InvalidInputException('creds'),
                 ),
-                patch.object(tc, 'repin') as repin,
             ):
-                self.assertFalse(tc.recover(self.version, 'h'))
-                repin.assert_not_called()
+                self.assertFalse(tc.ensure_published(self.version))
 
-    def test_repin_failure_keeps_advisory(self):
-        for tc in self.toolchains:
-            with (
-                self.subTest(toolchain=tc.spec.key),
-                patch.object(tc, 'is_published', return_value=True),
-                patch.object(
-                    tc,
-                    'repin',
-                    side_effect=toolchain.BadOutcomeException('boom'),
-                ),
-            ):
-                self.assertFalse(tc.recover(self.version, 'h'))
 
-    def test_toolchain_without_automated_repin_keeps_advisory(self):
-        # The base `repin` raises, so a spec with no automated repin still
-        # leaves the advisory for the user even once CI has published.
-        base = toolchain.Toolchain(
-            toolchain.ToolchainSpec.from_entry(
-                'rust', toolchain.TOOLCHAINS['rust']
-            )
+class PinPythonConstantsTest(unittest.TestCase):
+    """`_pin_python_constants`, whatever way the script lays a value out."""
+
+    def _pin(self, source: str, **values) -> str:
+        return toolchain._pin_python_constants(source, values, 'script.py')
+
+    def test_pins_a_value_however_it_is_laid_out(self):
+        for name, layout in (
+            ('one line', "HASH = 'old'\n"),
+            ('wrapped', "HASH = (\n    'old'\n)\n"),
+            ('spaced', "HASH='old'  # why\n"),
+            ('joined strings', "HASH = (\n    'ol'\n    'd'\n)\n"),
+        ):
+            with self.subTest(name):
+                pinned = self._pin(layout, HASH='new')
+                self.assertIn("'new'", pinned)
+                self.assertNotIn('old', pinned.replace('# why', ''))
+                self.assertEqual(
+                    pinned.count('('), pinned.count(')'), msg=pinned
+                )
+
+    def test_keeps_the_layout_around_the_value(self):
+        self.assertEqual(
+            self._pin("HASH = (\n    'old'\n)\nSIZE = 1  # bytes\n", SIZE=2),
+            "HASH = (\n    'old'\n)\nSIZE = 2  # bytes\n",
         )
-        with patch.object(base, 'is_published', return_value=True):
-            self.assertFalse(base.recover(self.version, 'h'))
+
+    def test_pins_an_int_and_several_values_at_once(self):
+        self.assertEqual(
+            self._pin("A = 'x'\nB = 1\nC = 'y'\n", A='1', B=22, C='yy'),
+            "A = '1'\nB = 22\nC = 'yy'\n",
+        )
+
+    def test_text_before_the_value_in_utf8_does_not_shift_it(self):
+        self.assertEqual(
+            self._pin("# É é ✓\nHASH = 'old'  # ü\n", HASH='new'),
+            "# É é ✓\nHASH = 'new'  # ü\n",
+        )
+
+    def test_a_constant_that_is_not_a_literal_fails(self):
+        for name, source in (
+            ('absent', "OTHER = 'x'\n"),
+            ('computed', "HASH = make_hash()\n"),
+            ('f-string', "HASH = f'{PREFIX}old'\n"),
+            ('in a function', "def f():\n    HASH = 'old'\n"),
+            ('in a tuple', "HASH, SIZE = 'old', 1\n"),
+        ):
+            with self.subTest(name):
+                with self.assertRaisesRegex(
+                    toolchain.BadOutcomeException, 'HASH.*script.py'
+                ):
+                    self._pin(source, HASH='new')
 
 
 if __name__ == '__main__':

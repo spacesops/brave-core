@@ -11,9 +11,10 @@
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
-#include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "brave/app/brave_command_ids.h"
 #include "brave/browser/playlist/playlist_service_factory.h"
 #include "brave/browser/ui/sidebar/sidebar_service_factory.h"
 #include "brave/browser/ui/views/location_bar/brave_location_bar_view.h"
@@ -24,6 +25,7 @@
 #include "brave/components/constants/brave_paths.h"
 #include "brave/components/playlist/content/browser/media_detector_component_manager.h"
 #include "brave/components/playlist/content/browser/playlist_constants.h"
+#include "brave/components/playlist/content/browser/playlist_media_handler.h"
 #include "brave/components/playlist/content/browser/playlist_service.h"
 #include "brave/components/playlist/content/browser/playlist_tab_helper.h"
 #include "brave/components/playlist/core/common/features.h"
@@ -32,6 +34,9 @@
 #include "brave/components/sidebar/browser/sidebar_service.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom.h"
+#include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
+#include "chrome/browser/resource_coordinator/tab_lifecycle_unit_source.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
@@ -43,11 +48,13 @@
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_mock_cert_verifier.h"
 #include "net/dns/mock_host_resolver.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/view_utils.h"
 
@@ -67,10 +74,9 @@ class PlaylistBrowserTest : public PlatformBrowserTest {
     return browser()->tab_strip_model()->GetActiveWebContents();
   }
 
-  views::View* GetPlaylistIcon() {
+  page_actions::PageActionTestAccessor GetPlaylistIcon() {
     return page_actions::PageActionTestAccessor(browser(),
-                                                kActionShowPlaylistPageAction)
-        .view();
+                                                kActionShowPlaylistPageAction);
   }
 
   PlaylistBubbleView* GetBubble() {
@@ -218,6 +224,20 @@ IN_PROC_BROWSER_TEST_F(PlaylistBrowserTest, PanelToggleTestWhilePlaying) {
   EXPECT_FALSE(coordinator->contents_wrapper_);
 }
 
+IN_PROC_BROWSER_TEST_F(PlaylistBrowserTest, ShowPlaylistBubbleCommand) {
+  ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(),
+                                     GetURL("/playlist/site_with_video.html")));
+
+  auto playlist_icon = GetPlaylistIcon();
+  WaitUntil(
+      base::BindLambdaForTesting([&]() { return playlist_icon.GetVisible(); }));
+
+  chrome::BrowserCommandController::From(browser())->ExecuteCommand(
+      IDC_SHOW_PLAYLIST_BUBBLE);
+  WaitUntil(base::BindLambdaForTesting([&]() { return !!GetBubble(); }));
+  EXPECT_TRUE(views::IsViewClass<PlaylistAddBubbleView>(GetBubble()));
+}
+
 IN_PROC_BROWSER_TEST_F(PlaylistBrowserTest, AddItemsToList) {
   ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(),
                                      GetURL("/playlist/site_with_video.html")));
@@ -225,16 +245,16 @@ IN_PROC_BROWSER_TEST_F(PlaylistBrowserTest, AddItemsToList) {
   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
   auto* location_bar_view = views::AsViewClass<BraveLocationBarView>(
       browser_view->GetLocationBarView());
-  auto* playlist_icon = GetPlaylistIcon();
-  ASSERT_TRUE(playlist_icon);
+  auto playlist_icon = GetPlaylistIcon();
   // Checks if the page action icon shows up on a site with videos.
-  WaitUntil(base::BindLambdaForTesting(
-      [&]() { return playlist_icon->GetVisible(); }));
+  WaitUntil(
+      base::BindLambdaForTesting([&]() { return playlist_icon.GetVisible(); }));
 
   // The test page is simple video url. So we expect it to be found without
   // necessity of extracting media from background web contents.
-  auto* tab_helper =
-      playlist::PlaylistTabHelper::FromWebContents(GetActiveWebContents());
+  auto* tab_helper = playlist::PlaylistTabHelper::From(
+      tabs::TabInterface::MaybeGetFromContents(GetActiveWebContents()));
+  ASSERT_TRUE(tab_helper);
   ASSERT_EQ(tab_helper->found_items().size(), 1u);
   ASSERT_FALSE(tab_helper->found_items()[0]->is_blob_from_media_source);
 
@@ -254,15 +274,16 @@ IN_PROC_BROWSER_TEST_F(PlaylistBrowserTest, AddItemsToList) {
   EXPECT_TRUE(add_bubble->scroll_view_->GetVisible());
   auto selected_items = add_bubble->list_view_->GetSelected();
   EXPECT_EQ(selected_items.size(), tab_helper->found_items().size());
-  EXPECT_EQ(selected_items.size(), 1u);
+  ASSERT_EQ(selected_items.size(), 1u);
   EXPECT_EQ(selected_items.front()->media_source,
             tab_helper->found_items().front()->media_source);
 
   action_bubble->Accept();
 
   // Checks if the added items are shown on playlist web ui.
-  ActivatePlaylistSidePanel();
+  ASSERT_NO_FATAL_FAILURE(ActivatePlaylistSidePanel());
   auto* playlist_web_contents = GetPlaylistWebContents();
+  ASSERT_TRUE(playlist_web_contents);
   WaitUntil(base::BindLambdaForTesting(
       [&]() { return !playlist_web_contents->IsLoading(); }));
 
@@ -301,6 +322,29 @@ IN_PROC_BROWSER_TEST_F(PlaylistBrowserTest, DISABLED_ApiFunctions) {
 IN_PROC_BROWSER_TEST_F(PlaylistBrowserTest, DISABLED_CreateAndRemovePlaylist) {
   // TODO(sko) Test the actual UI, once the spec and the implementation for it
   // are done https://github.com/brave/brave-browser/issues/25829.
+}
+
+// Discarding a tab replaces its contents, which the tab helper follows and
+// detects the media of.
+IN_PROC_BROWSER_TEST_F(PlaylistBrowserTest, FollowsDiscardedContents) {
+  TabStripModel* const tab_strip_model = browser()->tab_strip_model();
+  tabs::TabInterface* const tab = tab_strip_model->GetActiveTab();
+  auto* const tab_helper = playlist::PlaylistTabHelper::From(tab);
+  ASSERT_TRUE(tab_helper);
+
+  ASSERT_TRUE(AddTabAtIndex(1, GURL("about:blank"), ui::PAGE_TRANSITION_TYPED));
+  auto* const lifecycle_unit =
+      resource_coordinator::TabLifecycleUnitSource::GetTabLifecycleUnitExternal(
+          tab->GetContents());
+  ASSERT_TRUE(lifecycle_unit);
+  ASSERT_TRUE(
+      lifecycle_unit->DiscardTab(::mojom::LifecycleUnitDiscardReason::URGENT));
+
+  EXPECT_EQ(playlist::PlaylistTabHelper::From(tab), tab_helper);
+  EXPECT_EQ(&tab_helper->GetWebContents(), tab->GetContents());
+  EXPECT_TRUE(tab_helper->found_items().empty());
+  EXPECT_TRUE(
+      playlist::PlaylistMediaHandler::FromWebContents(tab->GetContents()));
 }
 
 IN_PROC_BROWSER_TEST_F(PlaylistBrowserTest, RemoveAndRestoreLocalData) {
@@ -393,18 +437,17 @@ IN_PROC_BROWSER_TEST_F(PlaylistBrowserTest, UIHiddenWhenDisabled) {
   timer.Start(FROM_HERE, base::Milliseconds(500), run_loop.QuitClosure());
   run_loop.Run();
 
-  auto* playlist_icon = GetPlaylistIcon();
-  ASSERT_TRUE(playlist_icon);
-  EXPECT_FALSE(playlist_icon->GetVisible());
+  auto playlist_icon = GetPlaylistIcon();
+  EXPECT_FALSE(playlist_icon.GetVisible());
 
   EXPECT_EQ(playlist_iter, visible_items.end())
       << "Playlist item should not be visible when disabled";
 }
 
 IN_PROC_BROWSER_TEST_F(PlaylistBrowserTest, PlaylistTabHelper) {
-  auto* playlist_tab_helper =
-      playlist::PlaylistTabHelper::FromWebContents(GetActiveWebContents());
-  EXPECT_TRUE(playlist_tab_helper);
+  auto* playlist_tab_helper = playlist::PlaylistTabHelper::From(
+      tabs::TabInterface::MaybeGetFromContents(GetActiveWebContents()));
+  ASSERT_TRUE(playlist_tab_helper);
   EXPECT_TRUE(playlist_tab_helper->found_items().empty());
 
   ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(),
@@ -497,22 +540,23 @@ IN_PROC_BROWSER_TEST_F(
   auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
   auto* location_bar_view = views::AsViewClass<BraveLocationBarView>(
       browser_view->GetLocationBarView());
-  auto* playlist_icon = GetPlaylistIcon();
-  auto* playlist_tab_helper =
-      playlist::PlaylistTabHelper::FromWebContents(GetActiveWebContents());
+  auto playlist_icon = GetPlaylistIcon();
+  auto* playlist_tab_helper = playlist::PlaylistTabHelper::From(
+      tabs::TabInterface::MaybeGetFromContents(GetActiveWebContents()));
+  ASSERT_TRUE(playlist_tab_helper);
 
-  EXPECT_FALSE(playlist_icon->GetVisible());
+  EXPECT_FALSE(playlist_icon.GetVisible());
   const GURL url = https_server()->GetURL("www.youtube.com", "/watch?v=12345");
   ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), url));
   WaitUntil(
-      base::BindLambdaForTesting([&] { return playlist_icon->GetVisible(); }));
+      base::BindLambdaForTesting([&] { return playlist_icon.GetVisible(); }));
 
-  EXPECT_EQ(playlist_tab_helper->found_items().size(), 1u);
+  ASSERT_EQ(playlist_tab_helper->found_items().size(), 1u);
   EXPECT_TRUE(playlist_tab_helper->found_items()[0]->is_blob_from_media_source);
 
   location_bar_view->ShowPlaylistBubble();
   auto* add_bubble = views::AsViewClass<PlaylistAddBubbleView>(GetBubble());
-  EXPECT_TRUE(add_bubble);
+  ASSERT_TRUE(add_bubble);
   add_bubble->Accept();
 
   WaitUntil(base::BindLambdaForTesting([&] {
@@ -520,7 +564,7 @@ IN_PROC_BROWSER_TEST_F(
     return bubble && !views::IsViewClass<PlaylistAddBubbleView>(bubble);
   }));
 
-  EXPECT_EQ(playlist_tab_helper->saved_items().size(), 1u);
+  ASSERT_EQ(playlist_tab_helper->saved_items().size(), 1u);
   EXPECT_FALSE(
       playlist_tab_helper->saved_items()[0]->is_blob_from_media_source);
 }
@@ -545,22 +589,23 @@ IN_PROC_BROWSER_TEST_F(PlaylistBrowserTestWithSitesUsingMediaSource,
   auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
   auto* location_bar_view = views::AsViewClass<BraveLocationBarView>(
       browser_view->GetLocationBarView());
-  auto* playlist_icon = GetPlaylistIcon();
-  auto* playlist_tab_helper =
-      playlist::PlaylistTabHelper::FromWebContents(GetActiveWebContents());
+  auto playlist_icon = GetPlaylistIcon();
+  auto* playlist_tab_helper = playlist::PlaylistTabHelper::From(
+      tabs::TabInterface::MaybeGetFromContents(GetActiveWebContents()));
+  ASSERT_TRUE(playlist_tab_helper);
 
-  EXPECT_FALSE(playlist_icon->GetVisible());
+  EXPECT_FALSE(playlist_icon.GetVisible());
   const GURL url = https_server()->GetURL("www.youtube.com", "/watch?v=12345");
   ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), url));
   WaitUntil(
-      base::BindLambdaForTesting([&] { return playlist_icon->GetVisible(); }));
+      base::BindLambdaForTesting([&] { return playlist_icon.GetVisible(); }));
 
-  EXPECT_EQ(playlist_tab_helper->found_items().size(), 1u);
+  ASSERT_EQ(playlist_tab_helper->found_items().size(), 1u);
   EXPECT_TRUE(playlist_tab_helper->found_items()[0]->is_blob_from_media_source);
 
   location_bar_view->ShowPlaylistBubble();
   auto* add_bubble = views::AsViewClass<PlaylistAddBubbleView>(GetBubble());
-  EXPECT_TRUE(add_bubble);
+  ASSERT_TRUE(add_bubble);
   add_bubble->Accept();
   EXPECT_TRUE(add_bubble->loading_spinner_->GetVisible());
 
@@ -598,22 +643,23 @@ IN_PROC_BROWSER_TEST_F(
   auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
   auto* location_bar_view = views::AsViewClass<BraveLocationBarView>(
       browser_view->GetLocationBarView());
-  auto* playlist_icon = GetPlaylistIcon();
-  auto* playlist_tab_helper =
-      playlist::PlaylistTabHelper::FromWebContents(GetActiveWebContents());
+  auto playlist_icon = GetPlaylistIcon();
+  auto* playlist_tab_helper = playlist::PlaylistTabHelper::From(
+      tabs::TabInterface::MaybeGetFromContents(GetActiveWebContents()));
+  ASSERT_TRUE(playlist_tab_helper);
 
-  EXPECT_FALSE(playlist_icon->GetVisible());
+  EXPECT_FALSE(playlist_icon.GetVisible());
   const GURL url = https_server()->GetURL("www.ted.com", "/v12345");
   ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), url));
   WaitUntil(
-      base::BindLambdaForTesting([&] { return playlist_icon->GetVisible(); }));
+      base::BindLambdaForTesting([&] { return playlist_icon.GetVisible(); }));
 
-  EXPECT_EQ(playlist_tab_helper->found_items().size(), 1u);
+  ASSERT_EQ(playlist_tab_helper->found_items().size(), 1u);
   EXPECT_TRUE(playlist_tab_helper->found_items()[0]->is_blob_from_media_source);
 
   location_bar_view->ShowPlaylistBubble();
   auto* add_bubble = views::AsViewClass<PlaylistAddBubbleView>(GetBubble());
-  EXPECT_TRUE(add_bubble);
+  ASSERT_TRUE(add_bubble);
   add_bubble->Accept();
 
   WaitUntil(base::BindLambdaForTesting([&] {
@@ -621,7 +667,7 @@ IN_PROC_BROWSER_TEST_F(
     return bubble && !views::IsViewClass<PlaylistAddBubbleView>(bubble);
   }));
 
-  EXPECT_EQ(playlist_tab_helper->saved_items().size(), 1u);
+  ASSERT_EQ(playlist_tab_helper->saved_items().size(), 1u);
   EXPECT_FALSE(
       playlist_tab_helper->saved_items()[0]->is_blob_from_media_source);
 }
@@ -649,23 +695,14 @@ IN_PROC_BROWSER_TEST_F(PlaylistBrowserTestWithSitesUsingMediaSource,
   const GURL url = https_server()->GetURL("www.youtube.com", "/watch?v=12345");
   ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), url));
 
-  auto* playlist_tab_helper =
-      playlist::PlaylistTabHelper::FromWebContents(GetActiveWebContents());
+  auto* playlist_tab_helper = playlist::PlaylistTabHelper::From(
+      tabs::TabInterface::MaybeGetFromContents(GetActiveWebContents()));
+  ASSERT_TRUE(playlist_tab_helper);
   WaitUntil(base::BindLambdaForTesting(
       [&] { return playlist_tab_helper->found_items().size() == 1; }));
   EXPECT_TRUE(playlist_tab_helper->found_items()[0]->is_blob_from_media_source);
 
-  base::RunLoop run_loop;
-  base::MockCallback<playlist::PlaylistService::AddMediaFilesCallback> callback;
-  EXPECT_CALL(callback, Run(testing::_))
-      .Times(1)
-      .WillOnce([&](std::vector<playlist::mojom::PlaylistItemPtr> items) {
-        EXPECT_EQ(items.size(), 1u);
-        EXPECT_FALSE(items[0]->is_blob_from_media_source);
-        EXPECT_EQ(items[0]->parents.size(), 1u);
-        EXPECT_EQ(items[0]->parents[0], playlist::kDefaultPlaylistID);
-        run_loop.Quit();
-      });
+  base::test::TestFuture<std::vector<playlist::mojom::PlaylistItemPtr>> future;
 
   std::vector<playlist::mojom::PlaylistItemPtr> items;
   std::ranges::transform(playlist_tab_helper->found_items(),
@@ -676,9 +713,13 @@ IN_PROC_BROWSER_TEST_F(PlaylistBrowserTestWithSitesUsingMediaSource,
   ASSERT_TRUE(playlist_service);
   playlist_service->AddMediaFiles(std::move(items),
                                   playlist::kDefaultPlaylistID,
-                                  /* can_cache= */ false, callback.Get());
+                                  /* can_cache= */ false, future.GetCallback());
 
-  run_loop.Run();
+  auto added_items = future.Take();
+  ASSERT_EQ(added_items.size(), 1u);
+  EXPECT_FALSE(added_items[0]->is_blob_from_media_source);
+  ASSERT_EQ(added_items[0]->parents.size(), 1u);
+  EXPECT_EQ(added_items[0]->parents[0], playlist::kDefaultPlaylistID);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -705,32 +746,25 @@ IN_PROC_BROWSER_TEST_F(
   const GURL url = https_server()->GetURL("www.youtube.com", "/watch?v=12345");
   ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), url));
 
-  auto* playlist_tab_helper =
-      playlist::PlaylistTabHelper::FromWebContents(GetActiveWebContents());
+  auto* playlist_tab_helper = playlist::PlaylistTabHelper::From(
+      tabs::TabInterface::MaybeGetFromContents(GetActiveWebContents()));
+  ASSERT_TRUE(playlist_tab_helper);
   WaitUntil(base::BindLambdaForTesting(
       [&] { return playlist_tab_helper->found_items().size() == 1; }));
   EXPECT_TRUE(playlist_tab_helper->found_items()[0]->is_blob_from_media_source);
 
-  base::RunLoop run_loop;
-  base::MockCallback<
-      playlist::PlaylistService::AddMediaFilesFromActiveTabToPlaylistCallback>
-      callback;
-  EXPECT_CALL(callback, Run(testing::_))
-      .Times(1)
-      .WillOnce([&](std::vector<playlist::mojom::PlaylistItemPtr> items) {
-        EXPECT_EQ(items.size(), 1u);
-        EXPECT_FALSE(items[0]->is_blob_from_media_source);
-        EXPECT_EQ(items[0]->parents.size(), 1u);
-        EXPECT_EQ(items[0]->parents[0], playlist::kDefaultPlaylistID);
-        run_loop.Quit();
-      });
+  base::test::TestFuture<std::vector<playlist::mojom::PlaylistItemPtr>> future;
 
   auto* playlist_service = GetService();
   ASSERT_TRUE(playlist_service);
   playlist_service->AddMediaFilesFromActiveTabToPlaylist(
-      playlist::kDefaultPlaylistID, false, callback.Get());
+      playlist::kDefaultPlaylistID, false, future.GetCallback());
 
-  run_loop.Run();
+  auto items = future.Take();
+  ASSERT_EQ(items.size(), 1u);
+  EXPECT_FALSE(items[0]->is_blob_from_media_source);
+  ASSERT_EQ(items[0]->parents.size(), 1u);
+  EXPECT_EQ(items[0]->parents[0], playlist::kDefaultPlaylistID);
 }
 
 }  // namespace playlist

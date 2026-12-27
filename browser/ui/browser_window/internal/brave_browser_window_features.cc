@@ -5,16 +5,26 @@
 
 #include "brave/browser/ui/browser_window/internal/brave_browser_window_features.h"
 
+#include <memory>
+
+#include "base/check_deref.h"
 #include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/types/to_address.h"
 #include "base/unguessable_token.h"
-#include "brave/browser/ui/brave_browser_window.h"
+#include "brave/browser/ui/peek/buildflags/buildflags.h"
 #include "brave/browser/ui/screenshot/screenshot_controller.h"
 #include "brave/browser/ui/sidebar/sidebar_controller.h"
 #include "brave/browser/ui/sidebar/sidebar_utils.h"
+#include "brave/browser/ui/tabs/public/before_unload_ignore_controller.h"
+#include "brave/browser/ui/tabs/public/closing_last_tab_controller.h"
+#include "brave/browser/ui/tabs/public/pinned_tab_reset_controller.h"
+#include "brave/browser/ui/tabs/public/tab_cycling_controller.h"
+#include "brave/browser/ui/tabs/public/vertical_tab_controller.h"
 #include "brave/browser/ui/tabs/tree_tab_session_manager.h"
+#include "brave/browser/ui/views/animations/web_panel_animations.h"
+#include "brave/browser/ui/views/brave_help_bubble/shields_help_bubble_controller.h"
 #include "brave/browser/ui/views/frame/brave_non_client_hit_test_helper.h"
 #include "brave/browser/ui/views/page_info/brave_shields_ui_contents_cache.h"
 #include "brave/browser/ui/views/toolbar/screenshot_preview_dialog.h"
@@ -28,8 +38,11 @@
 #include "brave/components/playlist/core/common/buildflags/buildflags.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
+#include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
+#include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "printing/buildflags/buildflags.h"
@@ -53,6 +66,12 @@
 #include "brave/browser/email_aliases/email_aliases_service_factory.h"
 #include "brave/browser/ui/email_aliases/email_aliases_controller.h"
 #include "brave/components/email_aliases/features.h"
+#endif
+
+#if BUILDFLAG(ENABLE_PEEK)
+#include "brave/browser/ui/peek/peek_controller_impl.h"
+#include "brave/browser/ui/peek/peek_features.h"
+#include "brave/browser/ui/peek/public/peek_controller.h"
 #endif
 
 #if BUILDFLAG(ENABLE_PLAYLIST)
@@ -98,6 +117,20 @@ void BraveBrowserWindowFeatures::Init() {
       GetUserDataFactory().CreateInstance<WindowClosingConfirmController>(
           *browser_, *browser_);
 
+  closing_last_tab_controller_ =
+      GetUserDataFactory().CreateInstance<ClosingLastTabController>(*browser_,
+                                                                    *browser_);
+
+  if (browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
+    pinned_tab_reset_controller_ =
+        GetUserDataFactory().CreateInstance<PinnedTabResetController>(
+            *browser_, *browser_);
+  }
+
+  before_unload_ignore_controller_ =
+      GetUserDataFactory().CreateInstance<BeforeUnloadIgnoreController>(
+          *browser_, *browser_);
+
   brave_non_client_hit_test_helper_ =
       GetUserDataFactory().CreateInstance<BraveNonClientHitTestHelper>(
           *browser_, browser_->GetUnownedUserDataHost());
@@ -109,40 +142,65 @@ void BraveBrowserWindowFeatures::Init() {
             *browser_, browser_->GetUnownedUserDataHost(), profile,
             browser_->GetTabStripModel(), browser_->GetSessionID());
   }
-}
 
-void BraveBrowserWindowFeatures::InitPostBrowserViewConstruction(
-    BrowserView* browser_view) {
-  if (sidebar::CanUseSidebar(browser_view->browser())) {
+  if (sidebar::IsWebPanelFeatureEnabled()) {
+    BrowserAnimationController::From(base::to_address(browser_))
+        ->AddAnimationProvider(std::make_unique<WebPanelAnimations>());
+  }
+
+  // Created before the window, as `BraveBrowserView` hands the sidebar its view
+  // and the side panel registers the Playlist entry while they are built.
+  if (sidebar::CanUseSidebar(base::to_address(browser_))) {
     sidebar_controller_ =
         GetUserDataFactory().CreateInstance<sidebar::SidebarController>(
-            *browser_, browser_view->browser(), browser_view->GetProfile());
+            *browser_, base::to_address(browser_), profile);
 #if BUILDFLAG(ENABLE_PLAYLIST)
-    if (playlist::IsPlaylistAllowed(browser_view->GetProfile()->GetPrefs())) {
+    if (playlist::IsPlaylistAllowed(profile->GetPrefs())) {
       playlist_side_panel_coordinator_ =
           GetUserDataFactory().CreateInstance<PlaylistSidePanelCoordinator>(
-              *browser_, browser_view->browser(), browser_view->GetProfile());
+              *browser_, base::to_address(browser_), profile);
     }
 #endif  // BUILDFLAG(ENABLE_PLAYLIST)
   }
+}
+
+void BraveBrowserWindowFeatures::InitPostWindowConstruction() {
+  // WebUI browser windows have none of the views UI these features drive.
+  if (!BrowserView::GetBrowserViewForBrowser(base::to_address(browser_))) {
+    return;
+  }
+
+  // The fullscreen controller only exists once the window is constructed.
+  CHECK_DEREF(VerticalTabController::From(base::to_address(browser_)))
+      .ListenFullscreenChanges(
+          *CHECK_DEREF(ExclusiveAccessManager::From(base::to_address(browser_)))
+               .fullscreen_controller());
+
+  shields_help_bubble_controller_ =
+      GetUserDataFactory().CreateInstance<ShieldsHelpBubbleController>(
+          *browser_, *browser_);
+
+  tab_cycling_controller_ =
+      GetUserDataFactory().CreateInstance<TabCyclingController>(*browser_,
+                                                                *browser_);
+
+#if BUILDFLAG(ENABLE_BRAVE_VPN)
+  brave_vpn_controller_ =
+      GetUserDataFactory().CreateInstance<BraveVPNController>(*browser_,
+                                                              *browser_);
+#endif
 
 #if BUILDFLAG(ENABLE_EMAIL_ALIASES)
   if (email_aliases::features::IsEmailAliasesEnabled()) {
     if (auto* email_aliases_service =
             email_aliases::EmailAliasesServiceFactory::GetServiceForProfile(
-                browser_view->GetProfile())) {
+                browser_->GetProfile())) {
       email_aliases_controller_ =
           GetUserDataFactory()
               .CreateInstance<email_aliases::EmailAliasesController>(
-                  *browser_, browser_view, email_aliases_service);
+                  *browser_, *browser_, email_aliases_service);
     }
   }
-#endif
-
-#if BUILDFLAG(ENABLE_BRAVE_VPN)
-  brave_vpn_controller_ =
-      GetUserDataFactory().CreateInstance<BraveVPNController>(*browser_,
-                                                              browser_view);
 #endif
 
 #if BUILDFLAG(ENABLE_PRINT_PREVIEW)
@@ -155,25 +213,24 @@ void BraveBrowserWindowFeatures::InitPostBrowserViewConstruction(
     screenshot_controller_ =
         GetUserDataFactory().CreateInstance<screenshot::ScreenshotController>(
             *browser_, browser_->GetUnownedUserDataHost(),
-            browser_view->GetProfile(),
+            browser_->GetProfile(),
             base::BindRepeating(
-                [](BrowserView* bv) -> gfx::NativeWindow {
-                  return bv->GetNativeWindow();
+                [](BrowserWindowInterface* browser) -> gfx::NativeWindow {
+                  return browser->GetWindow()->GetNativeWindow();
                 },
-                browser_view),
+                base::to_address(browser_)),
             base::BindRepeating(&screenshot::ShowScreenshotPreviewDialog),
             std::move(extractor));
   }
 #else
   screenshot_controller_ =
       GetUserDataFactory().CreateInstance<screenshot::ScreenshotController>(
-          *browser_, browser_->GetUnownedUserDataHost(),
-          browser_view->GetProfile(),
+          *browser_, browser_->GetUnownedUserDataHost(), browser_->GetProfile(),
           base::BindRepeating(
-              [](BrowserView* bv) -> gfx::NativeWindow {
-                return bv->GetNativeWindow();
+              [](BrowserWindowInterface* browser) -> gfx::NativeWindow {
+                return browser->GetWindow()->GetNativeWindow();
               },
-              browser_view),
+              base::to_address(browser_)),
           base::BindRepeating(&screenshot::ShowScreenshotPreviewDialog));
 #endif
 
@@ -183,6 +240,17 @@ void BraveBrowserWindowFeatures::InitPostBrowserViewConstruction(
         GetUserDataFactory().CreateInstance<WorkspacesBubbleController>(
             *browser_, browser_->GetUnownedUserDataHost());
   }
+
+#if BUILDFLAG(ENABLE_PEEK)
+  if (base::FeatureList::IsEnabled(peek::features::kBravePeek) &&
+      browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
+    auto* browser_view =
+        BrowserView::GetBrowserViewForBrowser(base::to_address(browser_));
+    CHECK(browser_view);
+    peek_controller_ = GetUserDataFactory().CreateInstance<PeekControllerImpl>(
+        *browser_, *browser_, *browser_view);
+  }
+#endif
 
 #if BUILDFLAG(ENABLE_AI_CHAT)
   if (base::FeatureList::IsEnabled(
@@ -198,6 +266,11 @@ void BraveBrowserWindowFeatures::InitPostBrowserViewConstruction(
 }
 
 void BraveBrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
+  shields_help_bubble_controller_.reset();
+  tab_cycling_controller_.reset();
+#if BUILDFLAG(ENABLE_PEEK)
+  peek_controller_.reset();
+#endif
   screenshot_controller_.reset();
 #if BUILDFLAG(ENABLE_AI_CHAT)
   ai_chat_side_panel_tab_transfer_bridge_.reset();

@@ -1,20 +1,22 @@
 diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser/web_contents/web_contents_impl.cc
-index 3bdd2490dc5aeaabdd80237278e79634dae09977..9d299c7c5d3738fd757590aee491995e8ca4dfa1 100644
+index 2765c3426cd2440907a9cbdd973b1b05a405ec3f..51e42815c8615372dd91932e3bcd4a82159126f3 100644
 --- a/content/browser/web_contents/web_contents_impl.cc
 +++ b/content/browser/web_contents/web_contents_impl.cc
-@@ -3118,7 +3118,11 @@ int WebContentsImpl::GetVirtualKeyboardResizeHeight() {
+@@ -3179,9 +3179,13 @@ int WebContentsImpl::GetVirtualKeyboardResizeHeight() {
  }
  
  bool WebContentsImpl::ShouldDoLearning() {
 +  bool should_do_learning = [&]() -> bool {
-   return !GetBrowserContext()->IsOffTheRecord();
+   // Use the off-the-record state of the user that this WebContents is shown
+   // for, which can differ from that of its BrowserContext.
+   return !GetUserBrowserContext(*this)->IsOffTheRecord();
 +  }();
 +  return should_do_learning &&
 +         !GetContentClient()->browser()->IsWindowsRecallDisabled();
  }
  
  void WebContentsImpl::OnAudioStateChanged() {
-@@ -5774,6 +5778,12 @@ FrameTree* WebContentsImpl::CreateNewWindow(
+@@ -5889,6 +5893,12 @@ FrameTree* WebContentsImpl::CreateNewWindow(
    // SiteInstance is created in a new BrowsingInstance.
    scoped_refptr<SiteInstance> site_instance;
    if (params.opener_suppressed) {
@@ -27,7 +29,7 @@ index 3bdd2490dc5aeaabdd80237278e79634dae09977..9d299c7c5d3738fd757590aee491995e
      if (is_guest) {
        // For guests, noopener windows can be created in a new BrowsingInstance
        // as long as they preserve the guest's StoragePartition.
-@@ -5871,7 +5881,7 @@ FrameTree* WebContentsImpl::CreateNewWindow(
+@@ -5994,7 +6004,7 @@ FrameTree* WebContentsImpl::CreateNewWindow(
  
    // Save the window for later if we're not suppressing the opener (since it
    // will be shown immediately).

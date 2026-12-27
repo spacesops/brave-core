@@ -5,20 +5,25 @@
 
 #include "brave/components/brave_wallet/browser/blockchain_registry.h"
 
-#include <memory>
+#include <array>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
-#include "base/test/bind.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "brave/components/brave_wallet/browser/blockchain_list_parser.h"
+#include "brave/components/brave_wallet/common/encoding_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+#include "url/gurl.h"
 
 using testing::ElementsAreArray;
 
@@ -221,86 +226,72 @@ TEST(BlockchainRegistryUnitTest, GetAllTokens) {
   // Loop twice to make sure getting the same list twice works
   // For example, make sure nothing is std::move'd
   for (size_t i = 0; i < 2; ++i) {
-    base::RunLoop run_loop;
-    registry->GetAllTokens(
-        mojom::kMainnetChainId, mojom::CoinType::ETH,
-        base::BindLambdaForTesting(
-            [&](std::vector<mojom::BlockchainTokenPtr> token_list) {
-              // ENS Registrar should not be parsed because it doesn't
-              // have decimals nor a symbol defined
-              ASSERT_EQ(token_list.size(), 2UL);
+    base::test::TestFuture<std::vector<mojom::BlockchainTokenPtr>> future;
+    registry->GetAllTokens(mojom::kMainnetChainId, mojom::CoinType::ETH,
+                           future.GetCallback());
+    auto token_list = future.Take();
+    // ENS Registrar should not be parsed because it doesn't
+    // have decimals nor a symbol defined
+    ASSERT_EQ(token_list.size(), 2UL);
 
-              EXPECT_EQ(token_list[0]->name, "Crypto Kitties");
-              EXPECT_EQ(token_list[0]->contract_address,
-                        "0x06012c8cf97BEaD5deAe237070F9587f8E7A266d");
-              EXPECT_FALSE(token_list[0]->is_erc20);
-              EXPECT_TRUE(token_list[0]->is_erc721);
-              EXPECT_EQ(token_list[0]->symbol, "CK");
-              EXPECT_EQ(token_list[0]->decimals, 0);
-              EXPECT_EQ(token_list[0]->spl_token_program,
-                        mojom::SPLTokenProgram::kUnsupported);
+    EXPECT_EQ(token_list[0]->name, "Crypto Kitties");
+    EXPECT_EQ(token_list[0]->contract_address,
+              "0x06012c8cf97BEaD5deAe237070F9587f8E7A266d");
+    EXPECT_FALSE(token_list[0]->is_erc20);
+    EXPECT_TRUE(token_list[0]->is_erc721);
+    EXPECT_EQ(token_list[0]->symbol, "CK");
+    EXPECT_EQ(token_list[0]->decimals, 0);
+    EXPECT_EQ(token_list[0]->spl_token_program,
+              mojom::SPLTokenProgram::kUnsupported);
 
-              EXPECT_EQ(token_list[1]->name, "Basic Attention Token");
-              EXPECT_EQ(token_list[1]->contract_address,
-                        "0x0D8775F648430679A709E98d2b0Cb6250d2887EF");
-              EXPECT_TRUE(token_list[1]->is_erc20);
-              EXPECT_FALSE(token_list[1]->is_erc721);
-              EXPECT_EQ(token_list[1]->symbol, "BAT");
-              EXPECT_EQ(token_list[1]->decimals, 18);
-              EXPECT_EQ(token_list[1]->spl_token_program,
-                        mojom::SPLTokenProgram::kUnsupported);
-              run_loop.Quit();
-            }));
-    run_loop.Run();
+    EXPECT_EQ(token_list[1]->name, "Basic Attention Token");
+    EXPECT_EQ(token_list[1]->contract_address,
+              "0x0D8775F648430679A709E98d2b0Cb6250d2887EF");
+    EXPECT_TRUE(token_list[1]->is_erc20);
+    EXPECT_FALSE(token_list[1]->is_erc721);
+    EXPECT_EQ(token_list[1]->symbol, "BAT");
+    EXPECT_EQ(token_list[1]->decimals, 18);
+    EXPECT_EQ(token_list[1]->spl_token_program,
+              mojom::SPLTokenProgram::kUnsupported);
   }
 
   // Can get other chain tokens
-  base::RunLoop run_loop2;
-  registry->GetAllTokens(
-      mojom::kSepoliaChainId, mojom::CoinType::ETH,
-      base::BindLambdaForTesting(
-          [&](std::vector<mojom::BlockchainTokenPtr> token_list) {
-            ASSERT_EQ(token_list.size(), 1UL);
-            EXPECT_EQ(token_list[0]->name, "Uniswap");
-            EXPECT_EQ(token_list[0]->contract_address,
-                      "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984");
-            EXPECT_TRUE(token_list[0]->is_erc20);
-            EXPECT_FALSE(token_list[0]->is_erc721);
-            EXPECT_EQ(token_list[0]->symbol, "UNI");
-            EXPECT_EQ(token_list[0]->decimals, 18);
-            EXPECT_EQ(token_list[0]->spl_token_program,
-                      mojom::SPLTokenProgram::kUnsupported);
-            run_loop2.Quit();
-          }));
-  run_loop2.Run();
+  {
+    base::test::TestFuture<std::vector<mojom::BlockchainTokenPtr>> future;
+    registry->GetAllTokens(mojom::kSepoliaChainId, mojom::CoinType::ETH,
+                           future.GetCallback());
+    auto token_list = future.Take();
+    ASSERT_EQ(token_list.size(), 1UL);
+    EXPECT_EQ(token_list[0]->name, "Uniswap");
+    EXPECT_EQ(token_list[0]->contract_address,
+              "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984");
+    EXPECT_TRUE(token_list[0]->is_erc20);
+    EXPECT_FALSE(token_list[0]->is_erc721);
+    EXPECT_EQ(token_list[0]->symbol, "UNI");
+    EXPECT_EQ(token_list[0]->decimals, 18);
+    EXPECT_EQ(token_list[0]->spl_token_program,
+              mojom::SPLTokenProgram::kUnsupported);
+  }
 
   // chainId which has no tokens
-  base::RunLoop run_loop3;
-  registry->GetAllTokens(
-      "0x5", mojom::CoinType::ETH,
-      base::BindLambdaForTesting(
-          [&](std::vector<mojom::BlockchainTokenPtr> token_list) {
-            // ENS Registrar should not be parsed because it doesn't have
-            // decimals nor a symbol defined
-            EXPECT_EQ(token_list.size(), 0UL);
-            run_loop3.Quit();
-          }));
-  run_loop3.Run();
+  {
+    base::test::TestFuture<std::vector<mojom::BlockchainTokenPtr>> future;
+    registry->GetAllTokens("0x5", mojom::CoinType::ETH, future.GetCallback());
+    EXPECT_EQ(future.Take().size(), 0UL);
+  }
 
   // Get Solana tokens
-  base::RunLoop run_loop4;
-  registry->GetAllTokens(
-      mojom::kSolanaMainnet, mojom::CoinType::SOL,
-      base::BindLambdaForTesting(
-          [&](std::vector<mojom::BlockchainTokenPtr> token_list) {
-            ASSERT_EQ(token_list.size(), 4UL);
-            EXPECT_EQ(token_list[0], TslaToken());
-            EXPECT_EQ(token_list[1], MoonToken());
-            EXPECT_EQ(token_list[2], UsdcToken());
-            EXPECT_EQ(token_list[3], WrappedSolToken());
-            run_loop4.Quit();
-          }));
-  run_loop4.Run();
+  {
+    base::test::TestFuture<std::vector<mojom::BlockchainTokenPtr>> future;
+    registry->GetAllTokens(mojom::kSolanaMainnet, mojom::CoinType::SOL,
+                           future.GetCallback());
+    auto token_list = future.Take();
+    ASSERT_EQ(token_list.size(), 4UL);
+    EXPECT_EQ(token_list[0], TslaToken());
+    EXPECT_EQ(token_list[1], MoonToken());
+    EXPECT_EQ(token_list[2], UsdcToken());
+    EXPECT_EQ(token_list[3], WrappedSolToken());
+  }
 }
 
 TEST(BlockchainRegistryUnitTest, GetTokenByAddress) {
@@ -309,59 +300,53 @@ TEST(BlockchainRegistryUnitTest, GetTokenByAddress) {
   TokenListMap token_list_map;
   ASSERT_TRUE(ParseTokenList(kTokenListJson, &token_list_map));
   registry->UpdateTokenList(std::move(token_list_map));
-  base::RunLoop run_loop;
-  registry->GetTokenByAddress(
-      mojom::kMainnetChainId, mojom::CoinType::ETH,
-      "0x0D8775F648430679A709E98d2b0Cb6250d2887EF",
-      base::BindLambdaForTesting([&](mojom::BlockchainTokenPtr token) {
-        EXPECT_EQ(token->symbol, "BAT");
-        run_loop.Quit();
-      }));
-  run_loop.Run();
+  {
+    base::test::TestFuture<mojom::BlockchainTokenPtr> future;
+    registry->GetTokenByAddress(mojom::kMainnetChainId, mojom::CoinType::ETH,
+                                "0x0D8775F648430679A709E98d2b0Cb6250d2887EF",
+                                future.GetCallback());
+    auto token = future.Take();
+    ASSERT_TRUE(token);
+    EXPECT_EQ(token->symbol, "BAT");
+  }
 
   // Can get other chain tokens
-  base::RunLoop run_loop2;
-  registry->GetTokenByAddress(
-      mojom::kSepoliaChainId, mojom::CoinType::ETH,
-      "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984",
-      base::BindLambdaForTesting([&](mojom::BlockchainTokenPtr token) {
-        EXPECT_EQ(token->symbol, "UNI");
-        run_loop2.Quit();
-      }));
-  run_loop2.Run();
+  {
+    base::test::TestFuture<mojom::BlockchainTokenPtr> future;
+    registry->GetTokenByAddress(mojom::kSepoliaChainId, mojom::CoinType::ETH,
+                                "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984",
+                                future.GetCallback());
+    auto token = future.Take();
+    ASSERT_TRUE(token);
+    EXPECT_EQ(token->symbol, "UNI");
+  }
 
   // tokens for chanId exist but address doesn't exist
-  base::RunLoop run_loop3;
-  registry->GetTokenByAddress(
-      mojom::kMainnetChainId, mojom::CoinType::ETH,
-      "0xCCC775F648430679A709E98d2b0Cb6250d2887EF",
-      base::BindLambdaForTesting([&](mojom::BlockchainTokenPtr token) {
-        EXPECT_FALSE(token);
-        run_loop3.Quit();
-      }));
-  run_loop3.Run();
+  {
+    base::test::TestFuture<mojom::BlockchainTokenPtr> future;
+    registry->GetTokenByAddress(mojom::kMainnetChainId, mojom::CoinType::ETH,
+                                "0xCCC775F648430679A709E98d2b0Cb6250d2887EF",
+                                future.GetCallback());
+    EXPECT_FALSE(future.Take());
+  }
 
   // chainId which has no tokens
-  base::RunLoop run_loop4;
-  registry->GetTokenByAddress(
-      mojom::kSepoliaChainId, mojom::CoinType::ETH,
-      "0xCCC775F648430679A709E98d2b0Cb6250d2887EF",
-      base::BindLambdaForTesting([&](mojom::BlockchainTokenPtr token) {
-        EXPECT_FALSE(token);
-        run_loop4.Quit();
-      }));
-  run_loop4.Run();
+  {
+    base::test::TestFuture<mojom::BlockchainTokenPtr> future;
+    registry->GetTokenByAddress(mojom::kSepoliaChainId, mojom::CoinType::ETH,
+                                "0xCCC775F648430679A709E98d2b0Cb6250d2887EF",
+                                future.GetCallback());
+    EXPECT_FALSE(future.Take());
+  }
 
   // Get Solana token
-  base::RunLoop run_loop5;
-  registry->GetTokenByAddress(
-      mojom::kSolanaMainnet, mojom::CoinType::SOL,
-      "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-      base::BindLambdaForTesting([&](mojom::BlockchainTokenPtr token) {
-        EXPECT_EQ(token, UsdcToken());
-        run_loop5.Quit();
-      }));
-  run_loop5.Run();
+  {
+    base::test::TestFuture<mojom::BlockchainTokenPtr> future;
+    registry->GetTokenByAddress(mojom::kSolanaMainnet, mojom::CoinType::SOL,
+                                "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+                                future.GetCallback());
+    EXPECT_EQ(future.Take(), UsdcToken());
+  }
 }
 
 TEST(BlockchainRegistryUnitTest, GetTokenBySymbol) {
@@ -370,56 +355,50 @@ TEST(BlockchainRegistryUnitTest, GetTokenBySymbol) {
   TokenListMap token_list_map;
   ASSERT_TRUE(ParseTokenList(kTokenListJson, &token_list_map));
   registry->UpdateTokenList(std::move(token_list_map));
-  base::RunLoop run_loop;
-  registry->GetTokenBySymbol(
-      mojom::kMainnetChainId, mojom::CoinType::ETH, "BAT",
-      base::BindLambdaForTesting([&](mojom::BlockchainTokenPtr token) {
-        EXPECT_EQ(token->contract_address,
-                  "0x0D8775F648430679A709E98d2b0Cb6250d2887EF");
-        run_loop.Quit();
-      }));
-  run_loop.Run();
+  {
+    base::test::TestFuture<mojom::BlockchainTokenPtr> future;
+    registry->GetTokenBySymbol(mojom::kMainnetChainId, mojom::CoinType::ETH,
+                               "BAT", future.GetCallback());
+    auto token = future.Take();
+    ASSERT_TRUE(token);
+    EXPECT_EQ(token->contract_address,
+              "0x0D8775F648430679A709E98d2b0Cb6250d2887EF");
+  }
 
   // Can get other chain tokens
-  base::RunLoop run_loop2;
-  registry->GetTokenBySymbol(
-      mojom::kSepoliaChainId, mojom::CoinType::ETH, "UNI",
-      base::BindLambdaForTesting([&](mojom::BlockchainTokenPtr token) {
-        EXPECT_EQ(token->contract_address,
-                  "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984");
-        run_loop2.Quit();
-      }));
-  run_loop2.Run();
+  {
+    base::test::TestFuture<mojom::BlockchainTokenPtr> future;
+    registry->GetTokenBySymbol(mojom::kSepoliaChainId, mojom::CoinType::ETH,
+                               "UNI", future.GetCallback());
+    auto token = future.Take();
+    ASSERT_TRUE(token);
+    EXPECT_EQ(token->contract_address,
+              "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984");
+  }
 
   // chainId has tokens but token doesn't exist
-  base::RunLoop run_loop3;
-  registry->GetTokenBySymbol(
-      mojom::kMainnetChainId, mojom::CoinType::ETH, "BRB",
-      base::BindLambdaForTesting([&](mojom::BlockchainTokenPtr token) {
-        EXPECT_FALSE(token);
-        run_loop3.Quit();
-      }));
-  run_loop3.Run();
+  {
+    base::test::TestFuture<mojom::BlockchainTokenPtr> future;
+    registry->GetTokenBySymbol(mojom::kMainnetChainId, mojom::CoinType::ETH,
+                               "BRB", future.GetCallback());
+    EXPECT_FALSE(future.Take());
+  }
 
   // chainId which has no tokens
-  base::RunLoop run_loop4;
-  registry->GetTokenBySymbol(
-      "0x5", mojom::CoinType::ETH, "BRB",
-      base::BindLambdaForTesting([&](mojom::BlockchainTokenPtr token) {
-        EXPECT_FALSE(token);
-        run_loop4.Quit();
-      }));
-  run_loop4.Run();
+  {
+    base::test::TestFuture<mojom::BlockchainTokenPtr> future;
+    registry->GetTokenBySymbol("0x5", mojom::CoinType::ETH, "BRB",
+                               future.GetCallback());
+    EXPECT_FALSE(future.Take());
+  }
 
   // Get Solana token
-  base::RunLoop run_loop5;
-  registry->GetTokenBySymbol(
-      mojom::kSolanaMainnet, mojom::CoinType::SOL, "USDC",
-      base::BindLambdaForTesting([&](mojom::BlockchainTokenPtr token) {
-        EXPECT_EQ(token, UsdcToken());
-        run_loop5.Quit();
-      }));
-  run_loop5.Run();
+  {
+    base::test::TestFuture<mojom::BlockchainTokenPtr> future;
+    registry->GetTokenBySymbol(mojom::kSolanaMainnet, mojom::CoinType::SOL,
+                               "USDC", future.GetCallback());
+    EXPECT_EQ(future.Take(), UsdcToken());
+  }
 }
 
 TEST(BlockchainRegistryUnitTest, IsRestrictedAddress) {
@@ -440,6 +419,71 @@ TEST(BlockchainRegistryUnitTest, IsRestrictedAddress) {
   EXPECT_TRUE(registry->IsRestrictedAddress(
       "0xb9ef770b6a5e12e45983c5d80545258aa38f3b78"));
   EXPECT_FALSE(registry->IsRestrictedAddress(""));
+}
+
+TEST(BlockchainRegistryUnitTest, IsRestrictedSubstratePublicKey) {
+  base::test::TaskEnvironment task_environment;
+  auto* registry = BlockchainRegistry::GetInstance();
+
+  const std::string ss58_alice_generic =
+      "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
+
+  const std::string ss58_alice =
+      "15oF4uVJwmo4TdGW7VfQxNLavjCXviqxT9S1MgbjMNHr6Sp5";
+
+  auto encode_pubkey =
+      [](uint16_t prefix,
+         const std::array<uint8_t, kSs58PublicKeySize>& pubkey) {
+        Ss58Address addr;
+        addr.prefix = prefix;
+
+        addr.public_key = pubkey;
+
+        return addr.Encode();
+      };
+
+  std::array<uint8_t, kSs58PublicKeySize> public_key = {};
+  ASSERT_TRUE(base::HexStringToSpan(
+      "d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d",
+      base::span(public_key)));
+
+  EXPECT_FALSE(registry->IsRestrictedSubstratePublicKey(public_key));
+
+  auto encoded = encode_pubkey(42, public_key);
+  ASSERT_TRUE(encoded.has_value());
+  EXPECT_EQ(encoded.value(), ss58_alice_generic);
+
+  encoded = encode_pubkey(0, public_key);
+  ASSERT_TRUE(encoded.has_value());
+  EXPECT_EQ(encoded.value(), ss58_alice);
+
+  {
+    BlockchainRegistry::ScopedRestrictedAddressesForTesting scoped_restricted(
+        {ss58_alice_generic});
+    EXPECT_TRUE(registry->IsRestrictedSubstratePublicKey(public_key));
+
+    // Prove rote string-matching yields false negatives.
+    EXPECT_TRUE(registry->IsRestrictedAddress(ss58_alice_generic));
+    EXPECT_FALSE(registry->IsRestrictedAddress(ss58_alice));
+
+    std::array<uint8_t, kSs58PublicKeySize> other_public_key = {};
+    other_public_key.fill(uint8_t{0x11});
+    EXPECT_FALSE(registry->IsRestrictedSubstratePublicKey(other_public_key));
+  }
+
+  {
+    BlockchainRegistry::ScopedRestrictedAddressesForTesting scoped_restricted(
+        {ss58_alice});
+    EXPECT_TRUE(registry->IsRestrictedSubstratePublicKey(public_key));
+
+    // Prove rote string-matching yields false negatives.
+    EXPECT_FALSE(registry->IsRestrictedAddress(ss58_alice_generic));
+    EXPECT_TRUE(registry->IsRestrictedAddress(ss58_alice));
+
+    std::array<uint8_t, kSs58PublicKeySize> other_public_key = {};
+    other_public_key.fill(uint8_t{0x11});
+    EXPECT_FALSE(registry->IsRestrictedSubstratePublicKey(other_public_key));
+  }
 }
 
 TEST(BlockchainRegistryUnitTest, GetPrepopulatedNetworks) {
@@ -464,7 +508,7 @@ TEST(BlockchainRegistryUnitTest, GetPrepopulatedNetworksKnownOnesArePreferred) {
   registry->UpdateChainList(std::move(chain_list));
 
   auto found_networks = registry->GetPrepopulatedNetworks();
-  EXPECT_EQ(2u, found_networks.size());
+  ASSERT_EQ(2u, found_networks.size());
   EXPECT_EQ(found_networks[0]->chain_name, "Ethereum Mainnet");
 }
 
@@ -566,12 +610,34 @@ TEST(BlockchainRegistryUnitTest, ParseLists) {
   ASSERT_TRUE(base::WriteFile(
       path.AppendASCII(BlockchainRegistry::kRestrictedAddressFileName),
       R"({"addresses": ["0xb9ef770b6a5e12e45983c5d80545258aa38f3b78"]})"));
+  ASSERT_TRUE(base::WriteFile(
+      path.AppendASCII(BlockchainRegistry::kPolkadotRpcUrlsFileName),
+      R"({"polkadot_acala": ["https://acala-rpc-0.aca-api.network"]})"));
 
   auto* registry = BlockchainRegistry::GetInstance();
-  auto run_loop = std::make_unique<base::RunLoop>();
-  registry->ParseLists(path,
-                       base::BindLambdaForTesting([&]() { run_loop->Quit(); }));
-  run_loop->Run();
+  absl::Cleanup drop_guard = [registry] { registry->ResetForTesting(); };
+
+  // The registry is a process-wide singleton that other tests fill with the
+  // same fixtures, so clear it to make sure ParseLists is what populates it.
+  registry->UpdateCoingeckoIdsMap(CoingeckoIdsMap());
+  registry->UpdateTokenList(TokenListMap());
+  registry->UpdateChainList(ChainList());
+  registry->UpdateRestrictedAddressesList({});
+  registry->UpdatePolkadotRpcUrls(PolkadotRpcUrlsMap());
+  EXPECT_FALSE(
+      registry->GetCoingeckoId(mojom::kOptimismMainnetChainId,
+                               "0x7f5c764cbc14f9669b88837ca1490cca17c31607"));
+  EXPECT_FALSE(registry->GetTokenByAddress(
+      mojom::kMainnetChainId, mojom::CoinType::ETH,
+      "0x0D8775F648430679A709E98d2b0Cb6250d2887EF"));
+  EXPECT_TRUE(registry->GetPrepopulatedNetworks().empty());
+  EXPECT_FALSE(registry->IsRestrictedAddress(
+      "0xb9ef770b6a5e12e45983c5d80545258aa38f3b78"));
+  EXPECT_TRUE(registry->GetPolkadotRpcUrls().empty());
+
+  base::test::TestFuture<void> parse_future;
+  registry->ParseLists(path, parse_future.GetCallback());
+  ASSERT_TRUE(parse_future.Wait());
 
   // coingecko-ids.json
   EXPECT_EQ(
@@ -608,6 +674,13 @@ TEST(BlockchainRegistryUnitTest, ParseLists) {
   // kRestrictedAddressFileName
   EXPECT_TRUE(registry->IsRestrictedAddress(
       "0xb9ef770b6a5e12e45983c5d80545258aa38f3b78"));
+
+  // kPolkadotRpcUrlsFileName
+  EXPECT_THAT(
+      registry->GetPolkadotRpcUrls(),
+      testing::ElementsAre(testing::Pair(
+          mojom::kPolkadotAcala,
+          ElementsAreArray({GURL("https://acala-rpc-0.aca-api.network")}))));
 }
 
 }  // namespace brave_wallet

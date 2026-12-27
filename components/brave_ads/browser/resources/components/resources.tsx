@@ -4,7 +4,7 @@
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import * as React from 'react'
-import Link from '@brave/leo/react/link'
+import Link from '@brave/nala/react/link'
 
 import { useAppState, useAppActions } from '../lib/app_context'
 import { Campaign, DiagnosticEntry } from '../lib/app_store'
@@ -314,7 +314,7 @@ export function Resources() {
         </div>
         <div className='content-card'>
           <h4>
-            <span className='title'>New tab page ads</span>
+            <span className='title'>Sponsored content</span>
           </h4>
 
           <section className='key-value-list'>

@@ -12,7 +12,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "brave/browser/brave_browser_process.h"
-#include "brave/components/brave_shields/content/browser/ad_block_service.h"
+#include "brave/components/brave_shields/core/browser/ad_block_service.h"
 #include "brave/grit/brave_generated_resources.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/web_contents.h"
@@ -49,6 +49,13 @@ bool IsValidFilterText(std::string_view selector) {
   // The method checks a newline byte (the 0xA byte) or CRLF (0xD, 0xA bytes).
   // https://doc.rust-lang.org/stable/std/io/trait.BufRead.html#method.lines
   if (selector.contains('\n')) {
+    return false;
+  }
+
+  // Custom filters are loaded with full scriptlet permissions, so the picker
+  // must never be able to save a scriptlet rule.
+  if (base::TrimWhitespaceASCII(selector, base::TRIM_LEADING)
+          .starts_with("+js(")) {
     return false;
   }
 
@@ -180,8 +187,8 @@ void LaunchContentPicker(BrowserWindowInterface* browser) {
   }
 
   // Element blocking requires Shields (and ad blocking) to be enabled.
-  auto* shields =
-      brave_shields::BraveShieldsTabHelper::FromWebContents(contents);
+  auto* shields = brave_shields::BraveShieldsTabHelper::From(
+      tabs::TabInterface::MaybeGetFromContents(contents));
   if (!shields || !shields->IsBraveShieldsEnabled() ||
       shields->GetAdBlockMode() == brave_shields::mojom::AdBlockMode::ALLOW) {
     return;

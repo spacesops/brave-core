@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/file_select_helper.h b/chrome/browser/file_select_helper.h
-index a2acc4f5af93365996c34bf9330769b1054f3c6c..8fd66ba31868f26feb34ec73a9d2d59a583e62ff 100644
+index 58ddd74846749b8429d098953ec9e0c1ec9eb394..3f4a14353a5784900310e76939e9ba346296e7e8 100644
 --- a/chrome/browser/file_select_helper.h
 +++ b/chrome/browser/file_select_helper.h
-@@ -77,6 +77,9 @@ class FileSelectHelper : public base::RefCountedThreadSafe<
+@@ -79,6 +79,9 @@ class FileSelectHelper : public base::RefCountedThreadSafe<
        scoped_refptr<content::FileSelectListener> listener,
        const base::FilePath& path);
  

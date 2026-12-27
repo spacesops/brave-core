@@ -1,21 +1,17 @@
 diff --git a/third_party/blink/renderer/core/html/html_capability_element_base.cc b/third_party/blink/renderer/core/html/html_capability_element_base.cc
-index b3ed3fddce79fccd700a194de08dfa7052a21ef6..3e18e45bcc2dc408086006f98d67180e9a8201c2 100644
+index c4e7ff56bc17224cfd34a77959d9eb578d3bcdf4..6ab188e5a2306168a94e679ca62f9cab3e627f2f 100644
 --- a/third_party/blink/renderer/core/html/html_capability_element_base.cc
 +++ b/third_party/blink/renderer/core/html/html_capability_element_base.cc
-@@ -672,9 +672,15 @@ bool HTMLCapabilityElementBase::MaybeRegisterPageEmbeddedPermissionControl() {
-   embedded_permission_control_receiver_.Bind(
-       client.InitWithNewPipeAndPassReceiver(), GetTaskRunner());
-   CHECK(embedded_permission_control_receiver_.is_bound());
-+  auto request_descriptor = CreateEmbeddedPermissionRequestDescriptor();
-+  if (request_descriptor->detail->which() ==
+@@ -716,6 +716,12 @@ bool HTMLCapabilityElementBase::MaybeRegisterPageEmbeddedPermissionControl() {
+     return false;
+   }
+ 
++  if (descriptor->detail->which() ==
 +      mojom::blink::EmbeddedPermissionControlDescriptorExtension::Tag::
 +          kUserMedia) {
 +    return false;
 +  }
-   GetPermissionService()->RegisterPageEmbeddedPermissionControl(
-       mojo::Clone(permission_descriptors_),
--      CreateEmbeddedPermissionRequestDescriptor(), std::move(client));
-+      std::move(request_descriptor), std::move(client));
-   return true;
- }
- 
++
+   mojo::PendingRemote<EmbeddedPermissionControlClient> client;
+   embedded_permission_control_receiver_.Bind(
+       client.InitWithNewPipeAndPassReceiver(), GetTaskRunner());

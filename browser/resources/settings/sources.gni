@@ -30,6 +30,7 @@ brave_settings_preprocessor_defines = [
   "enable_ai_chat=$enable_ai_chat",
   "enable_brave_ads=$enable_brave_ads",
   "enable_brave_rewards=$enable_brave_rewards",
+  "enable_email_aliases=$enable_email_aliases",
 ]
 
 brave_settings_web_component_files = [
@@ -47,7 +48,6 @@ brave_settings_web_component_files = [
   "brave_default_extensions_page/brave_extensions_manifest_v2_subpage.ts",
   "brave_new_tab_page/brave_new_tab_page.ts",
   "brave_origin_page/brave_origin_onboarding.ts",
-  "brave_origin_page/brave_origin_page.ts",
   "brave_origin_page/origin_toggle_button.ts",
   "brave_privacy_page/brave_personalization_options.ts",
   "brave_search_engines_page/brave_search_engines_page.ts",
@@ -83,19 +83,14 @@ brave_settings_ts_files = [
   "ad_block_only_mode_page/ad_block_only_mode_mixin.ts",
   "br/all_sites.ts",
   "br/about_page.ts",
-  "br/autofill_section.ts",
   "br/basic_page.ts",
   "br/config.ts",
-  "br/contact_info_page.ts",
   "br/cookies_page.ts",
   "br/import_data_dialog.ts",
   "br/index.ts",
   "br/page_visibility.ts",
-  "br/passwords_section.ts",
-  "br/privacy_page.ts",
   "br/privacy_page_index.ts",
   "br/safety_hub_page.ts",
-  "br/security_page.ts",
   "br/settings_manage_profile.ts",
   "br/settings_main.ts",
   "br/settings_menu.ts",
@@ -105,12 +100,12 @@ brave_settings_ts_files = [
   "br/site_details.ts",
   "br/site_list_entry.ts",
   "br/site_list.ts",
-  "br/add_site_dialog.ts",
   "br/site_settings_page.ts",
   "br/autofill_page.ts",
   "brave_clear_browsing_data_dialog/brave_clear_browsing_data_dialog_proxy.ts",
-  "brave_add_site_dialog/brave_add_site_dialog.ts",
   "brave_data_collection_page/brave_data_collection_browser_proxy.ts",
+  "brave_origin_page/brave_origin_page.html.ts",
+  "brave_origin_page/brave_origin_page.ts",
   "brave_default_extensions_page/brave_default_extensions_browser_proxy.ts",
   "brave_new_tab_page/brave_new_tab_browser_proxy.ts",
   "brave_privacy_page/brave_privacy_page_browser_proxy.ts",
@@ -120,10 +115,14 @@ brave_settings_ts_files = [
   "brave_window.ts",
   "default_brave_shields_page/brave_adblock_browser_proxy.ts",
   "default_brave_shields_page/default_brave_shields_browser_proxy.ts",
+  "getting_started_page/brave_account_page.html.ts",
+  "getting_started_page/brave_account_page.ts",
+  "getting_started_page/brave_account_section.html.ts",
+  "getting_started_page/brave_account_section.ts",
   "shortcuts_page/shortcuts_page.ts",
 ]
 
-brave_settings_local_css_files = []
+brave_settings_local_css_files = [ "brave_origin_page/brave_origin_page.css" ]
 
 # Shared with the Brave Account UI, so these are preprocessed by
 # :preprocess_brave_account out of //brave/components/brave_account/resources,
@@ -132,8 +131,13 @@ brave_settings_local_css_files = []
 brave_account_settings_ts_files = [
   "brave_account_compact_row.html.ts",
   "brave_account_compact_row.ts",
+  "brave_account_compact_row_browser_proxy.ts",
   "brave_account_details.html.ts",
   "brave_account_details.ts",
+  "brave_account_features.html.ts",
+  "brave_account_features.ts",
+  "brave_account_link_row.html.ts",
+  "brave_account_link_row.ts",
   "brave_account_logged_out_row.html.ts",
   "brave_account_logged_out_row.ts",
   "brave_account_row.html.ts",
@@ -147,6 +151,8 @@ brave_account_settings_ts_files = [
 brave_account_settings_css_files = [
   "brave_account_compact_row.css",
   "brave_account_details.css",
+  "brave_account_features.css",
+  "brave_account_link_row.css",
   "brave_account_row_common.css",
 ]
 
@@ -228,6 +234,7 @@ brave_settings_mojo_files = [
   "$root_gen_dir/brave/components/brave_account/mojom/brave_account.mojom-webui.ts",
   "$root_gen_dir/brave/components/brave_account/mojom/change_password.mojom-webui.ts",
   "$root_gen_dir/brave/components/brave_account/mojom/delete_account.mojom-webui.ts",
+  "$root_gen_dir/brave/components/brave_account/mojom/dependent_services.mojom-webui.ts",
   "$root_gen_dir/brave/components/brave_account/mojom/get_service_token.mojom-webui.ts",
   "$root_gen_dir/brave/components/brave_account/mojom/login.mojom-webui.ts",
   "$root_gen_dir/brave/components/brave_account/mojom/register.mojom-webui.ts",

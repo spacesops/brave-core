@@ -68,12 +68,15 @@ std::optional<tabs::TabData> MaybeGetSharedPinnedTabData(
   }
   TabStripModel* model = bwi->GetTabStripModel();
   const int index = model->GetIndexOfTab(tab);
-  if (index >= model->IndexOfFirstNonPinnedTab()) {
+  if (!model->ContainsIndex(index) ||
+      index >= model->IndexOfFirstNonPinnedTab()) {
     return std::nullopt;
   }
   auto* shared_pinned_tab_service =
       SharedPinnedTabServiceFactory::GetForProfile(model->profile());
-  DCHECK(shared_pinned_tab_service);
+  if (!shared_pinned_tab_service) {
+    return std::nullopt;
+  }
   auto* contents = model->GetWebContentsAt(index);
   if (shared_pinned_tab_service->IsDummyContents(contents)) {
     if (const auto* data =

@@ -121,37 +121,27 @@
 <translation id="2702801445560668637">רשימת קריאה</translation>
 <translation id="4590997608186539865">רשימת השמעה</translation>
 <translation id="8027460023387054992">מסכם צ'אט</translation>
-<translation id="8730621377337864115">סיום</translation>
-<translation id="730042046912793465">זהו</translation>
-<translation id="2055363275850890030">חלון פרטי</translation>
-<translation id="9133213713928851646">Brave לא זוכר מה אתם עושים בחלון פרטי. האתרים שבהם אתם מבקרים לא יופיעו בהיסטוריה שלכם, וקבצי עוגיות ייעלמו לאחר שתסיימו. אמנם, חלונות פרטיים לא הופכים את הגלישה שלכם באינטרנט לאנונימית לחלוטין.</translation>
-<translation id="5280085559200511517">Brave לעולם לא זוכר את הפעולות שביצעת בחלון פרטי. האתרים שביקרת בהם לא יופיעו בהיסטוריה שלך. קובצי Cookie, נתוני טפסים ונתוני אתרים נעלמים ברגע שסגרת את כל החלונות הפרטיים הפתוחים. לתשומת לבך: הפעילות שלך עדיין עלולה להישאר גלויה לספק שירותי האינטרנט שלך, לצופים פסיביים ברשת, או למעסיק שלך (אם השתמשת במכשיר או ברשת של מקום העבודה).</translation>
-<translation id="2517912602053665378">לפרטיות רבה יותר, אפשר לפתוח חלון פרטי של Tor.</translation>
-<translation id="8759753423332885148">למד עוד.</translation>
-<translation id="8611976753572844841">חלון פרטי עם קישוריות Tor</translation>
-<translation id="1645589858096839236">Brave לא מאחסן פעילות דפדפן מחלונות פרטיים. עם קישוריות Tor, זה נעשה קשה יותר לאתרים לראות את כתובת ה-IP האמיתית שלכם ולמשקיפי רשת לראות באילו אתרים ביקרתם. עם זאת, אם הבטיחות האישית שלכם תלויה באנונימיות, השתמשו בדפדפן Tor במקום.</translation>
-<translation id="7919374705736538787">חפש במצב פרטי עם</translation>
-<translation id="3135655280958284640">DuckDuckGo</translation>
-<translation id="218839872518145456">במצב חיפוש פרטי, Brave ישתמש ב-DuckDuckGo לחיפוש בחלון פרטי. DuckDuckGo אינו עוקב אחר היסטוריית החיפושים שלכם, כך שתוכלו לבצע חיפוש באופן פרטי.</translation>
-<translation id="1925197199485958903">בחלון פרטי עם Tor, ברירת המחדל למנוע החיפוש היא DuckDuckGo. קיים קושי להשתמש עם Tor בכמה ממנועי החיפוש הפופולריים האחרים. DuckDuckGo לא ’ עוקב אחר היסטוריית החיפושים שלכם. עם Tor הם אפילו ’ לא יודעים את כתובת ה-IP שלכם.</translation>
-<translation id="4371533307685765155">חפש באמצעות DuckDuckGo</translation>
-<translation id="548478195417408221">הפוך חלונות פרטיים ליותר פרטיים</translation>
-<translation id="3294503279952534143">החלון הפרטי הזה יהיה יותר פרטי</translation>
-<translation id="6126226144537295436">עם קישוריות Tor</translation>
-<translation id="8541421872680304667">Tor מסתיר את כתובת ה-IP שלך מהאתרים שאת/ה מבקר/ת בהם, עלידי ניתוב הגלישה שלך דרך מספר שרתי Tor לפני הגיעך ליעד. Tor יכול להאט את הגלישה וייתכן שחלק מהאתרים לא יעבדו כלל.</translation>
-<translation id="8897548669448660973">השימוש בחלון פרטי משנה רק את מה ש-Brave עושה במכשיר שלכם; הוא לא משנה את ההתנהגות של אף אחד אחר. Tor מסתיר את כתובת ה-IP שלכם מהאתרים שאתם מבקרים בהם ועושה שיהיה קשה יותר, אך לא בלתי אפשרי, ל-ISP או למעביד שלכם לראות באילו אתרים אתם מבקרים. פתחו חלון פרטי באמצעות Tor מהתפריט, או באמצעות [[ key ]].</translation>
-<translation id="6975708438781948564">למדו עוד אודות Tor ב-Brave</translation>
-<translation id="4712050378540986986">סטטוס Tor</translation>
-<translation id="1939334281379458295">Tor התחבר בהצלחה</translation>
+<translation id="1493864413507930903">חיבור Tor נוצר</translation>
 <translation id="8030169304546394654">מנותק</translation>
 <translation id="2701204441419443612">עדיין מתחבר...</translation>
 <translation id="8813986611396294203">רשת Tor פועלת באופן איטי כרגע</translation>
 <translation id="2795840524629682765">חיבור Tor נכשל</translation>
-<translation id="9102894004288640876">Tor מתחבר... <ph name="PERCENTAGE"/>%</translation>
-<translation id="3651192084771403430">יש לך בעיות בחיבור? לְנַסוֹת<ph name="BEGIN_LINK"/>לכבות<ph name="END_LINK"/> חלון פרטי עם Tor והפעל שוב בהגדרות.</translation>
+<translation id="5156472750652749040">מאתחל את שירות Tor <ph name="PERCENTAGE"/>%</translation>
 <translation id="8834376622642889380">פתח את <ph name="BEGIN_LINK"/>הגדרות Brave<ph name="END_LINK"/>, השבת את Private Window  עם Tor, ולאחר מכן הפעל מחדש.</translation>
 <translation id="1576202729986800142"><ph name="BEGIN_BOLD"/>עדיין נתקל בבעיות?<ph name="END_BOLD"/> נסה להשתמש ב<ph name="BEGIN_BRIDGES_LINK"/>גשרים<ph name="END_BRIDGES_LINK"/> או <ph name="BEGIN_SUPPORT_LINK"/>צור קשר עם התמיכה<ph name="END_SUPPORT_LINK"/>.</translation>
-<translation id="8388043004918289671">צור קשר עם תמיכת לקוחות.</translation>
+<translation id="408336132633586393">חלון פרטי</translation>
+<translation id="3536812033901548623">חלון Tor</translation>
+<translation id="4005777494997050678">הסתר מידע</translation>
+<translation id="6907033119777296762">הצג מידע</translation>
+<translation id="944340256927461196">בלי להשאיר עקבות במכשיר שלך</translation>
+<translation id="2063044449012253966">אתרים שביקרת בהם בחלונות פרטיים לא יופיעו בהיסטוריה שלך. קובצי cookie, נתוני טפסים, ונתוני אתרים נעלמים ברגע שכל החלונות הפרטיים נסגרו.</translation>
+<translation id="7395764193745523646">גלישה גלויה</translation>
+<translation id="8435098045013317895">לתשומך לבך — אפילו בחלונות פרטיים — פעילות הגלישה שלך עדיין עשויה להיות גלויה לספק האינטרנט שלך, לצופים ברשת, או למעסיק שלך (אם השתמשת במכשיר או רשת מטעם העבודה).</translation>
+<translation id="809108739754887762">בטיחות ואנונימיות</translation>
+<translation id="2517912602053665378">לפרטיות רבה יותר, אפשר לפתוח חלון פרטי של Tor.</translation>
+<translation id="3084785415910541247">אודות חלונות Tor</translation>
+<translation id="3834838357000243521">עם קישוריות Tor, קשה יותר לאתרים לראות את כתובת ה-IP האמיתית שלך, ולמשקיפי רשת לראות באילו אתרים אתה מבקר.</translation>
+<translation id="198090922595821447">אם הבטיחות האישית שלך תלויה בשמירה על אנונימיות, השתמש בדפדפן Tor.</translation>
 <translation id="4272382368346338917">מסננים נוספים</translation>
 <translation id="8949292968394988358">אזהרה: הפעלת מסננים רבים מדי תפגום בביצועים</translation>
 <translation id="8686201964111147748">סך כל המודעות והעוקבים שנחסמו:</translation>
@@ -175,6 +165,7 @@
 <translation id="8740275226259417070">זוהי שגיאת דף. לא ניתן לדווח עליה כעל אתר שבור.</translation>
 <translation id="6367576083705149078">אם סיפקת פרטי קשר, הם יאוחסנו עבור דוחות עתידיים.</translation>
 <translation id="6806248680442980382">תודה שעזרת להפוך את Brave לטוב יותר עבור כולם. דיווח זה יכלול רק את המידע הדרוש לנו לתיקון אתר זה.</translation>
+<translation id="8759753423332885148">למד עוד.</translation>
 <translation id="8731661215617360873">יש לבחור אפשרות אחת</translation>
 <translation id="2805770823691782631">פרטים נוספים</translation>
 <translation id="8447940165862889275">(אופציונלי)</translation>
@@ -350,6 +341,7 @@
 <translation id="3552003743293281224">הפקדות</translation>
 <translation id="3866249974567520381">תיאור</translation>
 <translation id="8605272644314973683">Brave Rewards הינו</translation>
+<translation id="8730621377337864115">סיום</translation>
 <translation id="298067735430872465">צבירה מפרסומות</translation>
 <translation id="1418534671788496616">צפה בהיסטוריית ההפקדות</translation>
 <translation id="3412655388715513818">מלבד אתר זה</translation>
@@ -433,7 +425,6 @@
 <translation id="412480955826088549">מוריד רכיב...</translation>
 <translation id="4894106830958548828">אני מבינ/ה</translation>
 <translation id="2729085694451916573">מחרוזת בדיקה עבור <ph name="PART_ONE"/>אָרט האָלדערס<ph name="PART_ONE_END"/>. <ph name="PART_TWO"/>לערן מער<ph name="PART_TWO_END"/></translation>
-<translation id="6705666103672654256">החיפושים ותוכן העמודים מעובדים במכשיר זה. שום דבר לא נשלח ל-Brave ולא נצפה על ידי בודקים אנושיים. זוהי תכונה ניסיונית והיא לא תמיד תפעל כראוי.</translation>
 <translation id="7534079972563542000">דומיינים בלתי ניתנים לעצירה</translation>
 <translation id="4492298165410552103">לאפשר תמיכה בדומיינים בלתי ניתנים לעצירה ב-Brave?</translation>
 <translation id="5015092481905019948">Brave ישתמש ב-<ph name="PROVIDER_NAME"/> כדי לפתור את שמות הדומיינים של <ph name="DOMAIN_LIST"/>שנמצאים ב-<ph name="DOMAIN_PROVIDER_NAME"/>. הנמצאים בכתובת ה-IP שלך. אם תפעיל אפשרות זאת, <ph name="PROVIDER_NAME"/> יראה שמישהו מנסה לבקר בדומיינים אלה אך לא יראה אף פרט אחר. יש לעיין <ph name="BEGIN_PROVIDER_TOU_LINK"/>בתנאי השימוש<ph name="END_PROVIDER_TOU_LINK"/> <ph name="BEGIN_PROVIDER_PRIVACY_LINK"/>ובמדיניות הפרטיות<ph name="END_PROVIDER_PRIVACY_LINK"/> של <ph name="PROVIDER_NAME"/>.</translation>
@@ -819,8 +810,6 @@
 <translation id="223536150967420869">קנייה</translation>
 <translation id="538450413584738399">Swap</translation>
 <translation id="6810855196544084176">גשר</translation>
-<translation id="3488255243387417752">מכירה</translation>
-<translation id="5223034545851554347">אין לך מספיק <ph name="TOKEN_SYMBOL"/> בחשבון</translation>
 <translation id="6585419509320235293">בחרו נכס לצורך שליחה</translation>
 <translation id="1018742998826182079">בחרו נכס לצורך החלפה</translation>
 <translation id="2791691551852500015">הזינו את כתובת המקבל</translation>
@@ -917,7 +906,7 @@
 <translation id="1939235910515558387">ארנק Brave: מוכן לשימוש תוך דקות!</translation>
 <translation id="5844138175312846408">כבר יש ברשותך ארנק?</translation>
 <translation id="772643556080081594">אני צריך ארנק צפייה בלבד</translation>
-<translation id="5324869722853875525">©2025 Brave Software Inc. Brave והלוגו של Brave הם סימנים מסחריים רשומים של Brave Software, Inc. שמות וסמלי לוגו של מוצרים אחרים עשויים להיות סימנים מסחריים של החברות בהתאמה. כל הזכויות שמורות.</translation>
+<translation id="3294769437437719185">©2026 Brave Software Inc. Brave והלוגו של Brave הם סימנים מסחריים רשומים של Brave Software, Inc. שמות וסמלי לוגו של מוצרים אחרים עשויים להיות סימנים מסחריים של החברות בהתאמה. כל הזכויות שמורות.</translation>
 <translation id="7501957181231305652">או</translation>
 <translation id="375882617301124395">גבה את ארנק הקריפטו שלך</translation>
 <translation id="5024543173656851695">אני מבינ/ה שאם אאבד את מילות השחזור שלי, לא אוכל לגשת לארנק הקריפטו שלי.</translation>
@@ -960,6 +949,11 @@
 <translation id="4362717653795263052">שחזר חשבונות קריפטו עיקריים</translation>
 <translation id="3038077262567136741">הזן את ביטוי השחזור שלך כדי לשחזר את חשבון הקריפטו של ארנק Brave שלך.</translation>
 <translation id="955918646509748368">ביטוי השחזור שהוזן אינו תקין.</translation>
+<translation id="7496330898672236908">ביטוי השחזור הזה לא תואם לארנק שלך. בדוק את הביטוי ונסה שוב.</translation>
+<translation id="3798792138617904098">להסיר חשבונות מיובאים?</translation>
+<translation id="2960631345291747230">חשבונות מיובאים אינם מגובים על ידי ביטוי השחזור שלך. הם יוסרו מ-Brave Wallet, וייתכן שתאבד לצמיתות את הגישה לכספים שלהם אלא אם גיבית את המפתחות הפרטיים שלהם.</translation>
+<translation id="8898583604592472741">הסר חשבונות</translation>
+<translation id="1577629163207045190">הקלד "<ph name="CONFIRMATION_PHRASE"/>" כדי לאשר.</translation>
 <translation id="8107437138787377150">הדבק ביטוי שחזור מלוח העתקה</translation>
 <translation id="4811736040444856406">הצג ביטוי שחזור</translation>
 <translation id="4359319875297001084">לייבא מארנקי קריפטו Brave מדור קודם?</translation>
@@ -1060,6 +1054,8 @@
 <translation id="42126664696688958">ייצא</translation>
 <translation id="1366855498335432549">הפקדה</translation>
 <translation id="3852653589653889099">הסתר חשבון</translation>
+<translation id="7894551779794125350">בטל הסתרת חשבון</translation>
+<translation id="4905092798795191201">גלה</translation>
 <translation id="790104325876206743">הגדרות חשבון</translation>
 <translation id="8856844353253421399">עודכן לאחרונה <ph name="TIME_AGO"/> ago</translation>
 <translation id="6322030314101903925">אין נכסים זמינים</translation>
@@ -1097,13 +1093,6 @@
 <translation id="3586931643579894722">הסתר פרטים</translation>
 <translation id="7702907602086592255">דומיין</translation>
 <translation id="3586752056660754651">חתימה</translation>
-<translation id="4217653732094303705">מפתח הצפנה ציבורי</translation>
-<translation id="3484981968509595506">אפליקציית DApp מבקשת את מפתח ההצפנה הפומבי שלך</translation>
-<translation id="2300240008330189182"><ph name="URL"/> מבקש את מפתח ההצפנה הציבורי של הארנק שלך. אם תסכים להעביר לו את המפתח הזה, האתר יוכל לשלוח לך הודעות מוצפנות.</translation>
-<translation id="3340247553212049934">ספק</translation>
-<translation id="1619778919922494944">האפליקציה המבוזרת (DApp) מבקשת לקרוא הודעה זו כדי להשלים את בקשתך.</translation>
-<translation id="714506544401754321">פענח הודעה</translation>
-<translation id="5039804452771397117">אפשר</translation>
 <translation id="9032898664193335413">אפשר לאפליקציה זו להוציא את ה-<ph name="TOKEN_SYMBOL"/>שלך?</translation>
 <translation id="854606191596163710">על-ידי מתן הרשאה זו, אתה מאפשר לאפליקציה זו למשוך את <ph name="VALUE"/> ולבצע אוטומציה לעסקאות עבורך.</translation>
 <translation id="8786100550345425552">ערוך הרשאות</translation>
@@ -1150,8 +1139,6 @@
 <translation id="1575262454612599115"><ph name="NUMBER_OF_ACCOUNTS"/> חשבונות מחוברים</translation>
 <translation id="4804818685124855865">התנתקות</translation>
 <translation id="4305817255990598646">החלף</translation>
-<translation id="3423275441470187644">אמון</translation>
-<translation id="2391762656119864333">בטל</translation>
 <translation id="9218424917282368512">שינוי רשת</translation>
 <translation id="7526139040829362392">שנה חשבון</translation>
 <translation id="5565735124758917034">פעיל</translation>
@@ -1312,6 +1299,12 @@
 <translation id="4642769870132666012">העסקה הבאה</translation>
 <translation id="6917555475950364314">העסקה הקודמת</translation>
 <translation id="5305367377612487857">דחיית <ph name="QUEUE_LENGTH"/> עסקאות</translation>
+<translation id="4710049353908799000">הגדר אישור לכל הפריטים</translation>
+<translation id="2796975414977418832">פעולה זו מאפשרת לגורם המוציא שלהלן להעביר כל NFT שבבעלותך באוסף זה, כולל NFT שתקבל בהמשך.</translation>
+<translation id="1056898198331236512">אזהרה</translation>
+<translation id="5152736799984934236">לתת לאתר זה גישה לכל ה-NFT שלך?</translation>
+<translation id="8574800409133185056">אתה עומד לאפשר ל-<ph name="ADDRESS"/> להעביר כל NFT בארנק זה, כולל כאלה שתקבל בהמשך.</translation>
+<translation id="6303123556343351243">אשר בכל זאת</translation>
 <translation id="4378475168089649292">בלוקצ'יין</translation>
 <translation id="1904295039023858291">טוקן סטנדרטי</translation>
 <translation id="9033453977881595182">זיהוי טוקן</translation>
@@ -1337,7 +1330,6 @@
 <translation id="4312994183947987913">קנה/הפקד</translation>
 <translation id="5133421763709317473">לא נמצאו נכסים התואמים לחיפוש או מסנן</translation>
 <translation id="6423985584914773314">כתובת FIL לא חוקית</translation>
-<translation id="6153197326949684688">מכור עם<ph name="OFFRAMP_PROVIDER"/></translation>
 <translation id="5795821518596541838">שותף עסקאות</translation>
 <translation id="1916136859742693273">ארנק Brave עושה שימוש ב-Meld.io כדי לסייע לקבץ ולהציג ספקי קריפטו שונים עבור האזור שלך. נשתף מידע עם Meld.io כדי להשלים את העסקה, כולל כתובת הארנק וקוד המדינה שלך. למידע נוסף אפשר לעיין בתנאי השימוש של Meld.</translation>
 <translation id="245827814248186739">קראתי והסכמתי ל<ph name="LINK_BEFORE"/>תנאי השימוש של Meld<ph name="LINK_AFTER"/></translation>
@@ -1659,7 +1651,7 @@
 <translation id="6646456430109279404">העשרים ושתיים</translation>
 <translation id="1961743941324393172">העשרים ושלוש</translation>
 <translation id="9079035825546416393">העשרים וארבע</translation>
-<translation id="1558531209852594808">זוהו תווים שאינם ASCII!</translation>
+<translation id="6980520267116175375">זוהו תווים לא צפויים</translation>
 <translation id="442709594176931966">צפייה בהודעה המקורית</translation>
 <translation id="2239252396088484499">הציגו הודעה בקידוד ASCII</translation>
 <translation id="2894654529758326923">מֵידָע</translation>
@@ -1763,7 +1755,6 @@ CoinGecko</translation>
 <translation id="9136462955850040542">תואם עם NFTs על Solana (SPL) ו-Ethereum (ERC-721).</translation>
 <translation id="137671950541962857">נאסף</translation>
 <translation id="8849001918648564819">מוסתר</translation>
-<translation id="4905092798795191201">גלה</translation>
 <translation id="6167809958646114660">לא להציג בארנק</translation>
 <translation id="6948667383954749033">לא לסמן כזבל</translation>
 <translation id="5810047320613496595">זבל</translation>
@@ -1913,6 +1904,43 @@ CoinGecko</translation>
 <translation id="6700561332544287722">דרוש שחרור נעילה בפעם הבאה</translation>
 <translation id="5605360570977617291">להסתיר את <ph name="CARD_NAME"/> מהדף הראשי?</translation>
 <translation id="2721464457853369512">יתרת <ph name="CARD_NAME"/> שלך לא משתנה. פעולה זו רק מסתירה את הכרטיס מהדף הראשי. ניתן להציג אותו שוב בכל עת בהגדרות, תחת ארנק.</translation>
+<translation id="1543259266592091784">הוספת כספים</translation>
+<translation id="6202621179510403111">כרטיס חדש</translation>
+<translation id="2366365638711338487">רווחים <ph name="DATE_BEGIN"/>(<ph name="DATE"/>)<ph name="DATE_END"/></translation>
+<translation id="4938547503015386493">ריבית + <ph name="AMOUNT"/> BAT החזר כספי</translation>
+<translation id="5124185664922725208">הוצאות</translation>
+<translation id="1591562245178063882">החודש</translation>
+<translation id="2781977263564899470">קבלת כרטיס פיזי</translation>
+<translation id="3388543273143324626">שימוש בחנויות ובכספומטים</translation>
+<translation id="1985213995572254005">אמת כרטיס</translation>
+<translation id="2337014485668045971">לפני שתוכל לראות מספרי כרטיס או לבצע רכישות עם כרטיס תגמולי Brave שלך, Brave צריכה לוודא שזה אתה. זה לוקח כ-2 דקות.</translation>
+<translation id="2132090614799678284">נדרש להנפקת הכרטיס</translation>
+<translation id="2354133342061642694">אותה בדיקת זהות כמו בכל כרטיס חיוב, כך שרק אתה יכול להשתמש ביתרת תגמולי Brave שלך.</translation>
+<translation id="2340304584696196212">תעודה מזהה עם תמונה וסלפי</translation>
+<translation id="7719863206024859058">הזן כמה פרטים, צלם את הדרכון או הרישיון שלך, וצלם סלפי.</translation>
+<translation id="7244819353903542664">ממשיך בכרטיסיה חדשה</translation>
+<translation id="3250021779826199434">סיים שם, ואז פתח מחדש את ארנק Brave. לאחר אישור האימות, מספרי הכרטיס יהיו זמינים בכרטיס זה.</translation>
+<translation id="2605643000790781969">הדפדפן שלך. הארנק שלך. הכסף שלך.</translation>
+<translation id="1926189282107219647">ארנק Brave מרכז את הכרטיסים, המטבעות הדיגיטליים והתגמולים שלך במקום אחד. כרטיס תגמולי Brave שלך עובד בכל מקום שבו מתקבל Mastercard. ארנק בשליטה עצמית תומך ב-Ethereum, בסדרות בלוקים מסוג EVM, ב-Solana, ב-Filecoin, ב-bitcoin ועוד.</translation>
+<translation id="983684149370309991">להתחיל עם חשבון חדש</translation>
+<translation id="4607493634052853691">הגדירו את ארנק Brave תוך דקות.</translation>
+<translation id="7030074826345647106">ייבאו ביטוי שחזור מכל ארנק.</translation>
+<translation id="6049908226336744328">הכירו את ה<ph name="TEXT_BEFORE"/>כרטיס Brave<ph name="TEXT_AFTER"/> שלכם</translation>
+<translation id="2657721429706157462">הוסיפו אותו עכשיו והארנק שלכם יתחיל להרוויח כבר מהיום הראשון. אפשר לדלג ולהפעיל אותו מהארנק מתי שתרצו.</translation>
+<translation id="4392845893581178111">הכרטיס שלכם מוכן להפעלה</translation>
+<translation id="1343886829160211173">קבלו בחזרה 1–5% ב-BAT על רכישות</translation>
+<translation id="137730856121789363">הרוויחו ממודעות Brave בזמן הגלישה</translation>
+<translation id="9139933811754364594">הרוויחו 4.5% APY על היתרה שלכם</translation>
+<translation id="8955879524711835843">ללא דמי ניהול חודשיים או שנתיים</translation>
+<translation id="7366202283814391889">הוספת כרטיס Brave</translation>
+<translation id="7852701490970071991">הארנק שלכם מוכן</translation>
+<translation id="6898163064315484203">הכול מוכן. פתחו את הארנק כדי להתחיל לשלוח, לקבל ולשלם עם Brave.</translation>
+<translation id="8643021005896311803">פתיחת הארנק</translation>
+<translation id="9153261564927493725">הכרטיסים, הקריפטו והתגמולים שלכם</translation>
+<translation id="7322924119179955724">הגדירו את הארנק שלכם כדי לפתוח את כרטיס תגמולי Brave. ייבאו כרטיסים שמורים והרוויחו BAT.</translation>
+<translation id="4472575034687746823">תחילת העבודה</translation>
+<translation id="5137902393144339192">נמשך כדקה</translation>
+<translation id="8869714146950527099">•••• 5028</translation>
 <translation id="3155170474926428993">דפדפן Tor</translation>
 <translation id="3745016858329272300">מידע כללי</translation>
 <translation id="4045404575593562245">אירועי שליטת Tor</translation>
@@ -2137,6 +2165,9 @@ CoinGecko</translation>
 <translation id="2158862020143233462">החלף מגנים</translation>
 <translation id="3010280727642018218">החלף JavaScript</translation>
 <translation id="8324318899000695659">חסום אלמנטים</translation>
+<translation id="1431178128425877663">צילום מסך של האזור הנבחר</translation>
+<translation id="1996136784280719078">צילום מסך של האזור הגלוי</translation>
+<translation id="8628246278890401031">צילום מסך של הדף המלא</translation>
 <translation id="188822869499214197">הצג את בועת רשימת ההשמעה</translation>
 <translation id="3202536111478033084">קבץ כרטיסיות על המקור הנוכחי</translation>
 <translation id="6002210667729577411">העבר את הקבוצה לחלון חדש</translation>
@@ -2182,6 +2213,15 @@ CoinGecko</translation>
 <translation id="4711475997833555304">יצירת אימייל אקראי שיועבר לתיבת הדואר הנכנס שלך.</translation>
 <translation id="5663901348199429994">המיילים הבדויים שלך</translation>
 <translation id="2796584247246518451">קונטיינר זמני חדש</translation>
+<translation id="3245820442044726291">כרטיסייה חדשה במכל 1</translation>
+<translation id="2334911887877544075">כרטיסייה חדשה במכל 2</translation>
+<translation id="1602946385055480380">כרטיסייה חדשה במכל 3</translation>
+<translation id="63388135083857943">כרטיסייה חדשה במכל 4</translation>
+<translation id="3315024844132513863">כרטיסייה חדשה במכל 5</translation>
+<translation id="7106865918745667398">כרטיסייה חדשה במכל 6</translation>
+<translation id="1013900941967500002">כרטיסייה חדשה במכל 7</translation>
+<translation id="6106988913692168608">כרטיסייה חדשה במכל 8</translation>
+<translation id="6193379559520495580">כרטיסייה חדשה במכל 9</translation>
 <translation id="8591883849678260674">צפה במקור</translation>
 <translation id="1969654232209826429">קריאה מינימלית</translation>
 <translation id="4101707289420716287">כבה את Speedreader</translation>
@@ -2252,20 +2292,19 @@ CoinGecko</translation>
 <translation id="7905602379229309187">נקודת הקצה נמצאת בעומס יתר כרגע. נא לנסות שוב מאוחר יותר.</translation>
 <translation id="8151638057146502721">קביעת קונפיגורציה</translation>
 <translation id="999273441077650169">המודל משתנה באופן דינמי כדי להשתמש בזה שמתאם למשימה באופן המיטבי.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
-<translation id="3852808100039989429">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Qwen VL 30B, מודל שנוצר על ידי Alibaba Cloud לשימוש ויישום במגוון תרחישים. Qwen מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
+<translation id="8218534413919828549">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Qwen 3.6 35B, מודל שנוצר על ידי Alibaba Cloud לשימוש ויישום במגוון תרחישים. Qwen מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
 <translation id="8659225822055186905">היי, אני Leo. אני עוזר AI המנוהל על ידי Brave. אני מופעל באמצעות GLM-5.3 Flash, מודל שנוצר על ידי Zhipu AI לשימוש ויישום במגוון תרחישים. GLM-5.3 Flash מתארח על ידי NEAR באמצעות התשתית המאובטחת והפרטית שלהם.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
 <translation id="8932568551552504373">שלום, אני לאו. אני עוזר AI של Brave. אני מוטמע יחד עם Claude Instant, מודל שפותח על ידי Anthropic לביצוע משימות שיחה ועיבוד טקסט. Claude Instant מתארח על-ידי Brave בתשתית המאובטחת שלה.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
 <translation id="1778885220602472158">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Claude Sonnet, מודל שנוצר על ידי Anthropic לשימוש ויישום במגוון תרחישים. Claude Sonnet מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
-<translation id="6676306995311143470">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Grok 4.6, מודל החשיבה המתקדם של xAI ב-Amazon Bedrock Mantle. Grok 4.6 מוגש באמצעות התשתית המאובטחת של Brave ב-AWS.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
-<translation id="2394656730986208060">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות GPT 5.6 Luna, המודל המהיר עם זמן השהיה נמוך של OpenAI ב-Amazon Bedrock Mantle. GPT 5.6 Luna מוגש באמצעות התשתית המאובטחת של Brave ב-AWS.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
+<translation id="3934503473603661122">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Grok 4.7, מודל החשיבה המתקדם של xAI ב-Amazon Bedrock. Grok 4.7 מוגש באמצעות התשתית המאובטחת של Brave ב-AWS.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
+<translation id="8983215701788462580">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות GPT Luna, המודל המהיר עם זמן השהיה נמוך של OpenAI ב-Amazon Bedrock. GPT Luna מוגש באמצעות התשתית המאובטחת של Brave ב-AWS.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
 <translation id="5278969721580944810">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות GPT 5.6 Terra, מודל הייצור המאוזן של OpenAI ב-Amazon Bedrock Mantle. GPT 5.6 Terra מוגש באמצעות התשתית המאובטחת של Brave ב-AWS.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
-<translation id="5037359072717016032">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Mistral Large, מודל שנוצר על ידי Mistral לשימוש ויישום במגוון תרחישים. Mistral Large מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
+<translation id="3789772321824682783">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Claude Haiku, מודל שנוצר על ידי Anthropic לשימוש ויישום במגוון תרחישים. Claude Haiku מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
 <translation id="5475035333915581972">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Qwen 3.8 Flash Next, מודל שנוצר על ידי Alibaba Cloud לשימוש ויישום במגוון תרחישים. Qwen 3.8 Flash Next מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
-<translation id="8720758690351028307">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Deepseek V3.2, מודל שנוצר על ידי Deepseek לשימוש ויישום במגוון תרחישים. Deepseek V3.2 מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
+<translation id="4193502496998779919">היי, אני Leo. אני עוזר AI של Brave. אני מופעל באמצעות GLM 5.3, מודל שנוצר על ידי Z.ai כדי להיות בעל ביצועים גבוהים ומתאים למגוון רחב של שימושים. GLM 5.3 מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
 <translation id="3369866806475938617">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Claude Opus, מודל שנוצר על ידי Anthropic למטרות עיבוד שפה ושיחות. Claude Opus מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
 <translation id="7238858567393403597">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות GLM-4-7-Flash, מודל שנוצר על ידי Zhipu AI לשימוש ויישום במגוון תרחישים. GLM-4-7-Flash מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
 <translation id="6983410749026920122">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Kimi K2.5, מודל שנוצר על ידי Moonshot AI לשימוש ויישום במגוון תרחישים. Kimi K2.5 מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
-<translation id="3484076625906498634">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Nemotron Nano 3 30B, מודל שנוצר על ידי NVIDIA לשימוש ויישום במגוון תרחישים. Nemotron Nano 3 30B מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
 <translation id="2965634373697869601">היי, אני Leo. אני עוזר AI המנוהל במלואו על ידי Brave. אני מופעל באמצעות Brave Ocelot, מודל שנוצר על ידי Brave לסיכום דפי אינטרנט. Brave Ocelot מנוהל על ידי Brave באמצעות התשתית המאובטחת שלנו.<ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
 <translation id="963346402440669081">פרמיום</translation>
 <translation id="5807427080183870259">מקומי</translation>
@@ -2308,6 +2347,10 @@ CoinGecko</translation>
 <translation id="3027575440738035995">Leo Premium מספקת גישה לסט מורחב של דגמי שפה לגוון תשובות גדול עוד יותר.<ph name="LINK_BEFORE"/>למד עוד<ph name="LINK_AFTER"/></translation>
 <translation id="8261506727792406068">מחיקה</translation>
 <translation id="6574153208133461043">בטוח שברצונך למחוק את השיחה הזו? הפעולה הזו לא ניתנת לביטול.</translation>
+<translation id="1020105790073039189">לעבור למודל שיכול לקרוא תמונות?</translation>
+<translation id="3797128260474242570">‏<ph name="CURRENT_MODEL"/> לא יכול לקרוא תמונות, וקבצים המצורפים שלך דורשים עיבוד תמונה. כדי לשלוח אותם, החלף את השיחה הזאת ל-<ph name="VISION_MODEL"/>. הוא יקבל את כל השיחה, כולל הודעות קודמות. באפשרותך גם לבטל ולבחור מודל אחר שיכול לקרוא תמונות. אם תשלח ללא תמונות, Leo לא יוכל לראות את הקבצים המצורפים.</translation>
+<translation id="830353068401992697">החלף ושלח</translation>
+<translation id="369110003363071587">שלח ללא תמונות</translation>
 <translation id="7488762544858401571">נערך</translation>
 <translation id="5604254791550001355">עריכת פרומפט</translation>
 <translation id="8115786586976830777">העתקת פרומפט</translation>
@@ -2401,8 +2444,8 @@ CoinGecko</translation>
 <translation id="7465032796278724624">פרטי בראי אימות עם NEAR AI TEE</translation>
 <translation id="8782867266498869301">המודל משתנה באופן דינמי על מנת להשתמש בזה שמותאם למשימה באופן המיטבי</translation>
 <translation id="7348809809749151120">מהיר • לחפש</translation>
+<translation id="7711013627639951065">מהיר • חיפוש • ראייה • כלים</translation>
 <translation id="3213834013136637671">חיפוש • חזון</translation>
-<translation id="2793458212460902934">מהיר • לחפש • כלים</translation>
 <translation id="5276681919620506371">חיפוש • כלים</translation>
 <translation id="7434375176361995333">סיכומים • מהר</translation>
 <translation id="3965507912994218570">הגדרות Leo</translation>
@@ -2462,6 +2505,8 @@ CoinGecko</translation>
 <translation id="3024277805447899099">תצוגה מקדימה של תמונה</translation>
 <translation id="6671495933530132209">העתקת תמונה</translation>
 <translation id="6864459304226931083">הורדת תמונה</translation>
+<translation id="6323406350879995440">פתח בכרטיסייה</translation>
+<translation id="7937103756031239024">הורדת כל הקבצים</translation>
 <translation id="6332876390231524389">תוכן כרטיסיה נוכחי</translation>
 <translation id="6397861830483632092">כרטיסיות פתוחות…</translation>
 <translation id="802080272588201037">סימניות…</translation>
@@ -2474,6 +2519,13 @@ CoinGecko</translation>
 <translation id="6287023598025162715">שיחה חדשה</translation>
 <translation id="7230502562132448519">סנן שיחות</translation>
 <translation id="821070843380699990">נסה שאילתה שונה</translation>
+<translation id="241415280196701326">סביבות עבודה אחרונות</translation>
+<translation id="5388053981690151266">שיחה חדשה בסביבת עבודה זו</translation>
+<translation id="8859000010726406494">מתבצעת יצירה</translation>
+<translation id="9092594036947304891">התשובה מוכנה</translation>
+<translation id="6099995078885859116">ממתין לאישור שלך</translation>
+<translation id="408134486121818409">Leo AI - <ph name="CONVERSATION_TITLE"/></translation>
+<translation id="3623960963607140977">התשובה שלך מוכנה</translation>
 <translation id="7097822247923237815">צ'אט זמני</translation>
 <translation id="7481750859362986254">הצ'אט הזה לא יישמר בהיסטוריה שלך ולא ישתמש באף אחת מההגדרות או הזיכרונות של Leo.</translation>
 <translation id="4238305333951712482">הזיכרון עודכן: <ph name="MEMORY_CONTENT"/></translation>
@@ -2498,7 +2550,9 @@ CoinGecko</translation>
 <translation id="8266605059880650542">רישום מידע על הדף לשימוש עתידי</translation>
 <translation id="5103625298494362646">מצב סוכן עובד עם מודלים התומכים בכלים. מודלים לא תואמים מוסתרים מהרשימה.</translation>
 <translation id="3397808797783614750">הפעלה אוטומטית של גלישה עבורך עלולה לגרום לתוצאות לא רצויות ולהשפיע לרעה על פרטיותך, כספך והתקשורת המקוונת שלך. <ph name="LINK_BEFORE"/>למידע נוסף<ph name="LINK_AFTER"/></translation>
+<translation id="168285844337181022">גלישת Leo AI</translation>
 <translation id="4522025297473237294">אזהרת אבטחה</translation>
+<translation id="717245811623757038">בקשת הרשאה לכלי</translation>
 <translation id="6077070599873946984">Brave AI זקוק להרשאתך עבור: <ph name="TOOL_LABEL"/></translation>
 <translation id="908175046303050847">Brave AI רוצה להריץ את **<ph name="TOOL_NAME"/>** ב-**<ph name="SITE_ORIGIN"/>**</translation>
 <translation id="4163837693685963037">הפעולה זוהתה ככזו שעלולה להיות לא תואמת לבקשתך:</translation>
@@ -2516,11 +2570,14 @@ CoinGecko</translation>
 <translation id="4838375634693651776">מריץ קוד ב-sandbox כדי לעזור עם השאילתה שלך</translation>
 <translation id="6990975553143971265">מחפש בהיסטוריית הדפדפן שלך את "<ph name="QUERY"/>"</translation>
 <translation id="8302511726757276645">מחפש בהיסטוריית הדפדפן שלך</translation>
+<translation id="6727762439034900202">יוצר סביבת עבודה</translation>
+<translation id="261799307673205052">סביבת עבודה</translation>
 <translation id="8410699755320690690">Brave AI רוצה לחפש בהיסטוריית הגלישה שלך. החיפוש רץ מקומית במכשיר שלך, כך שההיסטוריה המלאה שלך לא נשלחת לשום מקום. רק הכותרות, כתובות ה-URL וקטעי הטקסט המאונדקסים של הדפים התואמים יישלחו אל Brave AI כחלק מהשיחה הזו.</translation>
 <translation id="4379566111233326721">קוד:</translation>
 <translation id="3542130965673205258">פלט:</translation>
 <translation id="6911817209337314910">מייצר עבורך כמה אפשרויות לבחירה</translation>
 <translation id="5382076391290708074">העברת הכרטיסיות שלך סביב</translation>
+<translation id="8717463977094156527">אישור זה ישלח את ה**URL** וה**כותרת** של כל הכרטיסיות וקבוצות הכרטיסיות שלך ל-Brave AI, בנוסף ל**קטעים קצרים מטקסט הדף** בכרטיסיות שלך כאשר הם זמינים מאינדקס החיפוש הסמנטי בהיסטוריה, ויאפשר ל-Brave AI להזיז את הכרטיסיות שלך. הרשאה זו חלה רק על שיחה זו.</translation>
 <translation id="3862123464576147769">אפשרות זו תשלח את <ph name="URL_FORMAT_START"/>כתובת ה-URL<ph name="URL_FORMAT_END"/> וה<ph name="TITLE_FORMAT_START"/>כותרת<ph name="TITLE_FORMAT_END"/> של כל הכרטיסיות וקבוצות הכרטיסיות שלך ל-Brave AI, ותתיר ל-Brave AI להעביר אותן. הרשאה זו חלה רק על שיחה זו.</translation>
 <translation id="396165714586708444">חקר עמוק</translation>
 <translation id="577747221882855891">חיפוש: "<ph name="QUERY"/>"</translation>
@@ -2548,7 +2605,7 @@ CoinGecko</translation>
 <translation id="7901376755618482277">הצג רמז "כינוי חדש" בשדות אימייל</translation>
 <translation id="6002159997868894136">יש ללחוץ כדי להעתיק מייל בדוי</translation>
 <translation id="8105770564756958406">בשימוש על ידי <ph name="DOMAINS"/></translation>
-<translation id="5006956315579221642">יצירת עד 5 מיילים בדויים בחינם כדי להגן על כתובת האימייל האמיתית שלך.</translation>
+<translation id="6776324888261353420">יצירת עד <ph name="MAX_ALIASES"/> מיילים בדויים בחינם כדי להגן על כתובת האימייל האמיתית שלך.</translation>
 <translation id="9046133327037621173">מייל בדוי חדש</translation>
 <translation id="3768606658230902536">יצירת כתובת אימייל אקראית שמפנה לתיבת הדואר הנכנס שלך ושומרת על הפרטיות של האימייל האישי שלך.</translation>
 <translation id="4452721050684632493">הגעת למגבלת הכינויים</translation>
@@ -2593,7 +2650,6 @@ CoinGecko</translation>
 <translation id="1706715315466634757">כינויים לדוא"ל</translation>
 <translation id="7087933122203937032">יצירת כתובות ייחודיות ואקראיות המפנות לאימייל החשבון שלך ב-Brave וניתן למחוק אותן בכל עת. זה שומר על כתובת המייל האמיתית שלך מלהתגלות או להיות בשימוש על ידי מפרסמים.</translation>
 <translation id="8057865981284642090">כדי להשתמש בכינויי אימייל, עליך להיות מחובר לחשבון ה-Brave שלך. התחל/י על ידי לחיצה על הכפתור שלמטה.</translation>
-<translation id="4472575034687746823">תחילת העבודה</translation>
 <translation id="3000160751117721864">מהם אתרים ממומנים?</translation>
 <translation id="8370801182970639038">אוטומטי (<ph name="LOCALE"/>)</translation>
 <translation id="8343473178272604223">מנועי חיפושי מופעלים</translation>
@@ -2621,13 +2677,15 @@ CoinGecko</translation>
 <translation id="6851426306697017546">הצגת שעון</translation>
 <translation id="4844370919312937270">הצגת ווידג׳ט חיפוש בכרטיסיות חדשות</translation>
 <translation id="5088374130885640159">עם <ph name="REWARDS_LINK_BEGIN"/>תגמולי Brave<ph name="REWARDS_LINK_END"/>, אפשר להרוויח עבור צפייה במודעות בעמוד הכרטיסיה החדשה. <ph name="LEARN_MORE_LINK_BEGIN"/>מידע נוסף<ph name="LEARN_MORE_LINK_END"/>.</translation>
-<translation id="4100520468072294616">הצגת מודעות בעמוד הכרטיסיה החדשה</translation>
+<translation id="7020410251711260841">הצג מודעות ממומנות</translation>
 <translation id="4983925687993168579">סטטיסטיקה</translation>
 <translation id="5009354496127441090">הצגת אתרים מובילים</translation>
 <translation id="7705524343798198388">VPN</translation>
 <translation id="2910653812138226931">מודעות בעמוד הכרטיסיה החדשה עוזרות לשמור על Brave בחינם. אם אתה משתמש ב-<ph name="SITE_NAME"/>, אתה תומך במשימה של Brave. אפשר להשבית אותן בכל עת. <ph name="LINK_BEGIN"/>מידע נוסף<ph name="LINK_END"/>.</translation>
 <translation id="5810241219736298115">מודעות בעמוד הכרטיסיה החדשה עוזרות לשמור על Brave בחינם. אם אתה משתמש בהן, אתה תומך במשימה של Brave. <ph name="LINK_BEGIN"/>מידע נוסף<ph name="LINK_END"/>.</translation>
 <translation id="4784802981241664605">סטטיסטיקות</translation>
+<translation id="1368293912421988271">ממומן</translation>
+<translation id="149263073689134304">עזרו לתמוך במשימה של Brave לבנות רשת עצמאית שממקמת את המשתמש במקום הראשון, באמצעות מודעות ממומנות. אנחנו מודדים את ביצועי המודעות באופן פרטי, מבלי לזהות אתכם. <ph name="LINK_BEGIN"/>מידע נוסף/אפשרויות ביטול הסכמה<ph name="LINK_END"/>.</translation>
 <translation id="5236080651083907980">שיחות וידאו מוצפנות עם שיחות Brave</translation>
 <translation id="2671474274417808910">שיחות ממוקדות-פרטיות</translation>
 <translation id="2100665198270190500">שיחות</translation>
@@ -2644,6 +2702,7 @@ CoinGecko</translation>
 <translation id="8814357473522731680">מופעל באמצעות</translation>
 <translation id="7143207342074048698">מתחבר</translation>
 <translation id="1202549130170287307">מתנתק</translation>
+<translation id="4989542687859782284">אינו זמין</translation>
 <translation id="8941703009412168350">VPN של Brave</translation>
 <translation id="6303294677342628402">מגנים</translation>
 <translation id="8458987127502506209">אפשר Brave מגנים</translation>
@@ -2680,6 +2739,7 @@ CoinGecko</translation>
 <translation id="1896472873031845605">הגדרות גלובליות</translation>
 <translation id="7205939464631857223">ניקוי כל האלמנטים החסומים</translation>
 <translation id="3440043456924990296">ההגדרות מנוהלות על ידי ארגון</translation>
+<translation id="5039804452771397117">אפשר</translation>
 <translation id="7053983685419859001">חסימה</translation>
 <translation id="5716230673298034837">מתן הרשאה לכול</translation>
 <translation id="5279600392753459966">חסום הכל</translation>
@@ -2833,9 +2893,11 @@ CoinGecko</translation>
 <translation id="6021669293402055982">Brave VPN: מנותק</translation>
 <translation id="3541307549916475335">Brave VPN Panel UI</translation>
 <translation id="2325196879156848326">ההתחברות נכשלה</translation>
+<translation id="6246488334766115273">החיבור אינו זמין</translation>
 <translation id="745054660363064771">לא ניתן להתחבר לשרת</translation>
 <translation id="3936826714240735937">בחר שרת אחר</translation>
 <translation id="2606728814652041300"><ph name="PRODUCT_NAME"/> לא הצליח להתחבר אל השרת <ph name="REGION_NAME"/>. יש לנסות שוב או לבחור מדינה אחרת.</translation>
+<translation id="4872940635040426686">‏<ph name="PRODUCT_NAME"/> אינו זמין. אם הבעיה נמשכת, נא התקן מחדש את Brave או פנה לצוות התמיכה הטכנית שלנו.</translation>
 <translation id="1776533911621317363">התחל את גרסת הניסיון של 7 ימים ללא עלות</translation>
 <translation id="3357036723290257445">כבר רכשת VPN של Brave?</translation>
 <translation id="8652175077544655965">סגור הגדרות</translation>
@@ -2843,6 +2905,8 @@ CoinGecko</translation>
 <translation id="7805768142964895445">סטטוס</translation>
 <translation id="5747552184818312860">מועד תפוגה</translation>
 <translation id="8421945428836418371">התחבר מחדש באופן אוטומטי</translation>
+<translation id="803155888130637182">אפשר תעבורת LAN</translation>
+<translation id="312469806219696524">מאפשר לך להגיע למכשירים ברשת הביתית או במשרד, כמו מדפסות או תיקיות משותפות.</translation>
 <translation id="1775187768313123375">ניתוב פרוקסי חכם</translation>
 <translation id="1729266073247927443">ניתוב פרוקסי חכם זמין</translation>
 <translation id="8416695199565594645">מוודא שהתעבורה מנותבת דרך שרתי פרוקסי ייעודיים כדי לאפשר גישה לתוכן או אתרים של צד שלישי שבדרך כלל מוגבלים.</translation>
@@ -2935,6 +2999,7 @@ Brave יש שירות עוזר שמגן עליך מפני חשיפה זו על �
 <translation id="451189393813405346">תשאל את ליאו</translation>
 <translation id="1602850501393095406">יש ללחוץ ↑ כדי להדגיש</translation>
 <translation id="8367705492654390392">שאל כל דבר</translation>
+<translation id="7244061187185055290">תאר במילים ספורות מה אתה מחפש</translation>
 <translation id="8525248723479742219">נגן מאוחר יותר</translation>
 <translation id="1751249301761991853">אישי</translation>
 <translation id="1122068467107743258">עבודה</translation>
@@ -2960,6 +3025,121 @@ Brave יש שירות עוזר שמגן עליך מפני חשיפה זו על �
 <translation id="7858444547014304753">מזהה רכישה לא חוקי</translation>
 <translation id="2016076837307423164">טעינת האישורים נכשלה</translation>
 <translation id="3890481923176188801">הרכישה לא נמצאה</translation>
+<translation id="1597517810257794849">סיכום מגיני Brave</translation>
+<translation id="6527203443168158308">סיכום מגיני Brave שלך כאן!</translation>
+<translation id="7740269428140034641">מאז <ph name="MONTH_YEAR"/>, מגיני Brave שומרים עליך בחסימת מודעות ומעקבים של צד שלישי</translation>
+<translation id="4435992432129519269">אלה <ph name="DAYS"/> של גלישה בראש שקט!</translation>
+<translation id="2690057392846590355">מגיני Brave שומרים עליך בחסימת מודעות ומעקבים של צד שלישי</translation>
+<translation id="4884981877882378842">לגבי נתוני הסיכום שלך</translation>
+<translation id="5115525904151228340">ads &amp; רכיבי מעקב נחסמו</translation>
+<translation id="6324794422329272807">כל אחד מהם רצה לעקוב אחריך, לבנות עליך פרופיל או להפריע לך, ואף אחד מהם לא הצליח</translation>
+<translation id="8907201353862732694">של זמן המתנה נחסך</translation>
+<translation id="7185713382620185902">זמן שמוקדש למה שבאת בשבילו, ולא למה שבא בשבילך</translation>
+<translation id="1751346303675532075">של נתונים נחסכו</translation>
+<translation id="2969277568375686523">כל מודעה עולה בנתונים, והנתונים שלך הופנו למה שבאמת רצית</translation>
+<translation id="607361999174882709">Brave לעולם לא רואה את הגלישה שלך. הספירות המשוערות האלה נשארות במכשיר שלך.</translation>
+<translation id="231099825924183065">פרסום ב-X</translation>
+<translation id="5917543368595659622">פרסום ב-Reddit</translation>
+<translation id="7593571244416615643">נעתיק את התמונה שלך כדי שתוכל להדביק אותה בפוסט.</translation>
+<translation id="8539624905858785076">לא ניתן היה להעתיק את התמונה. אפשר להוריד אותה במקום.</translation>
+<translation id="6381093333392985514">Brave חסם עבורי <ph name="BLOCKED"/> מודעות ומעקבים, וחסך <ph name="TIME_SAVED"/> ו-<ph name="DATA_SAVED"/> של נתונים. <ph name="HASHTAG"/>. כדאי לנסות:</translation>
+<translation id="6826437818303194402">Brave חסם עבורי <ph name="BLOCKED"/> מודעות ומעקבים</translation>
+<translation id="3981082468100234281">הסיכום שלי ב-Brave</translation>
+<translation id="7469812725309524274">מאז <ph name="MONTH_YEAR"/></translation>
+<translation id="1005486315445940267">מורידים את Brave ב-brave.com</translation>
+<translation id="2943400156390503548">שקופיות</translation>
+<translation id="6839011575209473747">שקופית <ph name="NUMBER"/> מתוך <ph name="COUNT"/></translation>
+<translation id="1293859590569326814">אין עדיין מה לסכם</translation>
+<translation id="8906328741446243630">Brave עדיין לא חסם הרבה. גלשו קצת וחזרו לראות מה המגנים עשו עבורכם.</translation>
+<translation id="9045581292218513357">זה יותר מודעות ממספר הקלידים בפסנתר</translation>
+<translation id="6974727000749313705">זו חבילת נייר שלמה, עם מודעה אחת בכל דף</translation>
+<translation id="7846498484251570687">זה אלף עגורי נייר, מספיק למשאלה ביפן</translation>
+<translation id="2434726204808465716">זה יותר מכל הכוכבים שאפשר לראות בשמי הלילה</translation>
+<translation id="8677873140826691243">זה אחד על כל יום בחיים של 68 שנה</translation>
+<translation id="6227348687076790638">זה אחד על כל שערה בראש שלכם</translation>
+<translation id="3287289684488655844">זה כמעט כל מושב באצטדיון הגדול בעולם</translation>
+<translation id="1966147410421897923">זה בערך כמות הנשימות של שבוע שלם</translation>
+<translation id="496758040773230218">זה אחד על כל שעה ב-20 השנים האחרונות</translation>
+<translation id="4337152537854285085">זה יותר מכל האגמים של פינלנד (ולפינלנד יש המון אגמים)</translation>
+<translation id="4963019914165114841">זה כל גרגר אורז בשק של 5 ק"ג</translation>
+<translation id="6348050699332696649">זה יותר מכל האיים של שוודיה (ולשוודיה יש יותר איים מכל מדינה אחרת בעולם)</translation>
+<translation id="3071610868903345321">זה כל הקהל ב-Indy 500, אירוע הספורט החד-יומי הגדול בעולם</translation>
+<translation id="3384736083564281908">זה אחד על כל מין צמח מוכר בכדור הארץ</translation>
+<translation id="7743656085003222066">זה קילומטר על כל מודעה (מספיק כדי להגיע עד הירח)</translation>
+<translation id="7530730584118445417">זה קילוגרם למודעה, כבד יותר מתחנת החלל הבינלאומית</translation>
+<translation id="3939410155694318482">זה כמעט אחד על כל מילה ב"מלחמה ושלום"</translation>
+<translation id="8358697632864452273">זה כמספר המילים במילון אוקספורד האנגלי</translation>
+<translation id="5571305807913904637">זה אחד על כל פעימת לב במשך שבוע</translation>
+<translation id="5579833340517085586">זה קילומטר למודעה (מספיק כדי להגיע לירח ובחזרה)</translation>
+<translation id="7501366198939721328">זה כמעט אחד על כל מילה ששייקספיר כתב אי פעם</translation>
+<translation id="1456594665581376412">זה כמעט אחד על כל פיקסל במסך HD</translation>
+<translation id="2525716261810784860">זה 11 ימים רצופים של ספירה, מודעה אחת בכל שנייה</translation>
+<translation id="602559126470298108">זה יותר מכל האריחים על המפרשים של בית האופרה של סידני</translation>
+<translation id="3153639327269683085">זה כל מסמרות הניטים בשני המגדלים של גשר שער הזהב</translation>
+<translation id="5932641238617513772">זה כל מילה ב"בחיפוש אחר הזמן האבוד", הרומן הארוך ביותר שנכתב אי פעם</translation>
+<translation id="4718975759821064361">זה כל הגנו בנדידה הגדולה על פני הסרנגטי</translation>
+<translation id="603654778693895576">זה אחד על כל תושב בברצלונה</translation>
+<translation id="5383502542328946675">זה כמעט כמספר האבנים ששימשו לבניית הפירמידה הגדולה בגיזה</translation>
+<translation id="5005362119544844580">זו בדיוק פרסומת טלוויזיה אחת שלא הייתם צריכים לשבת ולצפות בה</translation>
+<translation id="1693337562644712684">זה מספיק כדי לצחצח שיניים כמו שצריך, לשם שינוי</translation>
+<translation id="1763815414430408209">זה קפה בפרנץ' פרס, מההתחלה ועד הסוף</translation>
+<translation id="2407596578797740219">זו תנומת כוח, לכו לנוח</translation>
+<translation id="8217725244629244987">זה פומודורו שלם של ריכוז</translation>
+<translation id="6977838567113347038">זה שיעור יוגה בן שעה, נמסטה</translation>
+<translation id="4147038589415996449">זה משחק כדורגל שלם של 90 דקות</translation>
+<translation id="158321874624558225">זה סרט שלם, כולל כתוביות הסיום</translation>
+<translation id="3171377253733315701">זו טיסה קצרה, משער לשער</translation>
+<translation id="2827741487657810958">זה תבשיל בבישול איטי, מההתחלה ועד הסוף</translation>
+<translation id="853295293393920685">זה לחם מאפס, כולל זמן התפיחה</translation>
+<translation id="1004485059175412945">זה סיבוב גולף שלם של 18 גומות</translation>
+<translation id="5719123152692630672">זה מרתון בקצב ממוצע</translation>
+<translation id="1969185263998355368">זה ארוך יותר מגמר ווימבלדון הארוך ביותר אי פעם</translation>
+<translation id="8684383984893273025">זה טיפוס לפסגת הר פוג'י</translation>
+<translation id="5924289301323663242">זו טיסה מניו יורק ללונדון</translation>
+<translation id="220362675409106521">זה לילה שלם של שינה</translation>
+<translation id="3159531662395695204">זו כל טרילוגיית הסרטים "שר הטבעות"</translation>
+<translation id="5655594403778275903">זו עונה שלמה של 10 פרקים, בלי לדלג על הפתיחות</translation>
+<translation id="3388806602672635803">זו משמרת שלמה של 12 שעות</translation>
+<translation id="7830782014513518501">זה טריאתלון איירונמן בקצב ממוצע</translation>
+<translation id="8112693810624718176">זה סדר יום שלם של תנומות של חתול</translation>
+<translation id="4668588238427629225">אלה כל ארבע האופרות של מחזור הטבעת של וגנר</translation>
+<translation id="3704545821610725721">זו הטיסה הישירה הארוכה ביותר בעולם</translation>
+<translation id="8505035986259394626">זה מספיק כדי ללמוד את היסודות של מיומנות חדשה</translation>
+<translation id="498694198994218935">זה הזמן שקואלה ישנה ביממה</translation>
+<translation id="5856080379736729049">זה הזמן שלוקח לאות רדיו להגיע אל וויאג'ר 1</translation>
+<translation id="5320160216816356177">זו יממה שלמה על מאדים</translation>
+<translation id="1483489262539510329">זה מספיק כדי ללכת 100 ק"מ, כולל הפסקות</translation>
+<translation id="6484843907796703401">זה כל "שר הטבעות", מהכריכה הראשונה ועד האחרונה</translation>
+<translation id="4339304541896324729">זה יותר זיכרון מהמחשב שהנחית בני אדם על הירח</translation>
+<translation id="8865135238581070775">זה דיסקט שלם (תשאלו את ההורים שלכם)</translation>
+<translation id="1249722515253086408">זה שיר שלם</translation>
+<translation id="3514591532903666971">זה אלבום שלם, בלי לדלג</translation>
+<translation id="4623094615984680179">זה CD-ROM שלם, זוכרים שהייתם צורבים כאלה?</translation>
+<translation id="4907102046711959728">זו שעה של סטרימינג וידאו</translation>
+<translation id="3274662616564832703">זה מספיק כדי להתקין את Windows XP</translation>
+<translation id="3287527818550171426">זה יום שלם של נתונים מטלסקופ החלל האבל</translation>
+<translation id="4829397751264656861">זו שיחת וידאו ב-HD באורך שעה שיכלה להיות סתם אימייל</translation>
+<translation id="6655577269887585812">זה כל הגנום שלך, מאוית אות אחר אות</translation>
+<translation id="7945925231628802939">זה בערך 1,000 תמונות מהטלפון, חופשה אחת יסודית מאוד</translation>
+<translation id="1616594479194849858">זה סרט שלם, והפופקורן עליך</translation>
+<translation id="6802033850537993825">זה כל ה-iPod הראשון: 1,000 שירים בכיס</translation>
+<translation id="620883899462257887">זה קובץ התקנה שלם של Linux</translation>
+<translation id="7054727553411890670">זו שעה של סטרימינג ב-4K</translation>
+<translation id="5879182366165117173">זה כל נפח האחסון ב-iPhone המקורי</translation>
+<translation id="2282875203981150280">זו עונה שלמה של 10 פרקים באיכות SD</translation>
+<translation id="7954562209409372211">זה שבוע של מוזיקה בלי שיר חוזר אחד</translation>
+<translation id="4205997318004479166">זה סרט של שעתיים ב-4K</translation>
+<translation id="5280088023831496157">זה כל מה שחשבון Google חינמי יכול להכיל</translation>
+<translation id="5526068413468035748">זה Kindle מלא: אלפי ספרים</translation>
+<translation id="4237446067413104917">זה חודש של גלישה בנתונים סלולריים עבור סמארטפון ממוצע</translation>
+<translation id="3331754555276848252">זה בערך כל הטקסט בוויקיפדיה האנגלית</translation>
+<translation id="2433789487830518533">זו כל טרילוגיית שר הטבעות, בסטרימינג ב-HD</translation>
+<translation id="4252804940910585434">זה עדכון בודד של משחק וידאו מודרני, ברצינות</translation>
+<translation id="8345870985050303223">זה כל נפח האחסון ב-Nintendo Switch המקורי</translation>
+<translation id="1301385220243628108">זה מרתון צפייה של 12 שעות ב-HD, וסוף השבוע מסודר</translation>
+<translation id="2887899798880693126">זה בערך 10,000 תמונות מהטלפון, שנים של גלריית תמונות</translation>
+<translation id="1390316644084257473">זו שעה של צילומי 4K ישר ממצלמת אקשן</translation>
+<translation id="6694790227880525876">זה כמעט יום שלם של נתונים מטלסקופ החלל ג'יימס ווב</translation>
 <translation id="5713644099811900409">חשבון Brave</translation>
 <translation id="2906576968270573525">התחבר או צור חשבון Brave</translation>
 <translation id="6972754398087986839">תחילת העבודה</translation>
@@ -2976,11 +3156,13 @@ Brave יש שירות עוזר שמגן עליך מפני חשיפה זו על �
 <translation id="4405566535206792621">כדי לשנות את הסיסמה שלך, יש לאמת את כתובת האימייל שלך.</translation>
 <translation id="3135333563420939059">האימייל שלך אומת. יש להגדיר סיסמה חדשה כדי להשלים את שינוי הסיסמה.</translation>
 <translation id="4227581348172626540">ביטול שינוי הסיסמה</translation>
-<translation id="808894953321890993">שינוי סיסמה</translation>
 <translation id="7967687455715421528">לא ניתן לשנות את הסיסמה</translation>
 <translation id="7413006094063730650">מחיקת חשבון</translation>
 <translation id="4869737930995549965">התנתקות</translation>
-<translation id="2902312830803030883">פעולות נוספות</translation>
+<translation id="4424262960694990728">נדרשת פעולה</translation>
+<translation id="847260521336960132">פרטי חשבון</translation>
+<translation id="5399593843842221768">מידע אישי על חשבון Brave שלך.</translation>
+<translation id="3423244189894451567">תחילת העבודה - חשבון</translation>
 <translation id="5538654494923870167">להתחיל עם חשבון ה-Brave שלך</translation>
 <translation id="1544145635547515689">יצירת חשבון Brave</translation>
 <translation id="3828644479849256404">כבר יש לך חשבון? התחבר</translation>
@@ -2996,6 +3178,7 @@ Brave יש שירות עוזר שמגן עליך מפני חשיפה זו על �
 <translation id="7114054701490058191">הססמאות אינן תואמות</translation>
 <translation id="4277028893293644418">איפוס סיסמה</translation>
 <translation id="9033485352495162741">האישור בוצע בהצלחה. כעת יש להזין את הסיסמה החדשה הרצויה:</translation>
+<translation id="808894953321890993">שינוי סיסמה</translation>
 <translation id="1293857704520741614">כניסה לחשבון שלך</translation>
 <translation id="118617366439356381">שכחת את הסיסמה?</translation>
 <translation id="5636406393070713097">יש לאשר את האימייל של חשבון ה-Brave שלך ולאחר מכן יישלח אליך קוד לאיפוס הסיסמה. הקוד יהיה תקף ל-15 דקות בלבד.</translation>
