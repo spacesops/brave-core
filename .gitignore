@@ -41,6 +41,9 @@ patches/**/*.patchinfo
 /third_party/playlist_component/src
 /third_party/reclient_configs/src
 /third_party/rust/futures_retry/v0_5/crate
+# Local Gradle output from accidentally building the vendored Kotlin sample.
+/third_party/rust/chromium_crates_io/vendor/fabric-resolver-v0_2/kotlin/.gradle/
+/third_party/rust/chromium_crates_io/vendor/fabric-resolver-v0_2/kotlin/build/
 /third_party/libdmg-hfsplus/
 /third_party/node/node-*/
 /third_party/node/node_modules/

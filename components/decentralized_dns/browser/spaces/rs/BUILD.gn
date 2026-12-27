@@ -7,7 +7,7 @@ import("//build/rust/rust_static_library.gni")
 
 rust_static_library("rust_lib") {
   visibility = [ "//brave/components/decentralized_dns/browser/spaces:*" ]
-  crate_name = "spaces_cxx"
+  unsafe_globally_unique_crate_name = "spaces_cxx"
   crate_root = "src/lib.rs"
   allow_unsafe = true
   sources = [ "src/lib.rs" ]

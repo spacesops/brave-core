@@ -1,0 +1,10 @@
+COMPANY_FULLNAME=Lunde Cognitive Effects, Inc.
+COMPANY_SHORTNAME=LCFX
+PRODUCT_FULLNAME=LCFX Brave Origin Dev
+PRODUCT_SHORTNAME=LCFX Origin Dev
+PRODUCT_INSTALLER_FULLNAME=LCFX Brave Origin Installer
+PRODUCT_INSTALLER_SHORTNAME=LCFX Origin Installer
+COPYRIGHT=Copyright 2026 Lunde Cognitive Effects, Inc. All rights reserved.
+MAC_BUNDLE_ID=com.lcfx.Browser.origin.dev
+MAC_CREATOR_CODE=Cr24
+MAC_TEAM_ID=YDF9P54VLB

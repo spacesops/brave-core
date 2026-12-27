@@ -1,0 +1,12 @@
+Name: libsecp256k1
+URL: https://github.com/bitcoin-core/secp256k1
+Version: N/A
+Revision: N/A
+License: MIT
+License File: //brave/third_party/rust/chromium_crates_io/vendor/secp256k1-sys-v0_10/depend/secp256k1/COPYING
+Shipped: yes
+Security Critical: yes
+
+Description:
+GN-built copy of libsecp256k1 vendored with the secp256k1-sys Rust crate (see
+third_party/rust_secp256k1/BUILD.gn).

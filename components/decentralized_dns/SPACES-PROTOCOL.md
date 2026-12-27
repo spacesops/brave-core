@@ -222,3 +222,7 @@ TLD for non-DNS names:
   incremental `brave` builds take seconds.
 - Manual check: `pnpm start Component --target_arch arm64`, then open
   brave://settings/web3.
+- After the Chromium 160 sync, `pnpm` needs Node `>=26.13.1`. The Spaces Rust
+  target must set `unsafe_globally_unique_crate_name = "spaces_cxx"`; Chromium
+  160 rejects `crate_name` outside `//third_party`. A Component `brave` rebuild
+  after that sync succeeded on 2026-12-27.
